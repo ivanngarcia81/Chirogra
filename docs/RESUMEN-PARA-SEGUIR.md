@@ -62,12 +62,12 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
   derecha). Archivo del usuario copiado tal cual a `App/AppIcon.icon`; `LogoMark` y la bienvenida con `LogoGlyph` nuevo
   (la bienvenida dibuja los tres bloques uno a uno); **desde el 30-nov el asistente también lleva los bloques**
   (`AssistantMark` con `LogoGlyph`, sin el fondo; pasivos en `Palette.brand` y capital en la marca al 50 %, porque el
-  bloque blanco no se ve sobre el vidrio claro; `AssistantGlyph` borrado; aún SIN BUILD, va en el 72). Detalle en
+  bloque blanco no se ve sobre el vidrio claro; `AssistantGlyph` borrado; va en el build 72). Detalle en
   CONTEXTO, «Ícono». **Web publicada:** `sitio/img/icono.png` y las capturas `bienvenida-es/en.jpg` de la guía, en
   `main` (`de19b72`, solo esas tres imágenes; el resto de la web de la 1.4 sigue esperando a la unión con `main`).
   Comprobado: compila iOS y Mac, el icono compilado del Mac sale bien y la bienvenida del Mac (copia
   `com.chirogra.qa.icono`) dibuja el logo nuevo.
-- **Último build: 71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
+- **Último build: 72 (1.4.0, 30-nov): el 71 con el asistente en bloques.** Antes: **71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
   Antes: **70 (1.4.0, `4f77961`)**, lo subió a TestFlight el chat del tutorial el 26-nov noche (comprobar en TestFlight que
   llegó iOS y macOS): tutorial «Aprende haciendo» ([TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)) + puntos 5 a 9 + burbuja del Mac.
   Antes: 69, subido el 26-nov (`805125e`): los puntos 1 a 4 del asistente (arriba). Antes: 68,
@@ -174,6 +174,7 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 69 | `805125e` | 1.4.0: asistente que registra con una frase (gasto, factura, cobro, cita), botón «Ir a…», sales tax y buscar movimientos; ⌘K asistente, ⌘F buscar. |
 | 70 | `4f77961` | 1.4.0: tutorial de seguir «Aprende haciendo»; avisos nuevos en la campana y resumen diario (Ajustes › Avisos); Mac con permiso de red, inspector «Registrar pago al IRS» y burbuja flotante; privacidad y guía de la web; textos de la tienda. |
 | 71 | «Build 71» | 1.4.0: icono «Ecuación» (tres bloques: activos, pasivos y capital), `LogoMark` y bienvenida; el asistente sigue con los lápices. |
+| 72 | «Build 72» | 1.4.0: el asistente con los tres bloques del icono (`AssistantMark` con `LogoGlyph`); guía y web de la 1.4 publicadas. |
 
 ## Último chat (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
 
