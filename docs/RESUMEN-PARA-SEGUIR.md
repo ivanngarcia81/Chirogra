@@ -17,7 +17,8 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
      facturas por pagar, facturas y cobros con totales por tipo).
   4. **⌘K abre el asistente** (Mac e iPad con teclado) y **la búsqueda pasa a ⌘F** (decisión del usuario del 26-nov). La
      guía de la web todavía dice ⌘K para buscar: cambiarla con los textos de la 1.4.
-  - **Servidor: función `asistente` versión 5.** La app nueva manda `capacidades: ["borradores", "pantallas"]` y solo
+  - **Servidor: función `asistente` versión 6** (30-nov: v5 sin las «Novedades de la 1.4» provisionales, que ahora
+    explica la guía publicada; probado con «¿Cómo pongo una cita que se repite…?», contesta con la guía e «Ir a Agenda»). La app nueva manda `capacidades: ["borradores", "pantallas"]` y solo
     entonces el servidor le da esas herramientas e instrucciones: el build 68 sigue igual que antes.
   - Probado en el simulador (iPhone, `-qa.asistentePregunta`): gasto de Adobe, factura a Hotel Mirador, cobro de Clínica
     Del Valle, cita con Café Aurora, «¿cómo registro un cobro?», sales tax y «¿cuánto le he facturado a Hotel Mirador?».
