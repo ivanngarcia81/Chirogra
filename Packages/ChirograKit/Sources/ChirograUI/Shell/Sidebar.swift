@@ -41,6 +41,8 @@ enum SidebarItem: Hashable {
     case accounting(AccountingPage)
     /// Banca 1.2: Cuentas · Por revisar · Reglas · Conciliación (`BankingPage`, en `Banking/BankInboxViews.swift`).
     case banking(BankingPage)
+    /// 1.4: Impuesto sobre ventas · Impuestos estimados (canvas «Chirogra 1.4», `Sidebar`).
+    case taxes(TaxesPage)
 
     /// Sección principal a la que pertenece (la que se marca en la barra).
     var section: AppSection {
@@ -51,6 +53,7 @@ enum SidebarItem: Hashable {
         case .report: .reports
         case .accounting: .accounting
         case .banking: .banking
+        case .taxes: .taxes
         }
     }
 
@@ -68,6 +71,7 @@ enum SidebarItem: Hashable {
         case .report(let kind): ReportsView(fixedKind: kind)
         case .accounting(let page): page.destination
         case .banking(let page): page.destination
+        case .taxes(let page): page.destination
         }
     }
 
@@ -93,6 +97,8 @@ enum SidebarItem: Hashable {
         case .banking(.inbox): "tray"
         case .banking(.rules): "wand.and.stars"
         case .banking(.reconcile): "checkmark.seal"
+        case .taxes(.salesTax): "percent"
+        case .taxes(.estimated): "building.columns.circle"
         }
     }
 
@@ -117,6 +123,8 @@ enum SidebarItem: Hashable {
         case .banking(.inbox): Palette.orange
         case .banking(.rules): Palette.indigo
         case .banking(.reconcile): Palette.green
+        case .taxes(.salesTax): Palette.red
+        case .taxes(.estimated): Palette.indigo
         }
     }
 
@@ -132,6 +140,7 @@ enum SidebarItem: Hashable {
         case .reports: ReportsView.Kind.allCases.map { ($0.fullTitle, .report($0)) }
         case .accounting: AccountingPage.allCases.map { ($0.title, .accounting($0)) }
         case .banking: BankingPage.allCases.map { ($0.title, .banking($0)) }
+        case .taxes: TaxesPage.allCases.map { ($0.title, .taxes($0)) }
         default: []
         }
     }
@@ -145,6 +154,13 @@ enum SidebarItem: Hashable {
 struct Sidebar: View {
     @Binding var selection: SidebarItem
     @Binding var query: String
+    /// Hasta dónde está desplazada, guardado fuera: al elegir otra página se rehace la vista dividida entera
+    /// (`ShellIdentity`) y la barra volvía arriba; con los reportes de abajo («Antigüedad de saldos», «Sales tax»)
+    /// la fila elegida quedaba fuera de la vista (Yurii S., iPad, build 65).
+    @Binding var scrollOffset: CGFloat
+    @State private var position = ScrollPosition()
+    /// Hasta volver a su sitio no se guarda: la barra nueva empieza arriba y borraba el desplazamiento guardado.
+    @State private var restored = false
     @ActiveCompanyQuery private var companies: [Company]
     /// Todas, para el selector de la ficha del pie.
     @Query private var selectorCompanies: [Company]
@@ -204,6 +220,14 @@ struct Sidebar: View {
             .padding(.vertical, 8)
         }
         .scrollIndicators(.never)
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+            if restored { scrollOffset = offset }
+        }
+        .task {
+            if scrollOffset > 0 { position.scrollTo(y: scrollOffset) }
+            restored = true
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 6) {
                 #if os(macOS)
@@ -216,10 +240,11 @@ struct Sidebar: View {
         // Al vaciar la búsqueda se suelta el foco del campo.
         .onChange(of: query) { _, text in if text.isEmpty { searching = false } }
         .background(Palette.sidebar)
-        // ⌘K lleva a la búsqueda, como en el canvas.
+        // ⌘F lleva a la búsqueda. Era ⌘K (canvas); desde la 1.4, ⌘K abre el asistente, como dice el plan (decisión del
+        // usuario del 26-nov).
         .background {
             Button("Buscar") { searching = true }
-                .keyboardShortcut("k", modifiers: .command)
+                .keyboardShortcut("f", modifiers: .command)
                 .hidden()
         }
     }
@@ -268,7 +293,7 @@ struct Sidebar: View {
     }
 
     #if os(macOS)
-    private static let searchPrompt = String(localized: "Buscar ⌘K")
+    private static let searchPrompt = String(localized: "Buscar ⌘F")
     #else
     private static let searchPrompt = String(localized: "Buscar")
     #endif
@@ -512,8 +537,7 @@ struct SearchResultsView: View {
         List {
             if foundInvoices.isEmpty && foundEstimates.isEmpty && foundCustomers.isEmpty && foundVendors.isEmpty && foundExpenses.isEmpty
                 && foundAccounts.isEmpty {
-                EmptyStateView(systemImage: "magnifyingglass", title: String(localized: "Sin resultados"),
-                               message: String(localized: "Prueba con un cliente, un número de factura, un proveedor o un monto."))
+                NoResultsView(message: String(localized: "Prueba con un cliente, un número de factura, un proveedor o un monto."))
             }
             if !foundInvoices.isEmpty {
                 Section(title: "Facturas") {

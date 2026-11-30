@@ -25,12 +25,20 @@ struct HomeView: View {
     @CompanyQuery(sort: \Bill.dueDate) private var bills: [Bill]
     @CompanyQuery private var expenses: [Expense]
     @CompanyQuery private var customers: [Customer]
+    /// 1.4: la agenda («Hoy»).
+    @CompanyQuery(sort: \Appointment.start) private var appointments: [Appointment]
+    @CompanyQuery private var taxSettings: [EstimatedTaxSetting]
+    @Environment(\.modelContext) private var modelContext
     @CompanyQuery private var payments: [PaymentReceived]
     /// Para decir en «Configura tu sales tax» qué impuesto cobran las facturas.
     @CompanyQuery private var taxRates: [TaxRate]
     @CompanyQuery private var taxGroups: [TaxGroup]
+    /// Su periodo de declaración da la fecha límite del sales tax (por nombre, como en Impuestos).
+    @CompanyQuery(sort: \TaxAgency.name) private var taxAgencies: [TaxAgency]
     /// La tarjeta de primeros pasos del tablero se ocultó en este aparato.
     @AppStorage("homeSetupStepsHidden") private var setupStepsHidden = false
+    /// Tutorial de seguir (1.4): empieza aquí y lleva por las filas de «Primeros pasos».
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #if os(iOS)
@@ -70,6 +78,10 @@ struct HomeView: View {
 
     enum PadSection: String, CaseIterable, Identifiable {
         case cash, results, receivables, payables
+        /// 1.4: las citas de hoy (canvas `iPadInicio`); solo si la agenda se usa.
+        case today
+        /// 1.4: el apartado para impuestos estimados (canvas `iPadInicio`, «Impuestos»), salvo que esté apagado.
+        case setAside
         var id: String { rawValue }
     }
 
@@ -133,10 +145,10 @@ struct HomeView: View {
     var body: some View {
         Group {
             if isFirstUse {
-                ScrollView { firstUse }
+                RecorridoScrollView { firstUse }
             } else {
                 switch layout {
-                case .phone: ScrollView { phoneBody }
+                case .phone: RecorridoScrollView { phoneBody }
                 case .pad: padBody
                 case .mac: ScrollView { macBody }
                 }
@@ -144,6 +156,9 @@ struct HomeView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Palette.background)
+        // El tutorial de seguir va por las filas de «Primeros pasos»: si estaban ocultas, vuelven.
+        .onChange(of: recorrido?.esGuiado ?? false, initial: true) { _, guiado in if guiado { setupStepsHidden = false } }
+        .onAppear { recorrido?.empezarGuiadoSiHaceFalta() }
         .navigationTitle("Inicio")
         .headerTitle()
         #if os(macOS)
@@ -401,8 +416,8 @@ struct HomeView: View {
         // Cada cifra con su color (decisión del usuario, 16-nov, tras un test de usuario que no encontraba la ganancia):
         // ingresos en verde, gastos en rojo y la ganancia en el color de la marca (en rojo si es pérdida).
         let items: [(String, Int64, String?, Color, Color)] = [
-            (String(localized: "Ingresos"), thisMonth.totalIncome, income?.text, income?.color ?? Palette.ink2, Palette.positive),
-            (String(localized: "Gastos"), monthExpenses, spent?.text, spent?.color ?? Palette.ink2, Palette.negative),
+            (String(localized: "Ingresos"), thisMonth.totalIncome, income?.text, income?.color ?? Palette.ink2, Palette.income),
+            (String(localized: "Gastos"), monthExpenses, spent?.text, spent?.color ?? Palette.ink2, Palette.expense),
             (large ? String(localized: "Ganancia neta") : String(localized: "Ganancia del mes"), thisMonth.netIncome, margin,
              Palette.ink2, profitColor),
         ]
@@ -455,6 +470,7 @@ struct HomeView: View {
     private var phoneBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             periodMenu(compact: true, prefix: companyName)
+                .recorridoObjetivo("home.period").id("home.period")
                 .padding(.horizontal, Metrics.gutter)
 
             // Mientras los libros son los de ejemplo: «Empezar con mi empresa».
@@ -473,6 +489,8 @@ struct HomeView: View {
             }
             .padding(18)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .recorridoObjetivo("home.summary")
+            .id("home.summary")
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, 8)
             .accessibilityElement(children: .contain)
@@ -485,43 +503,60 @@ struct HomeView: View {
             }
 
             quickActions
+                .recorridoObjetivo("home.quick")
+                .id("home.quick")
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.top, 20)
 
+            // 1.4: las citas de hoy (canvas `Main`), solo si la agenda se usa.
+            TodayAppointmentsCard()
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.top, 16)
+
             if showsSalesTax {
-                groupTitle(String(localized: "Impuestos"))
-                salesTaxCard
-                    .padding(.horizontal, Metrics.gutter)
+                group(String(localized: "Impuestos"), recorrido: "home.salesTax") { salesTaxCard }
             }
 
-            groupTitle(String(localized: "Ingresos y gastos"))
-            chartCard(height: dynamicTypeSize.isAccessibilitySize ? 220 : 150, barWidth: chartMonths == 6 ? 15 : 8,
-                      pickerOnTop: true)
-                .padding(.horizontal, Metrics.gutter)
+            group(String(localized: "Ingresos y gastos"), recorrido: "home.chart") {
+                chartCard(height: dynamicTypeSize.isAccessibilitySize ? 220 : 150, barWidth: chartMonths == 6 ? 15 : 8,
+                          pickerOnTop: true)
+            }
 
-            groupTitle(String(localized: "Por cobrar")) { seeAllInvoices }
-            receivablesCard(limit: 3)
-                .padding(.horizontal, Metrics.gutter)
+            // 1.4: apartado para impuestos estimados (canvas `Main`), salvo que esté apagado.
+            if EstimatedTaxCard.isShown(settings: taxSettings, company: companies.first) {
+                group(String(localized: "Apartado para impuestos"), recorrido: "home.setAside") { EstimatedTaxCard() }
+            }
 
-            groupTitle(String(localized: "Por pagar · 14 días")) { seeAllBills }
-            payablesCard
-                .padding(.horizontal, Metrics.gutter)
+            group(String(localized: "Por cobrar"), recorrido: "home.receivables") {
+                receivablesCard(limit: 3)
+            } trailing: { seeAllInvoices }
 
-            groupTitle(String(localized: "Cuentas")) { bankingLink }
-            accountsCard
-                .padding(.horizontal, Metrics.gutter)
+            group(String(localized: "Por pagar · 14 días"), recorrido: "home.payables") {
+                payablesCard
+            } trailing: { seeAllBills }
+
+            group(String(localized: "Cuentas"), recorrido: "home.accounts") {
+                accountsCard
+            } trailing: { bankingLink }
         }
         .padding(.bottom, 24)
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
     }
 
-    /// Título de grupo fuera de la tarjeta (`SectionHeader`), a 32 pt del borde como en el canvas.
-    private func groupTitle(_ title: String, @ViewBuilder trailing: () -> some View = { EmptyView() }) -> some View {
-        SectionHeader(title: title, trailing: trailing)
-            .padding(.horizontal, Metrics.gutter)
-            .padding(.top, 26)
-            .padding(.bottom, 8)
+    /// Grupo de Inicio: título fuera de la tarjeta (`SectionHeader`, a 32 pt del borde como en el canvas) y la tarjeta.
+    /// El recorrido ilumina los dos juntos: si solo iluminaba la tarjeta, en pantallas pequeñas (iPhone 13 mini) su
+    /// globo quedaba encima y tapaba el título («Taxes», «Receivables · See all»; tester de Beta Family, 20-nov).
+    private func group(_ title: String, recorrido: String, @ViewBuilder content: () -> some View,
+                       @ViewBuilder trailing: () -> some View = { EmptyView() }) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: title, trailing: trailing)
+                .padding(.bottom, 8)
+            content()
+        }
+        .recorridoObjetivo(recorrido).id(recorrido)
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 26)
     }
 
     private var seeAllInvoices: some View {
@@ -556,6 +591,7 @@ struct HomeView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .recorridoObjetivo("home.rapido.\(action.2.rawValue)").id("home.rapido.\(action.2.rawValue)")
                 }
             }
             .accessibilityElement(children: .contain)
@@ -564,6 +600,8 @@ struct HomeView: View {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(actions, id: \.2) { action in
                     QuickAction(title: action.0, systemImage: action.1) { sheet = action.2 }
+                        // Tutorial de seguir repetido desde Ayuda: sin la fila de «Primeros pasos», se toca esto.
+                        .recorridoObjetivo("home.rapido.\(action.2.rawValue)").id("home.rapido.\(action.2.rawValue)")
                 }
             }
             .accessibilityElement(children: .contain)
@@ -637,13 +675,13 @@ struct HomeView: View {
                     .offset(x: point.isIncome ? -(barWidth / 2 + 1) : barWidth / 2 + 1)
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3))
             }
-            .chartForegroundStyleScale([String(localized: "Ingresos"): Palette.positive, String(localized: "Gastos"): Palette.negative])
+            .chartForegroundStyleScale([String(localized: "Ingresos"): Palette.income, String(localized: "Gastos"): Palette.expense])
             .chartLegend(.hidden)
             .chartXAxis {
                 AxisMarks(values: points.filter(\.isIncome).map(\.key)) { value in
                     AxisValueLabel {
                         if let key = value.as(String.self), let month = points.first(where: { $0.key == key })?.month {
-                            Text(month.formatted(.dateTime.month(.narrow))).foregroundStyle(Palette.ink2)
+                            Text(month.formatted(.appDateTime.month(.narrow))).foregroundStyle(Palette.ink2)
                         }
                     }
                 }
@@ -679,8 +717,8 @@ struct HomeView: View {
 
     private var legend: some View {
         HStack(spacing: 16) {
-            legendItem(String(localized: "Ingresos"), Palette.positive)
-            legendItem(String(localized: "Gastos"), Palette.negative)
+            legendItem(String(localized: "Ingresos"), Palette.income)
+            legendItem(String(localized: "Gastos"), Palette.expense)
         }
         .font(.footnote)
         .foregroundStyle(Palette.ink2)
@@ -794,11 +832,10 @@ struct HomeView: View {
     /// no escondido en Más»), salvo en una empresa que no cobra ninguno ni debe nada (estados sin sales tax).
     private var showsSalesTax: Bool { companies.first?.defaultTaxGroupID != nil || salesTaxPayable != 0 }
 
-    /// Fecha habitual de la declaración del trimestre: el día 20 del mes siguiente (la de Impuestos).
+    /// Fecha límite del periodo actual (mes, trimestre o año de la agencia): el día 20 del mes siguiente, la misma que
+    /// Impuestos › Resumen (Eric, Beta Family, build 55: antes era siempre la del trimestre).
     private var salesTaxDueDate: Date {
-        let calendar = Calendar.current
-        let quarter = calendar.dateInterval(of: .quarter, for: .now) ?? DateInterval(start: .now, duration: 0)
-        return calendar.date(byAdding: .day, value: 19, to: quarter.end) ?? quarter.end
+        SalesTaxShownPeriod(.shownForSalesTax(taxAgencies)).deadline
     }
 
     /// «Austin, TX · 8.25%»: lo que cobran las facturas nuevas.
@@ -820,7 +857,7 @@ struct HomeView: View {
         case .settled: defaultTaxLabel ?? String(localized: "No debes nada")
         case .credit: String(localized: "Se descuenta de la próxima declaración")
         }
-        return SectionLink(item: .section(.taxes)) { TaxesView() } label: {
+        return SectionLink(item: .taxes(.salesTax)) { TaxesView() } label: {
             HomeRow(title: position.title, subtitle: subtitle) {
                 IconTile(systemImage: "percent", foreground: Palette.red)
             } trailing: {
@@ -925,6 +962,25 @@ struct HomeView: View {
         case .results: String(localized: "Resultados")
         case .receivables: String(localized: "Por cobrar")
         case .payables: String(localized: "Por pagar")
+        case .today: String(localized: "Hoy")
+        case .setAside: String(localized: "Apartado para impuestos")
+        }
+    }
+
+    @ReportBasisSetting private var reportBasis
+
+    private var setAside: EstimatedTaxSummary? {
+        _ = journalLines.count
+        return try? Bookkeeper(context: modelContext).estimatedTaxSummary(basis: reportBasis)
+    }
+
+    private var today: TodayAppointments { TodayAppointments(context: modelContext, stored: appointments) }
+
+    /// Las secciones de la columna; «Hoy» solo si la agenda se usa.
+    private var padSections: [PadSection] {
+        PadSection.allCases.filter {
+            ($0 != .today || today.isUsed)
+                && ($0 != .setAside || EstimatedTaxCard.isShown(settings: taxSettings, company: companies.first))
         }
     }
 
@@ -935,7 +991,7 @@ struct HomeView: View {
                 periodMenu(compact: true, prefix: companyName)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 10)
-                ForEach(PadSection.allCases) { section in padItem(section) }
+                ForEach(padSections) { section in padItem(section) }
                 if showsSalesTax {
                     Divider().padding(.horizontal, 12).padding(.vertical, 4)
                     // El icono alineado con el de las secciones (`padItem` tiene 12 de margen; `HomeRow`, 16).
@@ -948,28 +1004,37 @@ struct HomeView: View {
             .padding(8)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // Radio de tarjeta: antes 26, el único así (repaso visual, build 56). Gris de las columnas maestro y no blanco,
+        // como la tarjeta de las demás listas (`MasterCardPage`, pedido del usuario del 21-nov).
+        .background(Palette.masterColumn, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .padding(.leading, 8).padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Secciones del resumen")
+        .recorridoObjetivo("pad.home.column")
     }
 
     private func padItem(_ section: PadSection) -> some View {
         let selected = padSection == section
         let soonTotal = soonBills.reduce(0) { $0 + $1.balanceDue }
-        let (icon, color, subtitle, subtitleColor, value): (String, Color, String, Color, Int64) = switch section {
+        let (icon, color, subtitle, subtitleColor, value): (String, Color, String, Color, String) = switch section {
         case .cash:
-            ("building.columns", Palette.blue, accountsSummary(short: true), Palette.ink2, ledger.availableCash)
+            ("building.columns", Palette.blue, accountsSummary(short: true), Palette.ink2, ledger.availableCash.moneyWhole)
         case .results:
             ("chart.bar.xaxis", Palette.indigo, margin.map { String(localized: "Ganancia · \($0.lowercased())") } ?? String(localized: "Ganancia del mes"),
-             Palette.ink2, thisMonth.netIncome)
+             Palette.ink2, thisMonth.netIncome.moneyWhole)
         case .receivables:
             ("doc.text", Palette.green,
              overdue.isEmpty ? String(localized: "\(openInvoices.count) facturas abiertas")
                 : String(localized: "\(overdue.count) vencidas · \(overdueTotal.money)"),
-             overdue.isEmpty ? Palette.ink2 : Palette.negative, receivableTotal)
+             overdue.isEmpty ? Palette.ink2 : Palette.negative, receivableTotal.moneyWhole)
         case .payables:
-            ("calendar", Palette.orange, String(localized: "Próximos 14 días"), Palette.ink2, soonTotal)
+            ("calendar", Palette.orange, String(localized: "Próximos 14 días"), Palette.ink2, soonTotal.moneyWhole)
+        case .today:
+            ("calendar.day.timeline.left", Palette.red, today.padSubtitle, Palette.ink2, "\(today.items.count)")
+        case .setAside:
+            ("building.columns.circle", Palette.indigo,
+             setAside.map { String(localized: "Vence el \($0.focus.period.due.dayMonth)") } ?? "",
+             Palette.ink2, (setAside?.focus.toSetAside ?? 0).moneyWhole)
         }
         return Button { padSection = section } label: {
             HStack(spacing: 12) {
@@ -979,7 +1044,7 @@ struct HomeView: View {
                     Text(subtitle).font(.footnote).foregroundStyle(selected ? Palette.onBrandFill.opacity(0.85) : subtitleColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(value.moneyWhole).font(.body.weight(.semibold)).monospacedDigit()
+                Text(value).font(.body.weight(.semibold)).monospacedDigit()
             }
             .foregroundStyle(selected ? Palette.onBrandFill : Palette.ink)
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -990,6 +1055,8 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        // Tutorial de seguir: en el iPad el apartado para impuestos es esta fila (en el iPhone y el Mac, la tarjeta).
+        .recorridoObjetivo("pad.apartado", si: section == .setAside)
     }
 
     @ViewBuilder
@@ -1034,6 +1101,22 @@ struct HomeView: View {
                 payablesCard
                 SectionLink(item: .expenses(.bills)) { ExpensesView(fixedSegment: .bills) } label: { Text("Ver todas las facturas por pagar") }
                     .buttonStyle(FillCapsuleButtonStyle(fullWidth: false))
+            case .setAside:
+                if let setAside {
+                    EstimatedTaxSummaryContent(summary: setAside)
+                        .padding(.horizontal, 20).padding(.vertical, 18)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                        .recorridoObjetivo("pad.apartado.detalle")
+                }
+                SectionLink(item: .taxes(.estimated)) { EstimatedTaxView() } label: { Text("Ver impuestos estimados") }
+                    .buttonStyle(FillCapsuleButtonStyle(fullWidth: false))
+            case .today:
+                RowGroup {
+                    if today.items.isEmpty { emptyRow(String(localized: "Sin citas hoy")) }
+                    ForEach(today.items) { AppointmentLinkRow(occurrence: $0, customers: customers) }
+                }
+                SectionLink(item: .section(.agenda)) { AgendaView() } label: { Text("Ver la agenda") }
+                    .buttonStyle(FillCapsuleButtonStyle(fullWidth: false))
             }
         }
     }
@@ -1044,6 +1127,8 @@ struct HomeView: View {
         case .results: String(localized: "\(month.start.monthYear) · ingresos, gastos y ganancia")
         case .receivables: String(localized: "\(openInvoices.count) facturas abiertas")
         case .payables: String(localized: "Próximos 14 días · \(soonBills.reduce(0) { $0 + $1.balanceDue }.money)")
+        case .today: Date.now.formatted(.appDateTime.weekday(.wide).day().month(.wide)).sentenceCased + " · " + today.padSubtitle
+        case .setAside: setAside.map { "\($0.focus.period.title) · " + String(localized: "\($0.percent) % de la ganancia") } ?? ""
         }
     }
 
@@ -1055,9 +1140,9 @@ struct HomeView: View {
         return [
             KPIItem(title: String(localized: "Efectivo disponible"), value: ledger.availableCash.money, foot: accountsDetail),
             KPIItem(title: String(localized: "Ingresos del mes"), value: thisMonth.totalIncome.money, foot: income?.text, footColor: income?.color ?? Palette.ink2,
-                    valueColor: Palette.positive),
+                    valueColor: Palette.income),
             KPIItem(title: String(localized: "Gastos del mes"), value: monthExpenses.money, foot: spent?.text, footColor: spent?.color ?? Palette.ink2,
-                    valueColor: Palette.negative),
+                    valueColor: Palette.expense),
             KPIItem(title: String(localized: "Ganancia neta"), value: thisMonth.netIncome.money, foot: margin, valueColor: profitColor),
         ]
     }
@@ -1073,6 +1158,15 @@ struct HomeView: View {
             if showsSetupCard { setupCard.frame(maxWidth: 760, alignment: .leading) }
             KPIGrid(items: macKPIs, large: true)
             if showsSalesTax { salesTaxCard.frame(maxWidth: 760, alignment: .leading) }
+            // 1.4: las citas de hoy y el apartado para impuestos, uno al lado del otro si caben (solo lo que se usa).
+            let showsSetAside = EstimatedTaxCard.isShown(settings: taxSettings, company: companies.first)
+            if today.isUsed && showsSetAside {
+                macPair(firstShare: 1) { TodayAppointmentsCard() } and: { EstimatedTaxCard(showsTitle: true) }
+            } else if today.isUsed {
+                TodayAppointmentsCard().frame(maxWidth: 760, alignment: .leading)
+            } else if showsSetAside {
+                EstimatedTaxCard(showsTitle: true).frame(maxWidth: 760, alignment: .leading)
+            }
             macPair(firstShare: 2) {
                 chartCard(height: 190, barWidth: 12, pickerOnTop: false, months: 12,
                           title: String(localized: "Ingresos y gastos · 12 meses"))
@@ -1174,7 +1268,7 @@ struct HomeView: View {
                         ReportCellText(text: invoice.number).lineLimit(1).frame(width: 64, alignment: .leading)
                         Text(invoice.customer?.name ?? String(localized: "Sin cliente")).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                         MacCellStatus(chip: StatusChip(invoice: invoice)).frame(width: 120, alignment: .leading)
-                        Text(invoice.balanceDue.money).frame(width: 90, alignment: .trailing)
+                        Text(invoice.balanceDue.money).amountColumn(90)
                     }
                     .contextMenu { Button("Abrir factura") { openedInvoice = invoice } }
                 }
@@ -1185,7 +1279,7 @@ struct HomeView: View {
                             Text(invoice.number).foregroundStyle(Palette.ink2).lineLimit(1).frame(width: 64, alignment: .leading)
                             Text(invoice.customer?.name ?? String(localized: "Sin cliente")).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                             StatusChip(invoice: invoice).frame(width: 120, alignment: .leading)
-                            Text(invoice.balanceDue.money).frame(width: 90, alignment: .trailing)
+                            Text(invoice.balanceDue.money).amountColumn(90)
                         }
                         .zebra(index, onIOS: true)
                     }
@@ -1221,7 +1315,7 @@ struct HomeView: View {
                                 .lineLimit(1).frame(width: 64, alignment: .leading)
                             Text(bill.vendor?.name ?? String(localized: "Proveedor")).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                             Text(bill.vendorNumber).foregroundStyle(Palette.ink2).lineLimit(1).frame(width: 90, alignment: .leading)
-                            Text(bill.balanceDue.money).frame(width: 90, alignment: .trailing)
+                            Text(bill.balanceDue.money).amountColumn(90)
                         }
                         .zebra(index, onIOS: true)
                     }
@@ -1294,15 +1388,19 @@ struct HomeView: View {
             MacInspectorRow(String(localized: "Creada"), value: min(invoice.createdAt, invoice.issueDate).shortDate)
             MacInspectorRow(String(localized: "Emitida"), value: invoice.issueDate.shortDate)
             ForEach((invoice.paymentApplications ?? []).sorted { ($0.payment?.date ?? .distantPast) < ($1.payment?.date ?? .distantPast) }) { application in
-                MacInspectorRow(String(localized: "Cobro de \(application.amount.money)"), value: application.payment?.date.shortDate ?? "—")
+                let books = invoice.modelContext.map { Bookkeeper(context: $0) }
+                let voided = application.payment.flatMap { books?.isVoided($0) } ?? false
+                MacInspectorRow(voided ? String(localized: "Cobro anulado de \(application.amount.money)")
+                                    : String(localized: "Cobro de \(application.amount.money)"),
+                                value: application.payment?.date.shortDate ?? "—")
             }
         }
     }
 
-    /// «Registrar pago…» (vidrio), «Enviar recordatorio» y «Abrir factura».
+    /// «Registrar cobro…» (vidrio), «Enviar recordatorio» y «Abrir factura».
     @ViewBuilder
     private func invoiceActions(_ invoice: Invoice) -> some View {
-        Button("Registrar pago…") { payingInvoice = invoice }.buttonStyle(.primary)
+        Button("Registrar cobro…") { payingInvoice = invoice }.buttonStyle(.primary)
         HStack(spacing: 8) {
             ShareLink(item: invoice.reminderText, subject: Text("Recordatorio de pago")) { Text("Enviar recordatorio") }
                 .buttonStyle(.secondary)
@@ -1391,8 +1489,9 @@ struct HomeView: View {
                 .padding(.horizontal, Metrics.gutter)
 
             VStack(spacing: 8) {
+                // Del tamaño y peso de los demás iconos de estado (repaso visual, build 56).
                 Image(systemName: "chart.bar")
-                    .font(.system(size: 48, weight: .light))
+                    .font(.system(size: Metrics.stateIcon))
                     .foregroundStyle(Palette.ink2)
                     .padding(.bottom, 6)
                     .accessibilityHidden(true)
@@ -1432,6 +1531,8 @@ struct HomeView: View {
                         .accessibilityLabel(setupStepsHidden ? "Mostrar primeros pasos" : "Ocultar primeros pasos")
                 }
             }
+            .recorridoObjetivo("home.firstSteps")
+            .id("home.firstSteps")
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, 26).padding(.bottom, 8)
 
@@ -1488,12 +1589,20 @@ struct HomeView: View {
         .accessibilityLabel("Primeros pasos")
     }
 
-    @ViewBuilder
+    /// La fila con su objetivo del tutorial de seguir (`home.paso.customer`…), solo si se puede tocar: si ya está
+    /// hecha, el tutorial salta su grupo.
     private func stepRow(_ step: SetupStep) -> some View {
         let enabled = step.action != nil && (!step.done || step.opensWhenDone)
+        return stepRowContent(step, enabled: enabled)
+            .recorridoObjetivo("home.paso.\(step.id)", si: enabled)
+            .id("home.paso.\(step.id)")
+    }
+
+    @ViewBuilder
+    private func stepRowContent(_ step: SetupStep, enabled: Bool) -> some View {
         switch step.action {
         case .taxes where enabled:
-            SectionLink(item: .section(.taxes)) { TaxesView(tab: .rates) } label: { stepLabel(step, enabled: true) }
+            SectionLink(item: .taxes(.salesTax)) { TaxesView(tab: .rates) } label: { stepLabel(step, enabled: true) }
                 .buttonStyle(.plain)
                 .modifier(StepAccessibility(done: step.done))
         case .invoice(let invoice) where enabled:

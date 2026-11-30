@@ -14,6 +14,15 @@ public enum NoticeKind: String, CaseIterable, Sendable {
     case recurringGenerated
     /// Sales tax por declarar: la fecha límite de la agencia cae en los próximos 15 días y hay saldo.
     case salesTaxDue
+    /// Factura, nota de crédito o estimado al que se le cambió el número en los últimos 30 días porque otro aparato
+    /// emitió el mismo (`resolveNumberCollisions`): por si ya se le mandó al cliente con el número de antes.
+    case documentRenumbered
+    /// 1.4: gasto del mes por encima de lo presupuestado en una categoría (el presupuesto del año fiscal de hoy).
+    case budgetExceeded
+    /// 1.4: pago estimado al IRS (1040-ES) que vence en los próximos 15 días con algo por apartar y sin pagar.
+    case estimatedTaxDue
+    /// 1.4: cita hecha en los últimos 30 días sin factura ni presupuesto («Por facturar» de la agenda).
+    case appointmentToInvoice
 }
 
 /// Aviso calculado a partir de los datos. La UI pone el texto (el nombre y el importe vienen aquí).
@@ -35,6 +44,9 @@ public struct Notice: Identifiable, Hashable, Sendable {
     /// Para `recurringGenerated`: el gasto se creó sin asiento y hay que confirmarlo.
     public var needsConfirmation: Bool = false
     public var isRead: Bool = false
+    /// Para `documentRenumbered`: el número de antes (`reference` es el nuevo) y el tipo de documento.
+    public var previousReference: String = ""
+    public var documentKind: DocumentKind?
 }
 
 /// Periodo de declaración de sales tax de una agencia y su fecha límite.
@@ -54,8 +66,12 @@ extension Bookkeeper {
     static let recentRecurringDays = 7
     static let salesTaxNoticeDays = 15
 
-    /// Avisos actuales, de los más urgentes a los menos. No incluye los descartados.
-    public func notices(asOf date: Date = Date(), calendar: Calendar = .current) throws -> [Notice] {
+    static let estimatedTaxNoticeDays = 15
+    static let appointmentToInvoiceDays = 30
+
+    /// Avisos actuales, de los más urgentes a los menos. No incluye los descartados. `basis`: la de los reportes, para
+    /// el presupuesto y la ganancia de los impuestos estimados (como en sus pantallas).
+    public func notices(asOf date: Date = Date(), calendar: Calendar = .current, basis: AccountingBasis = .accrual) throws -> [Notice] {
         let today = calendar.startOfDay(for: date)
         func days(to day: Date) -> Int { calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0 }
         var notices: [Notice] = []
@@ -111,6 +127,55 @@ extension Bookkeeper {
                                   date: period.deadline, days: until, amount: owed, party: agency.name, reference: "", documentID: agency.id))
         }
 
+        notices += try budgetNotices(asOf: date, calendar: calendar, basis: basis)
+        notices += try estimatedTaxNotices(asOf: date, calendar: calendar, basis: basis)
+
+        // Citas hechas sin facturar de los últimos 30 días (las de hoy, también).
+        if let from = calendar.date(byAdding: .day, value: -Self.appointmentToInvoiceDays, to: today),
+           let to = calendar.date(byAdding: .day, value: 1, to: today) {
+            let names = Dictionary(try fetch(Customer.self).map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+            for occurrence in try appointments(in: DateInterval(start: from, end: to), calendar: calendar)
+            where occurrence.isPendingInvoice && occurrence.start <= date {
+                let appointment = occurrence.appointment
+                notices.append(Notice(id: "appointment:\(occurrence.id)", kind: .appointmentToInvoice, date: occurrence.start,
+                                      days: days(to: occurrence.start), amount: 0,
+                                      party: appointment.customerID.flatMap { names[$0] } ?? appointment.title,
+                                      reference: appointment.title, documentID: appointment.id))
+            }
+        }
+
+        // Números cambiados por una colisión entre aparatos (`Bookkeeper+Numbering.swift`).
+        let renumberStart = calendar.date(byAdding: .day, value: -Self.renumberNoticeDays, to: today) ?? today
+        let renumberAction = Self.renumberAction
+        let renumbers = try fetch(AuditEvent.self, #Predicate { $0.action == renumberAction && $0.date >= renumberStart })
+        for event in renumbers {
+            guard let id = event.entityID, let numbers = event.renumbered else { continue }
+            var notice = Notice(id: "renumber:\(event.id.uuidString)", kind: .documentRenumbered, date: event.date, days: days(to: event.date),
+                                amount: 0, party: "", reference: numbers.new, documentID: id)
+            notice.previousReference = numbers.old
+            switch event.subjectEntity {
+            case AuditSubject.invoice.rawValue:
+                guard let invoice = try fetch(Invoice.self, #Predicate { $0.id == id }, limit: 1).first else { continue }
+                notice.documentKind = .invoice
+                notice.amount = invoice.total
+                notice.party = invoice.customer?.name ?? ""
+            case Self.creditNoteSubject:
+                guard let note = try fetch(CreditNote.self, #Predicate { $0.id == id }, limit: 1).first else { continue }
+                notice.documentKind = .creditNote
+                notice.amount = note.total
+                notice.party = note.invoice?.customer?.name ?? ""
+                notice.documentID = note.invoice?.id
+            case AuditSubject.estimate.rawValue:
+                guard let estimate = try fetch(Estimate.self, #Predicate { $0.id == id }, limit: 1).first else { continue }
+                notice.documentKind = .estimate
+                notice.amount = estimate.total
+                notice.party = estimate.customer?.name ?? ""
+            default:
+                continue  // Los asientos: solo en la bitácora.
+            }
+            notices.append(notice)
+        }
+
         let states = Dictionary(try fetch(NoticeState.self).map { ($0.key, $0) }, uniquingKeysWith: { a, b in a.updatedAt > b.updatedAt ? a : b })
         return notices
             .filter { !(states[$0.id]?.isDismissed ?? false) }
@@ -120,6 +185,38 @@ extension Bookkeeper {
                 return notice
             }
             .sorted { ($0.kind.priority, $0.days, $0.id) < ($1.kind.priority, $1.days, $1.id) }
+    }
+
+    /// Categorías de gasto del mes de `date` por encima de lo presupuestado (el presupuesto del año fiscal que lo contiene;
+    /// con varios, el primero de `budgets()`). Sin presupuesto, nada.
+    private func budgetNotices(asOf date: Date, calendar: Calendar, basis: AccountingBasis) throws -> [Notice] {
+        for budget in try budgets() {
+            let months = try months(ofFiscalYear: budget.fiscalYear, calendar: calendar)
+            guard let month = months.firstIndex(where: { $0.start <= date && date <= $0.end }) else { continue }
+            let report = try budgetVsActual(budget, grouping: .month, basis: basis, calendar: calendar)
+            let key = Self.dayKey(months[month].start, calendar).prefix(7)
+            return report.expenses.compactMap { row in
+                guard month < row.budget.count, row.budget[month] > 0,
+                      row.actual[month] > row.budget[month] else { return nil }
+                return Notice(id: "budget:\(budget.id.uuidString):\(row.account.id.uuidString):\(key)", kind: .budgetExceeded,
+                              date: months[month].end, days: 0, amount: row.actual[month] - row.budget[month],
+                              party: row.account.name, reference: budget.name, documentID: budget.id)
+            }
+        }
+        return []
+    }
+
+    /// El pago estimado al IRS que toca, si vence en los próximos 15 días, queda algo por apartar y no está pagado. Solo
+    /// con la tarjeta de impuestos estimados a la vista (por defecto, no en S-corp ni C-corp).
+    private func estimatedTaxNotices(asOf date: Date, calendar: Calendar, basis: AccountingBasis) throws -> [Notice] {
+        let shown = try estimatedTaxSetting()?.showsCard ?? ![.sCorp, .cCorp].contains(company()?.entityType ?? .soleProprietorship)
+        guard shown, let summary = try estimatedTaxSummary(today: date, basis: basis, calendar: calendar),
+              (0...Self.estimatedTaxNoticeDays).contains(summary.daysLeft), !summary.focus.isPaid else { return [] }
+        let owed = summary.focus.toSetAside - summary.focus.paid
+        guard owed > 0 else { return [] }
+        let due = summary.focus.period.due
+        return [Notice(id: "estimatedTax:\(Self.dayKey(due, calendar))", kind: .estimatedTaxDue, date: due, days: summary.daysLeft,
+                       amount: owed, party: "IRS", reference: "1040-ES")]
     }
 
     /// Avisos sin leer (para el globo de la campana).
@@ -160,8 +257,14 @@ extension Bookkeeper {
     /// Periodo de declaración (según la frecuencia de la agencia) que contiene `date`, con su fecha límite
     /// (el día `salesTaxFilingDueDay` del mes siguiente al cierre del periodo).
     public func salesTaxFilingPeriod(for agency: TaxAgency, containing date: Date, calendar: Calendar = .current) -> SalesTaxFilingPeriod {
+        Self.salesTaxFilingPeriod(agency.filingFrequency, containing: date, calendar: calendar)
+    }
+
+    /// Lo mismo con la frecuencia sola (Impuestos e Inicio, que no declaran por una agencia concreta).
+    public static func salesTaxFilingPeriod(_ frequency: FilingFrequency, containing date: Date,
+                                            calendar: Calendar = .current) -> SalesTaxFilingPeriod {
         let months: Int
-        switch FilingFrequency(rawValue: agency.filingFrequencyRaw) ?? .quarterly {
+        switch frequency {
         case .monthly: months = 1
         case .quarterly: months = 3
         case .annual: months = 12
@@ -184,6 +287,20 @@ extension Bookkeeper {
         return salesTaxFilingPeriod(for: agency, containing: previousDay, calendar: calendar)
     }
 
+    /// El periodo que contiene `date` y los `count − 1` anteriores, del más reciente al más antiguo (menú de periodo de
+    /// Impuestos: antes eran siempre trimestres; Eric, Beta Family, build 55).
+    public static func salesTaxFilingPeriods(_ frequency: FilingFrequency, containing date: Date, count: Int,
+                                             calendar: Calendar = .current) -> [SalesTaxFilingPeriod] {
+        var periods: [SalesTaxFilingPeriod] = []
+        var day = date
+        for _ in 0..<max(count, 0) {
+            let period = salesTaxFilingPeriod(frequency, containing: day, calendar: calendar)
+            periods.append(period)
+            day = calendar.date(byAdding: .day, value: -1, to: period.start) ?? period.start
+        }
+        return periods
+    }
+
     static func dayKey(_ date: Date, _ calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
@@ -203,6 +320,24 @@ extension NoticeKind {
         case .salesTaxDue: 2
         case .billDueSoon: 3
         case .recurringGenerated: 4
+        case .documentRenumbered: 1
+        case .estimatedTaxDue: 2
+        case .budgetExceeded: 3
+        case .appointmentToInvoice: 4
         }
+    }
+}
+
+extension TaxAgency {
+    /// `filingFrequencyRaw` leído; si no se reconoce, trimestral (el valor por omisión del modelo).
+    public var filingFrequency: FilingFrequency { FilingFrequency(rawValue: filingFrequencyRaw) ?? .quarterly }
+}
+
+extension FilingFrequency {
+    /// Periodo con que Impuestos e Inicio muestran el sales tax (Eric, Beta Family, build 55: el periodo de la agencia
+    /// no cambiaba nada). Las cifras suman todas las agencias, así que con varias de frecuencias distintas manda la
+    /// primera sin archivar en el orden recibido (las dos pantallas las piden por nombre); sin ninguna, trimestral.
+    public static func shownForSalesTax(_ agencies: [TaxAgency]) -> FilingFrequency {
+        agencies.first { !$0.isArchived }?.filingFrequency ?? .quarterly
     }
 }

@@ -1,22 +1,125 @@
-# Chirogra: resumen para empezar el siguiente chat (16-nov-2026)
+# Chirogra: resumen para empezar el siguiente chat (30-nov-2026, rama `version-1.4` = `main`; último build 71; 1.3.0 EN LA TIENDA con el 64)
 
-Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Siguiente»).
+Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
 ## Estado
 
-- **Ramas:** `version-1.3` en `f99bd71` (builds 47 y 48) y `main` en `c5f687d` (limpieza del 16-nov; sin los dos
-  commits de los builds, que no tocan la web). Las dos empujadas el 16-nov y la carpeta limpia. La web (`sitio/`) se
-  publica desde `main`.
-- **Último build: 49 (1.3.0)**, subido a TestFlight para iOS y macOS el 16-nov (noche). Antes, el 48, subido el 16-nov. **El usuario lo está probando** y lo usa
-  para los testers de Userbrain. El 47 también se subió el 16-nov.
-- **En App Store Connect:** la **1.0 (build 11)** espera la revisión. **Decidido el 13-nov:** cuando la aprueben se envía
-  **directo la 1.3** con su último build, sin la 1.0.1, la 1.1 ni la 1.2, con un «What's New» que junte las tres. El plan
-  «Chirogra para contadores» está completo en App Store Connect y va en ese envío (no pulsar «Add for Review» suelto).
-- **Aparatos del usuario:** iPhone y Mac con el código del 45 (icono χρ, instalado el 14-nov desde Xcode con iCloud de
-  Producción). El 46 no está instalado en ninguno. El iPad sigue sin instalar desde el 41 (lo hace él; no insistir).
-- **Plan de la 2.0:** escrito en [PLAN-2.0.md](PLAN-2.0.md) (commit `0f16d46`); el código empieza cuando la 1.3 esté en la
-  tienda.
+- **Asistente, puntos 1 a 4 de lo que faltaba (26-nov tarde, build 69):**
+  1. **Registrar con una frase:** herramientas `preparar_gasto`, `preparar_factura`, `preparar_cobro` y `preparar_cita`
+     (`Assistant/AssistantDrafts.swift`). La app busca proveedor, categoría, cuenta, cliente o factura en los libros y
+     enseña una tarjeta con «Guardar» y «Editar» (el editor de siempre, relleno: `ExpenseEditorView(prefill:onSaved:)`,
+     `AppointmentEditorView(prefill:)`). La factura se guarda como borrador («Guardar borrador» → «Abrir el borrador»).
+     Nada se guarda sin pulsar. Lo guardado se le dice a Claude en la pregunta siguiente («[Nota de la app]»).
+  2. **«Ir a…»:** `abrir_pantalla` con 29 pantallas (`AssistantScreens`; los ids, iguales en `herramientas.ts`). El botón
+     sale debajo de la respuesta.
+  3. **`sales_tax`** (pendiente, periodo en curso y anterior con fecha límite) y **`buscar_movimientos`** (gastos,
+     facturas por pagar, facturas y cobros con totales por tipo).
+  4. **⌘K abre el asistente** (Mac e iPad con teclado) y **la búsqueda pasa a ⌘F** (decisión del usuario del 26-nov). La
+     guía de la web todavía dice ⌘K para buscar: cambiarla con los textos de la 1.4.
+  - **Servidor: función `asistente` versión 5.** La app nueva manda `capacidades: ["borradores", "pantallas"]` y solo
+    entonces el servidor le da esas herramientas e instrucciones: el build 68 sigue igual que antes.
+  - Probado en el simulador (iPhone, `-qa.asistentePregunta`): gasto de Adobe, factura a Hotel Mirador, cobro de Clínica
+    Del Valle, cita con Café Aurora, «¿cómo registro un cobro?», sales tax y «¿cuánto le he facturado a Hotel Mirador?».
+    Pruebas nuevas: `AssistantDraftsTests` (9) y 3 más en `AssistantToolsTests`.
+- **Puntos 5 a 9 (26-nov noche, commit `fcd68e7`, EMPUJADO; van en el build 70):**
+  5. **Avisos:** tres tipos nuevos en la campana (`NoticeKind.budgetExceeded`, `.estimatedTaxDue`, `.appointmentToInvoice`;
+     `notices(asOf:calendar:basis:)`), «Pregúntale al asistente» en cada aviso (abre el asistente con la pregunta
+     escrita, sin mandarla: `AssistantState.compose`) y el **resumen diario** (`Home/NoticeDigest.swift`): una
+     notificación al día a la hora elegida, solo con lo nuevo (o lo que vence ese día) y las citas, programada 7 días por
+     adelantado; tocarla abre la campana (`ClientsRouter.open(_, route: .notices)`), «Preguntar al asistente» abre el
+     asistente. `NotificationRouter` es el delegado de notificaciones (también enseña las de citas con la app abierta).
+     Ajustes › Avisos (`SettingsPage.notices`): resumen diario (apagado de entrada) y avisos de citas.
+  6. **Mac › Impuestos estimados:** inspector con «Registrar pago al IRS» (`IRSPaymentSheet(inline: true)`), canvas
+     `MacApartado`.
+  7. **Privacidad:** `sitio/privacidad` y `sitio/privacy` con la sección del asistente (se publican al unir con `main`);
+     la pantalla de permiso dice ahora «Chirogra no guarda… Anthropic no las usa para entrenar»; etiqueta de App
+     Privacy en APP-STORE.md («App Privacy desde la 1.4»), la marca el usuario.
+  8. **Textos:** guía (es/en) con El asistente, Agenda (Schedule en inglés), Impuestos estimados, el resumen diario y
+     ⌘F/⌘K; APP-STORE.md «Versión 1.4.0» (promocional, secciones de la descripción, What's New, notas para Apple).
+     Capturas de la tienda y de la guía HECHAS el 30-nov (ver «Último chat»); la guía nueva está publicada y las
+     «Novedades de la 1.4» provisionales ya no están en el prompt del servidor.
+  9. **QA (iPhone, iPad, Mac, es/en):** **el Mac no tenía permiso de red saliente** (`ENABLE_OUTGOING_NETWORK_CONNECTIONS`,
+     com.apple.security.network.client): en los builds 68 y 69 del Mac el asistente siempre dice «No hay conexión»;
+     arreglado en project.yml y pbxproj, va en el 70 (duda abierta: el usuario dice que en el Mac «hay conexión»; ver «Último chat»). Además: un cobro sin factura que cuadre ya no enseña tarjeta
+     (`AssistantDraft.isShown`, Claude pregunta cuál), la tarjeta incompleta se sustituye por la corregida, «Buscar ⌘F».
+  - **Burbuja en el Mac (26-nov, petición del usuario):** la burbuja flotante también en el Mac (antes un botón de la
+    barra), de 48 pt, abajo a la derecha de la parte principal de la pantalla: las pantallas con inspector propio marcan
+    esa parte con `.assistantBubbleArea()` (preferencia `AssistantBubbleArea`) y la burbuja queda a la izquierda del
+    inspector, sin tapar sus botones. Vista en Inicio (con y sin inspector), Facturas, Agenda y con el asistente abierto.
+  - **Después:** el precio de la suscripción con el asistente, cuando haya más clientes.
+- **Servidor del asistente EN MARCHA (26-nov), en el build 68:** proyecto de Supabase **«Chirogra»**
+  (`nybetiuxfzkbfoijssfo`, organización Chirogra, plan gratis), función `asistente` desplegada (versión 2) y esquema
+  `asistente.uso` creado. Código en `servidor/` (README ahí). Secretos: `ANTHROPIC_API_KEY` y `ASISTENTE_PRUEBA` (los
+  puso el usuario; la de prueba está en el scratchpad de la sesión, `asistente-prueba.txt`, y en la app Debug va con
+  `-qa.asistentePrueba`). Probado en el simulador con `-qa.asistentePregunta`: contesta «¿cómo registro un cobro?» con la
+  guía y «¿cuánto gané y en qué gasté más?» con dos herramientas (cifras iguales a Inicio). Uso medido: la primera
+  pregunta escribe ~17 mil tokens en caché (~$0.09); con la caché caliente, ~$0.02 por pregunta. Falta: probar la
+  compra real (TestFlight), respuestas que se escriben poco a poco y los borradores (preparar_gasto…).
+- **Icono «Ecuación» (27-nov, commit `a0574a4`, en el build 71):** la ecuación
+  contable en tres bloques sobre azul marino (activos azafrán a la izquierda; pasivos blancos y capital gris a la
+  derecha). Archivo del usuario copiado tal cual a `App/AppIcon.icon`; `LogoMark` y la bienvenida con `LogoGlyph` nuevo
+  (la bienvenida dibuja los tres bloques uno a uno); **desde el 30-nov el asistente también lleva los bloques**
+  (`AssistantMark` con `LogoGlyph`, sin el fondo; pasivos en `Palette.brand` y capital en la marca al 50 %, porque el
+  bloque blanco no se ve sobre el vidrio claro; `AssistantGlyph` borrado; aún SIN BUILD, va en el 72). Detalle en
+  CONTEXTO, «Ícono». **Web publicada:** `sitio/img/icono.png` y las capturas `bienvenida-es/en.jpg` de la guía, en
+  `main` (`de19b72`, solo esas tres imágenes; el resto de la web de la 1.4 sigue esperando a la unión con `main`).
+  Comprobado: compila iOS y Mac, el icono compilado del Mac sale bien y la bienvenida del Mac (copia
+  `com.chirogra.qa.icono`) dibuja el logo nuevo.
+- **Último build: 71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
+  Antes: **70 (1.4.0, `4f77961`)**, lo subió a TestFlight el chat del tutorial el 26-nov noche (comprobar en TestFlight que
+  llegó iOS y macOS): tutorial «Aprende haciendo» ([TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)) + puntos 5 a 9 + burbuja del Mac.
+  Antes: 69, subido el 26-nov (`805125e`): los puntos 1 a 4 del asistente (arriba). Antes: 68,
+  el asistente contesta preguntas escritas con el servidor (el usuario lo probó con su suscripción real el 26-nov: entró como
+  «sub», 1 pregunta, ~7 centavos). Antes: 67, subido el 26-nov: el asistente con los lápices del icono en vez
+  de la chispa, y en el iPad y el Mac su panel con cabecera propia (la «X» dentro del panel), línea divisoria y fondo
+  gris más claro (`Palette.assistantPanel`). Antes: 66 (1.4.0), subido el 25-nov (`c0c2e33`): agenda (avisos y Calendario),
+  impuestos estimados y asistente sin servidor. **Esquema 6 de CloudKit creado en Desarrollo el 25-nov
+  (`-qa.esquemaCloudKit 1` → «listo») y DESPLEGADO A PRODUCCIÓN por el usuario el 25-nov** («Deploy Schema Changes…»):
+  el 66 ya se puede usar con libros reales.
+  Antes: 65 (1.3.0, 23-nov, `00ace74`): auditoría técnica y pruebas de interfaz. Antes: 64 (21-nov noche, icono «chirogra pencils»); del 22 al 63, en la tabla.
+- **En App Store Connect:** la **1.0 quedó aprobada el 22-nov con el build 15**, y **la 1.3.0 (iOS y macOS, build 64,
+  con la suscripción «Chirogra para contadores») está APROBADA y EN LA TIENDA** (lo dijo el usuario el 25-nov; textos en
+  APP-STORE.md, «Envío de la 1.3.0 tras aprobarse la 1.0»). El 65 (auditoría técnica) solo está en TestFlight: sus
+  arreglos y los de los testers salen con la siguiente versión (1.4, o una 1.3.1 si algo es grave). Se saltaron la 1.0.1, la 1.1 y la 1.2 (decidido el 13-nov): el «What's
+  New» junta las tres. iOS y Mac llevan textos distintos (el Mac sin recorrido ni líneas del iPhone/iPad, y «adjunta» en
+  vez de «escanea» recibos). Si Apple rechaza algo, el usuario trae el mensaje del Resolution Center. Si la web de App
+  Store Connect falla (sin apps, lo saca al entrar), suele ser la sesión de Safari (pestaña privada / borrar datos).
+- **Rama de trabajo: `version-1.4`** (1.4.0, creada el 25-nov desde `version-1.3` en `81f8708`; build 66; empujada el
+  25-nov junto con `version-1.3`). La 1.4
+  tiene su canvas: https://claude.ai/artifact/GDQsZiSZRruwx3PhhLytyt (encargo en [DISEÑO-1.4.md](DISEÑO-1.4.md)).
+- **Ramas:** `version-1.3` con el 65, sus docs y `81f8708` (arreglos de Yurii S.), **empujada el 25-nov** (GitHub Actions en verde: pruebas, compilación y
+  las 4 de interfaz). `main` en `83b1db4` (build 50 y la web con «Kairogra»), empujada el 17-nov; los builds de después
+  no tocan la web (`sitio/`, se publica desde `main`), así que no hace falta moverla.
+- **Testers externos** (Userbrain, Beta Family, UXtweak) entran con el enlace público
+  https://testflight.apple.com/join/RGwqqUyw; el usuario asigna cada build a ese grupo (el 22-nov seguían con el 61).
+- **Aparatos del usuario:** iPhone con TestFlight (build 59 el 21-nov). **iPad Pro 12,9″ con el Debug del código del
+  61** (Producción), instalado a petición suya el 21-nov: ahí la hoja de planes sale al abrir porque el Debug usa otra
+  tienda de prueba sin su suscripción (no es un fallo; CONTEXTO, «Dónde nos quedamos»). Mac: TestFlight.
+- **Capturas de la tienda:** las seis `00-bienvenida.png` de `~/Desktop/Chirogra – capturas App Store` (en y es; iPhone
+  6.9, iPad 13, Mac) **rehechas el 23-nov** con el icono «chirogra pencils»; las viejas, en «Anteriores bienvenida (logo
+  χ)» de la misma carpeta. El logo de `~/Desktop/Chirogra-logo` (cuadrado a sangre y redondeado, 1024 px, sRGB)
+  **rehecho el 23-nov** con el icono nuevo (los viejos, en «Anteriores (logo χρ)»); el cuadrado es el del App profile de
+  Plaid. **Con el icono «Ecuación» (27-nov) hay que rehacer las dos cosas otra vez** antes de enviar la 1.4 (y cambiar
+  el logo del App profile de Plaid si el usuario quiere).
+- **Plaid para la 1.5 (antes 2.0):** equipo nuevo **«Chirogra»** (`6b04d81ce1b977000ef535cc`; el de Tamio es otro),
+  solicitud enviada el 23-nov y **PRODUCCIÓN APROBADA el 24-nov** (Pay As You Go; Transactions, Balance y Statements; uso
+  «SMB bookkeeping»). Tareas del Home del panel **hechas por el usuario el 26-nov** (con este chat): casos de uso de Data
+  Transparency (solo «Track and manage your finances» y «Do business accounting»), Compliance Center «Up to date», App
+  profile (descripción de 250 caracteres) e Institutions guardado. La página de vuelta `https://chirogra.com/plaid-oauth`
+  y el `apple-app-site-association` están publicados en `main` (`b0d14fe`). **Falta:** que el usuario añada esa URL en
+  Developers › API › Allowed redirect URIs (comprobar con él). Política de seguridad para el cuestionario en
+  [SECURITY-POLICY.md](SECURITY-POLICY.md) y en PDF en `~/Desktop/Chirogra-Information-Security-Policy.pdf` (si se
+  cambia, regenerarlo: Markdown → HTML → Chrome sin cabecera). Dependabot (alertas y actualizaciones de seguridad), escaneo
+  de secretos y protección al empujar **activados el 23-nov** en el repo (público; 0 alertas). Compromete además a borrar del buzón lo no recogido en 30 días y a borrar la cuenta desde
+  la app.
+- **Orden de versiones (decidido el 25-nov):** **1.4** agenda + asistente con Claude + **apartado para impuestos
+  estimados** (pedido de un cliente, confirmado el 25-nov) → **1.5** banco con Plaid y plan «Chirogra + Bank» (reutiliza
+  el servidor de la 1.4) → **2.0** contador dentro, Stripe y nómina. Planes en [PLAN-1.4.md](PLAN-1.4.md) y
+  [PLAN-2.0.md](PLAN-2.0.md) (§1 Plaid es ahora la 1.5).
+
+El detalle de cada build del 49 al 64 (los antiguos puntos «0.» de «Lo siguiente») se quitó el 23-nov para que no se
+acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensajes de los commits.
 
 | Build | Commit | Qué trae |
 |---|---|---|
@@ -49,8 +152,295 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
 | 48 | `f99bd71` | 1.3.0: tras el 2.º test de Userbrain: en la factura del iPhone el **precio en su propia fila** (campo con borde) y tocar «Total de la línea» lleva al precio; **«Guardar borrador» con texto** en vez del ✓; **Inicio con cifras en color** (ingresos verde, gastos rojo, ganancia color de marca o rojo si es negativa; también la gráfica y el Mac), «Ganancia del mes» / «Profit this month» y «Sales tax you owe». 346 pruebas. |
 | 49 | `292f269` | 1.3.0: arreglos de los testers de Userbrain: 7 días de uso libre, confirmación de factura de $0, «Para guardar, falta: …», franja de iCloud con 20 s de gracia, pista para personalizar la barra, «Se pronuncia «Kairogra»». 346 pruebas. |
 | 50 | `9f32335` | 1.3.0: aviso de iCloud en una línea con «×» (sin cuenta, nota azul que no vuelve; «Detalles» con el código), «Marcar como pagada · $X», botón «Precio» en la barra del teclado, «Registrar gasto» en la ficha de la cuenta, «Por cobrar» en grande. 346 pruebas. |
+| 51 | `4d84399` | 1.3.0: recorrido de la primera vez en cada pestaña del iPhone (estilo A «Foco» de Claude Design), «Ver el recorrido otra vez» en Más › Ayuda; fuera la pista de personalizar la barra. 346 pruebas. |
+| 52 | `5643a27` | 1.3.0: tras un tester de Beta Family: al borrar los datos de ejemplo el recorrido vuelve a salir con la empresa propia; «Sin cuenta ni contraseña: tus libros se quedan en tus aparatos y en tu iCloud.» en la última página de la bienvenida. 346 pruebas. |
+| 53 | `a5f6468` | 1.3.0: tras Yurii S. (tester de pago de Beta Family; iPhone 16e, iOS 26.7.1, letra XL, región de Ucrania, oscuro): en Ventas, si «1 570,00 US$ of 2 570 US$» no cabe junto al cliente, «of …» baja a su línea (salía «M…»); «Ver el recorrido otra vez» lleva a Inicio; defensa del hueco del teclado sin teclado (`ignoringStaleKeyboardSpace`; lista cortada y barra de Total a media pantalla, no reproducido). 346 pruebas. |
+| 54 | `801e8c3` | 1.3.0: **«Tutorial completo»** en Más › Ayuda (cada pantalla del iPhone explica todos sus botones la primera vez; el corto no cambia); **iOS 27**: los pasos que iluminan botones de la barra de arriba ya no se saltan (`marcoEnVentana` mira `accessibilityElements`); en Inicio el recorrido ilumina el título del grupo con su tarjeta (iPhone 13 mini, Jiga T. de Beta Family). 177 + 75 pruebas. |
+| 55 | `216d429` | 1.3.0: tras Yurii S. (Beta Family, build 54; iPhone 16e, formato de Ucrania, oscuro): **campos de dinero** que se editan sin la moneda (`MoneyField`: «10,99» al escribir, «10,99 US$» al salir; antes lo tecleado se pegaba tras «US$» y el importe no cambiaba: «10,99 US$80», «1,00 US$896253»; en EE. UU. «$510.99»); lee coma o punto decimal; **difuminado** (`.ultraThinMaterial`) en la primera tarjeta de cada recorrido, la que no ilumina nada. 177 + 75 + 87 pruebas (`ScreenSmokeTests` ya se caía en el 54: `ImageRenderer`, «no current update to enqueue action to»). |
+| 56 | `130588b` | 1.3.0: tras Eric (Beta Family, build 55; iPhone 13, iOS 27.2.1; app 3/5, recomendación 2/5) y un **repaso visual** de toda la app. 350 pruebas (94 + 181 + 75). |
+| 57 | `c13f955` | 1.3.0: en «Nuevo gasto › Recibo» los tres botones (escanear, foto, archivo) vuelven a ir **uno por fila**; salían amontonados en una sola (captura del usuario con el 56; venía del 54). 350 pruebas. |
+| 58 | `944e0ad` | 1.3.0: **Clientes** sin avisos encimados (con un filtro vacío, «Nothing to handle» se montaba sobre «¿Llevas los libros de otro negocio?»; captura del usuario) y **«Idioma»** en Más › Moneda y formatos lleva a Ajustes › Apps › Chirogra. 350 pruebas. |
+| 59 | `34f6cc0` | 1.3.0: **anular un cobro** (pendiente del informe de Eric): cada cobro en su fila de «Actividad» de la factura; tocarlo o «⋯ › Anular cobro…» lo revierte en su fecha, la factura vuelve a quedar pendiente y el movimiento del banco enlazado vuelve a «Por revisar». 355 pruebas. |
+| 60 | `229695f` | 1.3.0: **iPad**: Conciliación y Reglas con lista y detalle; repaso de diseño de las 27 secciones (títulos de columna enteros, «Facturas», icono de color en Banca, Libro mayor con título grande, lápiz de Editar); detalles a 720 pt y reportes a 820 pt **centrados**; tabla de líneas de la factura alineada; **recorrido de la primera vez en el iPad**. 355 pruebas. |
+| 61 | `8dbdd3b` | 1.3.0: `fieldBox` con 8 pt arriba y abajo («Notas y términos» de la factura ya no pega el texto arriba); en los detalles del iPad el dato gris va **en la misma línea** que el título (`TituloConDetalle`: líneas de factura, estimado, factura por pagar y asiento; historial del gasto). Capturas del usuario. 355 pruebas. |
+| 62 | `b0a1777` | 1.3.0: revisión externa del 21-nov: copias `.chirogra` **con contraseña** (AES-GCM, PBKDF2; se pide al restaurar), números de documento repetidos tras sincronizar se renumeran (`resolveNumberCollisions`, bitácora y aviso), **sin `fatalError`** si la base no abre (`StoreRecoveryView`); iPad: todas las listas como Inicio. `scripts/verificar.sh` y GitHub Actions (`pruebas.yml`, runner `xcode-27`). |
+| 63 | `864153d` | 1.3.0: iPad: Libro mayor, Cierre, Bitácora e Impuestos a 820 pt centrados; Ajustes en la tarjeta gris; Bitácora con lista y detalle; más aire en deducibles y estados. Capturas del usuario. |
+| 64 | `b2c8e43` | 1.3.0: **icono «chirogra pencils»** (lapicero y lápiz cruzados en χ, ρ azafrán con brillo de lupa; archivo del usuario), también `LogoMark` y la bienvenida (`LogoGlyph`), el icono de la web y las capturas de la guía. **Enviado a revisión** (1.3.0 iOS y macOS) el 22-nov. |
+| 65 | `00ace74` | 1.3.0: **auditoría técnica** (base caja con notas de crédito y saldo a favor, suma SHA-256 en las copias, aviso de iCloud en local, saldos rehechos tras sincronizar, importes en 128 bits, sales tax de las notas, aviso de tabla por ZIP vieja, no anular facturas con nota) y **pruebas de interfaz** en el repo (`PruebasInterfaz`, `scripts/interfaz.sh`). 403 pruebas + 4 de interfaz. |
+| 66 | `c0c2e33` | 1.4.0: agenda (avisos, Calendario), impuestos estimados, asistente sin servidor (esquema 6). |
+| 67 | `aea107d` | 1.4.0: asistente con los lápices de Chirogra; panel del iPad y Mac con cabecera, «X», línea y fondo más claro. |
+| 68 | `7f3d0e4` | 1.4.0: el asistente contesta preguntas escritas con el servidor de Supabase «Chirogra» (Claude Opus 5.5 y herramientas en el aparato). |
+| 69 | `805125e` | 1.4.0: asistente que registra con una frase (gasto, factura, cobro, cita), botón «Ir a…», sales tax y buscar movimientos; ⌘K asistente, ⌘F buscar. |
+| 70 | `4f77961` | 1.4.0: tutorial de seguir «Aprende haciendo»; avisos nuevos en la campana y resumen diario (Ajustes › Avisos); Mac con permiso de red, inspector «Registrar pago al IRS» y burbuja flotante; privacidad y guía de la web; textos de la tienda. |
+| 71 | «Build 71» | 1.4.0: icono «Ecuación» (tres bloques: activos, pasivos y capital), `LogoMark` y bienvenida; el asistente sigue con los lápices. |
 
-## Último chat (16-nov, tarde): testers de Userbrain y builds 47 y 48
+## Último chat (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
+
+- **Qué pidió el usuario:** quitar el worktree `Chirogra-tutorial` (hecho, y las ramas locales `icono-ecuacion` y
+  `tutorial-seguir`, ya unidas); que el asistente pase a los bloques del icono (hecho, sin build: va en el 72); las
+  capturas de la 1.4; y unir `version-1.4` con `main` (hecho y empujado: web publicada con la guía y la privacidad de
+  la 1.4).
+- **Capturas de la tienda** en el escritorio («Chirogra – capturas App Store», es/en × iPhone 6.9, iPad 13 y Mac):
+  `01-inicio` rehecha (las de la 1.3 en «Anteriores 1.3 (Inicio)») y tres nuevas: `07-asistente` (pregunta «¿Cuánto
+  gané este mes y en qué gasté más?» contestada por el servidor), `08-agenda` (Día en el iPhone, Semana en iPad y Mac)
+  y `09-impuestos-estimados`. Las 02–06 siguen siendo las de la 1.3. Las sube él en App Store Connect con la 1.4.
+- **Capturas de la guía** (Mac, 1280×820, es/en): `inicio` rehecha y nuevas `asistente`, `agenda` e
+  `impuestos-estimados` en `sitio/img/guia/`, con sus `<figure>` en la guía.
+- **Cómo se hicieron (para repetir):** simuladores propios «Chirogra Capturas iPhone» (17 Pro Max) e «iPad» (iPad Pro
+  13″ M5), `simctl launch` con `-qa.reiniciar 1 -qa.muestra 1 -qa.suscripcion activa -sampleBooksBannerHidden YES
+  -iCloudSyncEnabled NO -AppleLanguages (en)`; `-qa.reiniciar 1` hace falta para que los datos de ejemplo salgan en el
+  idioma (si no, se quedan en el de la primera carga). iPhone: `-phone.tabs sales,agenda,expenses -qa.pestana agenda`
+  y `-qa.pestana taxes.estimated`. Mac: copia `com.chirogra.qa.capturas` (ad hoc) con `defaultSize` leído de
+  `-qa.ancho/-qa.alto` solo en la copia, y borrar antes el «NSWindow Frame…» de sus defaults (si no, vuelve al tamaño
+  guardado). El asistente con `-qa.asistente 1 -qa.asistentePregunta … -qa.asistentePrueba <secreto>`.
+- **Visto al hacerlas, sin arreglar (a decidir por él):** las respuestas del asistente enseñan las listas con «- » y
+  «1.» tal cual, no como viñetas; la burbuja tapa a veces el importe de la derecha de una fila (Impuestos estimados del
+  iPhone, «Hoy» de Inicio); en el Mac, el inspector de Impuestos estimados se abre con el foco en la fecha.
+
+## Chat anterior (26 y 27-nov, en paralelo con el del asistente): Plaid, tutorial «Aprende haciendo», build 70 e icono «Ecuación»
+
+- **Qué pidió el usuario y en qué orden:** terminar lo de Plaid (lo guié paso a paso por el panel; página de vuelta y
+  enlace universal empujados a `main` en `b0d14fe`); un **tutorial de seguir** («si dice presione aquí, va y presiona»)
+  desde que crea su empresa, con cliente, factura, gasto e impuestos, en iPhone, iPad y Mac, para la 1.4 y **en una rama
+  aparte** para no chocar con el otro chat (`tutorial-seguir`, ver [TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)); ponérselo
+  en el iPhone y en el Mac (copias «Chirogra Prueba», Debug sin iCloud); arreglar la hoja de enviar que salía gris en el
+  Mac (`esperandoHojas`); commit y push sin build; unirlo a `version-1.4` con lo del otro chat (`27e5329`, sin choques,
+  5/5 pruebas de interfaz); y **subir el build 70** (iOS y Mac, «EXPORT SUCCEEDED» los dos).
+- **27-nov:** instalar el icono «chirogra Ecuacion.icon» de su escritorio en iOS y macOS, poner el logo en la web y la
+  bienvenida, commit, push y este resumen (ver «Estado», el icono). Rama de trabajo `icono-ecuacion` en el worktree
+  `~/Documents/GitHub/Chirogra-tutorial`, unida a `version-1.4` por avance rápido.
+- **Copias «Chirogra Prueba» BORRADAS** (27-nov, a petición suya) del iPhone y del Mac, con sus contenedores.
+  Luego pidió **subir el build 71** (el icono).
+- **Sin hacer, a decidir por él:** si el asistente pasa también a los bloques; textos y orden del tutorial cuando lo
+  pruebe.
+- **Limitación conocida del tutorial en el Mac:** «Guardar» y «Emitir factura» de la barra de la hoja no se iluminan
+  (son AppKit); la tarjeta lo dice en el texto.
+- **Worktree:** `~/Documents/GitHub/Chirogra-tutorial` sigue ahí (rama `icono-ecuacion`); se puede quitar con
+  `git worktree remove` cuando nadie lo use. `tutorial-seguir` ya está unida.
+
+## Chat anterior (26-nov, tarde y noche): asistente completo (puntos 1 a 9) y burbuja en el Mac
+
+- **Qué pidió el usuario y en qué orden:** comprobar en el servidor su pregunta desde TestFlight (entró como «sub»);
+  hacer los puntos 1 a 4 del asistente (build 69, ver «Estado»); eligió **⌘K asistente y ⌘F buscar**; probó «registrar
+  con la IA» en el iPhone y salió bien; luego los puntos 5 a 9 (commit `fcd68e7`); y la **burbuja flotante también en
+  el Mac** (la quitó antes porque tapaba los botones del inspector; ahora queda a su izquierda, `.assistantBubbleArea()`).
+  Dijo «haz commit y súbelo a GitHub y no hagas el build todavía»; el build 70 lo subió el otro chat (el del tutorial),
+  que trae encima `fcd68e7`.
+- **Duda abierta del Mac:** al Mac de los builds 68 y 69 le falta `com.apple.security.network.client` (comprobado con
+  `codesign -d --entitlements` en `/Applications/Chirogra.app`), y la copia de prueba sin ese permiso decía «No hay
+  conexión». El usuario dice que en el Mac «hay conexión». En los registros de Supabase hubo preguntas «sub» del build 69
+  a las 3:23 p. m. (EST) con `CFNetwork/3896.200.61 Darwin/27.2.0`, que es igual en macOS 27.2 y en iOS 27.2: no se sabe
+  si fueron del Mac o del iPhone. Con el 70 da igual (lleva el permiso), pero si vuelve a salir, preguntarle si fue en
+  el Mac y si contestó con sus números.
+- **Precio de la suscripción con el asistente:** lo decide él más adelante, cuando haya más clientes («si crece se va a
+  gastar el costo rápido»).
+- **Yuri (Yurii S.)** probará en el iPad cuando Apple apruebe la beta externa; el usuario le manda el enlace.
+- **Otros chats en paralelo:** el del tutorial trabajó en el worktree `~/Documents/GitHub/Chirogra-tutorial` (rama
+  `tutorial-seguir`), lo unió a `version-1.4` y subió el 70. Antes de trabajar aquí, `git fetch` y `git pull` si la rama
+  va por detrás. Solo un chat sube cada número de build.
+
+## Chat anterior (25-nov, tarde): informe de Yurii S. en el iPad y comienzo de la 1.4
+
+- **Informe de Yurii S.** (Beta Family, iPad Pro 11″, iPadOS 26.7.1, formato de Ucrania; 4/5 general, **2/5
+  facilidad**, 3/5 recomendar). Tres arreglos en `81f8708` (`version-1.3`), comprobados con una prueba de interfaz
+  temporal en el simulador «iPad Pro 11-inch (M5)» `BEC858CE` que falla con el código de antes y pasa con este:
+  importes en una línea en todas las tablas (`amountColumn(_:)`; «2 400,00 / US$» bajaba a dos líneas), la barra lateral
+  guarda su desplazamiento (`Sidebar.scrollOffset`; se rehacía con cada página y volvía arriba) y la presentación de
+  cada recorrido no se salta con un toque en su primer segundo (`Recorrido.tocarVelo`).
+- **Pendiente de su informe:** pide un tutorial más simple que explique anular cobros y las líneas de la factura,
+  «sobre todo en el iPad». Sin hacer; idea: «Void Payment…» también en la lista de cobros de la factura.
+- **1.4 empezada** a petición del usuario: rama `version-1.4` (1.4.0) y encargo del canvas en
+  [DISEÑO-1.4.md](DISEÑO-1.4.md) (agenda, asistente con opción A botón / B burbuja, permiso, apartado para impuestos).
+
+## Chat anterior (23 al 25-nov): Plaid aprobado, 1.3 en la tienda, orden de versiones y testers
+
+Sin código: todo fue trámites, decisiones y testers. Commits del chat: `cec3bf1` (resumen limpio), `ad732e0` (política
+de seguridad), `d7a4663`, `a2d9a31`, `63c6ed4` (empujados); lo del 24–25-nov (este resumen y los planes), sin commitear hasta que el usuario lo diga.
+
+- **La 1.3.0 está en la tienda** (iOS y macOS, build 64; el usuario lo dijo el 25-nov). Lo siguiente sale como 1.4.0 (o
+  1.3.1 si un tester encuentra algo grave).
+- **Plaid, equipo «Chirogra»:** pasos del panel hechos con el usuario por capturas (equipo nuevo, Pay As You Go,
+  verificación del negocio, casos de uso, cuestionario de seguridad con [SECURITY-POLICY.md](SECURITY-POLICY.md) y su
+  PDF, PDF de MFA del consumidor en `~/Desktop/Chirogra-Consumer-MFA.pdf`, logo cuadrado de `~/Desktop/Chirogra-logo`).
+  **Producción aprobada el 24-nov.** Quedan las tareas del Home: **Add use case descriptions** (Link › Data
+  Transparency Messaging; contabilidad/finanzas del negocio, nada de pagos ni préstamos; **Publish**; el usuario iba a
+  mandar captura de la lista), Compliance Center (OAuth) y la redirect URI. Dependabot y escaneo de secretos activados.
+- **Orden de versiones (25-nov):** 1.4 = agenda + asistente con Claude + **apartado para impuestos estimados** (un
+  cliente preguntó por «R&B» y confirmó que quería apartar lo de cada trimestre: 1040-ES, 4 pagos al año; PLAN-1.4 §3);
+  1.5 = banco con Plaid y plan «Chirogra + Bank», reutilizando el servidor de la 1.4; 2.0 = contador, Stripe y nómina.
+  Recomendación mía (B) aceptada al decir «comenzar con la 1.4 y así subir la secuencia».
+- **Asistente con IA:** se le explicó cómo funcionaría (botón arriba en Inicio / barra del iPad y Mac, ⌘K; guiar,
+  registrar con borrador que él confirma, preguntas sobre los números, avisos; permiso la primera vez; 100 al mes). En el
+  canvas de diseño de la 1.4 decide **botón o burbuja flotante**.
+- **Apple Pay:** Chirogra no tiene código de Apple Pay (PassKit). A un cliente le salió «Set up Apple Pay»: es la hoja de
+  compra de iOS al tocar un plan sin forma de pago en su cuenta de Apple; él dijo que fue por error. Cobro de facturas
+  con Apple Pay: solo a través del enlace de Stripe/Square en «Pagar ahora» (y Stripe Connect en la 2.0).
+- **Beta Family:** Jiga T. («iPad», en realidad iPhone 13 mini; recorridos ocultos por las marcas de iCloud de otra
+  prueba, sin cambios de código). **Yurii S. (iPad, 25-nov)** se atascó con la tarea «factura de dos líneas → cobro →
+  anular el cobro»: (1) la hoja de planes tras los 7 días (TestFlight no cobra, pero pide la contraseña de la cuenta de
+  Apple, que no recordaba); (2) buscaba «Save»: en el iPad el botón es **«Issue Invoice»**, arriba a la derecha; (3) al
+  emitir pregunta si enviarla («Not Now»); (4) **«Void Payment…» solo sale en «⋯» cuando ya hay un cobro**, y en el menú
+  estaba «Void Invoice», que podía tocar por error. Se le guió paso a paso por el chat de Beta Family. Esperando su
+  informe.
+- **BetaTesting.com:** prueba «Single Session» para dueños de negocio (iPhone/iPad), 5 testers × 2 créditos, sin
+  Expedite. Al lanzar salía «There are no published tasks/surveys…»: hay que publicar las tareas antes; no se sabe si
+  ya lo arregló.
+
+**Para los textos de los tests:** decir «Issue Invoice» y no «Save»; avisar «If a subscription screen appears, tap
+"Try Free" (TestFlight never charges); have your Apple Account password handy»; separar crear factura, cobrar y anular
+en pasos numerados. **Idea si más testers tropiezan:** «Void Payment…» también en la lista de cobros de la factura.
+
+## Chat anterior (23-nov): auditoría técnica, pruebas de interfaz y build 65
+
+Pedido del usuario: revisar a fondo un informe externo («Auditoría técnica y correcciones de Chirogra — Build 64») y
+corregir desde la causa lo que fuera real. Commiteado en `205400a`; luego, a petición suya, pruebas de interfaz
+(`0e9d365`) y **build 65 subido iOS y macOS** (`00ace74`). Empujado, Actions en verde. `scripts/verificar.sh` y `scripts/interfaz.sh`
+en verde.
+
+- **Base caja con notas de crédito (error real):** `cashBasisLedgerLines()` repartía cada cobro sobre la factura menos
+  sus notas, calculado con los datos de hoy: una nota posterior reescribía periodos pasados (el día del cobro salía
+  $125 haber / $25 debe), y el saldo a favor aplicado a **otra** factura no movía nada, así que cuentas y sales tax en
+  caja salían mal (escenario $100 + nota $20 aplicada a otra de $50: 4000 = $100 en vez de $80, 4100 = $28.35 en vez
+  de $50, sales tax $8.25 en vez de $6.60). Ahora cada documento lleva lo que le falta por reconocer
+  (`CashBasisPending`) y los hechos se recorren por fecha (detalle en el comentario de la función y DATOS-V4 §4).
+  Los reembolsos ya no se reparten entre todas las notas del cliente. `CashBasisCreditTests` (15 pruebas, una con
+  historias al azar que comprueba que nada reescribe un día pasado y que, liquidado todo, caja = devengo por cuenta).
+  Las pantallas con base caja (Reportes, Impuestos, Deducibles, Presupuestos) recalculan al aplicar saldo a favor
+  (`CreditApplication` en la clave de su caché).
+- **Copias (error real):** sin contraseña no tenían suma de comprobación (el zlib de Apple es DEFLATE sin suma): de 300
+  copias con un bit cambiado, 80 se restauraban sin aviso con otros datos. Ahora el JSON lleva delante
+  `"integrity":"sha256:…"` (`Backup+Integrity.swift`), mismo formato 1: las versiones anteriores la leen igual y las
+  copias de antes se abren igual. `BackupIntegrityTests`. El cifrado (AES-GCM + PBKDF2) y la copia automática antes de
+  restaurar ya estaban del build 62.
+- **iCloud:** si el contenedor con CloudKit falla, la app abría el mismo almacén en local **sin decirlo**; ahora la
+  franja de iCloud lo avisa (`ChirograStore.cloudKitOpenFailure`). Comprobado que en local se sigue guardando el
+  historial que CloudKit sube después. Nuevo `reconcileDocumentBalances()` (`Bookkeeper+Consistency.swift`) tras cada
+  sincronización: rehace lo cobrado, acreditado y reembolsado de facturas, facturas de proveedor y notas a partir de
+  sus registros (dos cobros a la vez en dos aparatos dejaban la suma de uno solo); solo corrige lo que vio igual dos
+  pasadas seguidas, con línea en la bitácora. `DocumentBalanceTests`, `StoreRecoveryTests`.
+- **Importes extremos (error real):** `(a * b).dividedRoundingHalfAwayFromZero(by:)` en 64 bits cerraba la app: una
+  factura de $100 millones con $10 millones de descuento. Ahora `Int64.multiplied(by:dividedRoundingHalfAwayFromZeroBy:)`
+  en 128 bits en los 9 sitios. `LargeAmountTests`.
+- **Sales tax:** el reporte restaba de cada nota de crédito el importe entero como gravable; con líneas no gravables no
+  cuadraba con el diario. Ahora usa la base y el impuesto contabilizados (`issuedTaxableBase`). Aviso en la sugerencia
+  por ZIP cuando la tabla tiene más de 100 días (`PostalTaxTable.isStale`; la incluida es del 11-nov-2026, así que el
+  aviso sale desde el 20-feb-2027 si no se regenera). La descarga de chirogra.com (apagada) ya no puede poner una tabla
+  más vieja. `SalesTaxCreditNoteTests`, `PostalTaxTableAgeTests`.
+- **Migración real:** almacén escrito por el código de la 1.0 publicada (build 15, `c214680`, esquema 3) migrado con
+  `CHIROGRA_STORE=… swift test --filter MigrationTests`: cuadra, sin huérfanos, nada que corregir en saldos. El almacén
+  quedó en el scratchpad de este chat (se pierde); se regenera con un worktree de `c214680` y `SampleData.populate`.
+- **Revisión independiente (agente) de la base caja y los saldos:** 4 hallazgos arreglados con su prueba (comprobado
+  que fallan sin el arreglo): cada reembolso consume las notas que ya existían cuando se hizo (`refundAllocations`; una
+  nota antedatada emitida después reescribía un mes pasado), signo al deshacer una toma fallida, confirmación de saldos
+  por tiempo (10 min, no dos pasadas: una importación llega en varias tandas) y diccionarios sin cierre con ids
+  repetidos. Además, ya no se puede **anular una factura con nota de crédito** aunque su cobro se haya anulado.
+  403 pruebas (94 + 229 + 80).
+- **Pruebas de interfaz (pedido del usuario):** objetivo `PruebasInterfaz` (`UITests/FlujosTests.swift`) con 4 flujos
+  del iPhone que comprueban resultados, no solo que se dibuje: cobrar la F-1003 desde Inicio (Por cobrar baja $1,100.02),
+  anular ese cobro (vuelve), emitir una factura nueva (Por cobrar sube su total) y Reportes en base caja (el cobro suma
+  $1,092.40 a Total ingresos; en devengado nada). `-qa.reiniciar 1` (solo Debug) borra los libros al abrir.
+  `scripts/interfaz.sh` y un trabajo `interfaz` en `pruebas.yml`, en verde en GitHub tras tres arreglos: el script
+  propaga el fallo (con `pipefail`, `|| true` lo tapaba), arranca el simulador antes (en frío caducaba la primera
+  prueba) y la prueba cierra el teclado con insistencia; si falla, Actions adjunta el `.xcresult` con capturas. En
+  GitHub tardan unos 10 minutos (cada prueba 1–4 min). Truco:
+  el precio de una línea se escribe con el botón «Precio» de la barra del teclado (tocar el campo a veces no da foco) y
+  se confirma con «Listo»; las pruebas van con `@MainActor`.
+- **Docs:** README al día (estado real, 1.4/2.0 como previstas, iCloud, `verificar.sh`); DATOS-V4 §4.
+- **Pendiente:** `ScreenSmokeTests` sigue cayéndose (SwiftUI, «no current update to enqueue action to», también en
+  serie); solo hay pruebas de interfaz del iPhone (ni iPad ni Mac); la tabla por ZIP no marca los ZIP que cruzan
+  jurisdicciones (habría que regenerarla con los archivos oficiales); `Money(decimal:)` da un valor sin sentido por
+  encima de ~$92 mil billones.
+
+## Chat anterior (21-nov noche y 22-nov): build 64, aprobación de la 1.0 y envío de la 1.3.0
+
+- **Tarea de Beta Family para revisar el iPad** (en inglés y español: About, What to test, 4 tareas y 5 preguntas
+  aparte), dada en el chat.
+- **Build 64 (`b2c8e43`):** el usuario pidió cambiar el icono por `~/Desktop/chirogra pencils.icon`. Copiado tal cual a
+  `App/AppIcon.icon`; dentro de la app `LogoGlyph` (`DesignSystem/LogoGlyph.swift`, sustituye a `ChiGlyph`/`RhoGlyph`)
+  dibuja las 7 piezas sacadas de los SVG de las capas, con `Palette.logoFill` (degradado P3 del icono), `logoTip` y
+  `logoBall`; la bienvenida dibuja el contorno de cada pieza (lapicero, lápiz, ρ) y luego la rellena. Icono de la web
+  con `ictool`; `bienvenida-es/en.jpg` de la guía rehechas con la copia QA del Mac (la clave del marco de la ventana
+  cambió: CONTEXTO, «Ícono»). Visto en el simulador y el Mac; `verificar.sh --rapido` en verde. Subido iOS y macOS.
+- **Apple aprobó la 1.0 el 22-nov con el build 15** (no el 11). El mismo día el usuario **envió la 1.3.0 (iOS y macOS)
+  con el build 64** y la suscripción «Chirogra para contadores». Textos usados (What's New iOS, What's New Mac, notas
+  de revisión iOS y Mac) en APP-STORE.md, «Envío de la 1.3.0 tras aprobarse la 1.0». Al crear la versión se puso
+  `1.3.0` porque el build lleva ese número; la suscripción se añade en «In-App Purchases and Subscriptions» de la
+  versión (no en «In-App Purchases › Create», que es para consumibles).
+- **Capturas de la tienda:** las `00-bienvenida.png` llevaban el logo viejo (χρ); se rehicieron el 23-nov (ver «Estado»).
+
+## Chat anterior (21-nov, mediodía y tarde): builds 59, 60 y 61
+
+- **Build 59 (`34f6cc0`):** el usuario eligió hacer **«Anular cobro»**, el pendiente que quedaba del informe de Eric.
+  Visto en el simulador y subido a petición suya.
+- **Build 60 (`229695f`):** se puso a revisar la app **en su iPad** (Debug instalado desde el Mac) y mandó capturas con
+  lo que veía mal rodeado: Conciliación y Reglas estiradas (pidió lista y detalle), «Sales sourcing» apretado, títulos de
+  la tabla de la factura descolocados y la fila más baja que el campo, «Payables (0)» en dos líneas. Pidió además un
+  **repaso de diseño de toda la app**: se capturaron las 27 secciones del iPad (con detalle) y del Mac, se arreglaron las
+  diferencias y se le mandaron hojas antes/después. Decisiones suyas: reportes a 820 pt **centrados** (todos, también
+  Presupuesto), detalles a 720 pt **centrados**, icono de color en las cuentas, y el **recorrido de la primera vez en el
+  iPad** en el mismo build. Preguntó por qué en el iPad la hoja de planes salía enseguida.
+- **Build 61 (`8dbdd3b`):** dos capturas más del iPad: «Notas y términos» con el texto pegado arriba, y el dato gris
+  («1 × $50.00 · taxable», «Nov 21, 2026 · Current») que quería en la misma línea.
+- **Cómo se trabajó:** él prueba en su iPad y manda capturas; se arregla, se ve en el simulador del iPad
+  (`ADB9E3BB`, en horizontal y vertical) con hojas antes/después, se le reinstala el Debug y él dice «súbelo». Pruebas de
+  interfaz en una copia del repo en el scratchpad (sin commitear): `IPadTodo` (cada sección por `-qa.seccion`, con
+  `QA_LISTA` y `QA_SOLO_MAESTRO`; toca la primera fila de la columna maestro por su posición: con la barra lateral
+  cerrada la columna empieza en x = 0), `IPadRecorrido` (`-qa.recorrido reset`, paso a paso), `IPadRepaso`, `AnularCobro`.
+  El Mac, con una copia ad hoc sin iCloud (`com.chirogra.qa.repaso`) abierta en segundo plano por sección y
+  `screencapture -l` de su ventana. Las capturas del iPad en horizontal se guardan con la orientación en el PNG: `NSImage`
+  las dibuja derechas, `sips -r` no gira los píxeles.
+
+## Chat anterior (21-nov, mañana): builds 56, 57 y 58
+
+- **Build 56 (`130588b`):** informe de Beta Family de **Eric** con el 55 (recomendación 2/5: «no security assurances»,
+  «parece hecho con IA») y un **repaso visual** de toda la app. Hecho con **un agente por arreglo** en worktrees.
+  El usuario vio capturas antes/después de cada cambio de diseño y eligió **mantener el círculo de iniciales** en las
+  fichas de cliente y proveedor.
+- **Build 57 (`c13f955`):** captura del usuario con el 56: los botones del recibo de «Nuevo gasto» salían amontonados
+  en una fila. Venía del 54 (`.id` del tutorial sobre el grupo de botones).
+- **Build 58 (`944e0ad`):** otra captura suya: en Clientes, con un filtro vacío, dos avisos se pisaban. Y preguntó
+  **dónde se cambia el idioma**: no se encontraba. Ahora la fila «Idioma» de Más › Moneda y formatos lleva a Ajustes.
+  Antes de subirlo pidió **instalar el Debug en su iPhone** para verlo (iPhone 17 Pro Max, `00008150-0005793E3EC0401C`,
+  con `devicectl` e iCloud de Producción, ver CONTEXTO «Instalar en los aparatos»).
+- **Cómo se trabajó:** capturas en el simulador «Chirogra QA 16e» (`44631678`) con pruebas de interfaz `UITestsQA` en
+  una copia aparte (no se commitean: `Build56QA`, `Build56Repaso`, `Build56Cabeceras`, `Build56Circulo`,
+  `Build56Menores`, `Build56Recibo`, `Build57Clientes`, `Build58Idioma`). Hojas de capturas antes/después mandadas al
+  usuario. El usuario manda capturas de su iPhone con lo que ve mal rodeado: arreglar, enseñar antes/después y
+  esperar su «sí» para el build.
+- **Worktrees de agentes:** nacen de `main` (`83b1db4`), no de `version-1.3`. Al agente: `git merge --ff-only <HEAD>` y
+  `git apply --index <parche de lo sin commitear>`; recoger con `git add -N . && git diff --binary` y aplicar con
+  `git apply --3way` (antes `git add -u` si hay cambios sin preparar). Sus DerivedData (~1,5 GB cada uno) llenaron el
+  disco: borrarlos al terminar. Los 12 worktrees y sus ramas `worktree-agent-*` ya se borraron.
+- **Pruebas:** `swift test --skip ScreenSmokeTests` (94 + 181 + 75 = 350). `ScreenSmokeTests` se cae desde el 54.
+  `ReceiptReaderTests` (Vision) falla a veces con el Mac cargado (simuladores, compilaciones); sola pasa.
+
+## Chat anterior (17 y 18-nov): builds 50, 51 y 52, recorrido y testers
+
+- **Builds subidos (iOS y macOS):** 50 (`9f32335`, aviso de iCloud, cobro, precio), 51 (`4d84399`, recorrido de la
+  primera vez en cada pestaña del iPhone, estilo A «Foco» de Claude Design) y 52 (`5643a27`, tras un tester de Beta
+  Family). 346 pruebas en todos.
+- **Build 52:** al borrar los datos de ejemplo se olvidan los recorridos vistos (el tester vio el recorrido con la
+  empresa inventada y pedía «el tutorial para mi propio negocio»); y en la última página de la bienvenida, «Sin cuenta
+  ni contraseña: tus libros se quedan en tus aparatos y en tu iCloud.» (pedía «entrar con Apple o Google o como
+  invitado»: no sabía que no hay cuenta; «como invitado» ya es «Probar con datos de ejemplo»).
+- **Testers:** Userbrain (graban la pantalla y hablan), **Beta Family** (formulario con «About the app» y «What to
+  test»; tarea del 52 en inglés y español con 3 tareas y 5 preguntas) y **UXtweak** (solo imágenes: se recomendó
+  *First Click Test*, sin moderar, con 6 tareas sobre las capturas `01-inicio`, `02-ventas`, `03-gastos` de la tienda,
+  copiadas a `~/Desktop/Chirogra-UXtweak`). Los comentarios de errores llegan por «Compartir comentarios beta» de
+  TestFlight (captura → miniatura) y se leen en App Store Connect › TestFlight › Comentarios.
+- **Redes:** se le dieron textos para invitar a probar con el enlace de TestFlight (Instagram/Facebook, X/Threads e
+  inglés) y el logo a 1024 px en `~/Desktop/Chirogra-logo` (redondeado con fondo transparente y cuadrado para perfil,
+  sacados de `App/AppIcon.icon/Assets/chirogra-N-icono.svg`).
+- **Balance de los testers (pregunta del usuario):** del 47 al 52 casi todo salió de ellos: el alta que se vaciaba
+  (fallo real), el error de iCloud sin cuenta, la suscripción que asustaba (3 de 3), el precio de la factura, la factura
+  de $0, la pronunciación y el recorrido en la empresa propia. Límites: pocos (unos 6 + 1), casi todo primera impresión
+  y no siempre dueños de negocio. Recomendado: esperar lo que digan del 52 antes de más cambios y buscar 2 o 3 negocios
+  reales que la usen unas semanas.
+- **Ojo al subir:** `xcodegen` quita `com.apple.developer.ubiquity-kvstore-identifier` de `App/Chirogra.entitlements`
+  (no está en `project.yml`). En el clon de subida, después de `xcodegen`, `git checkout App/Chirogra.entitlements`, o
+  los recorridos vistos no se guardan en iCloud.
+
+## Chats anteriores (16-nov, tarde): testers de Userbrain y builds 47 y 48
 
 - **Testers externos:** el usuario usa **Userbrain** (testers pagados que graban la pantalla y hablan) y TestFlight
   externo con enlace público (lo crea él en App Store Connect). Se le dieron el texto de «What to Test», una tarea
@@ -108,105 +498,80 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
 
 ## Lo que le toca al usuario
 
-1. **Probar el build 48 en TestFlight** (lo está haciendo): el alta al salir y volver (47), la factura del iPhone,
-   «Save draft» e Inicio en color (48); y más testers de Userbrain con el 48. Además: el icono χρ, la animación de la
-   bienvenida y la tabla de Clientes del iPad (45 y 46). De paso, lo de las versiones anteriores que no haya probado: código postal en el alta
-   (Austin 78702 → 8.25 %), pestañas y favoritos del iPhone (Más › Personalizar), «Seguridad» aparte de «iCloud y
-   copias», «Mover dinero», «Borrar todo y empezar de cero». **Ojo:** la 1.2 y la 1.3 pasan los libros del aparato al
-   esquema 5 y la 1.1 ya no los abre.
-2. **Instalar en el iPad** cuando quiera (desde TestFlight o pidiéndolo).
-3. **Avisar cuando Apple apruebe la 1.0**, para preparar el envío de la 1.3.
+00. **Probar el build 70** en el Mac (la burbuja abajo a la derecha, a la izquierda del inspector; que el asistente
+   conteste; Ajustes › Avisos) y en el iPhone/iPad (avisos nuevos, «Pregúntale al asistente», el tutorial).
+00b. **Antes de enviar la 1.4 a revisión:** cambiar la etiqueta **App Privacy** en App Store Connect (ya no es «Data
+   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4») y subir las capturas nuevas (07, 08, 09 y
+   la 01 rehecha) de la carpeta del escritorio. La guía y la privacidad de la 1.4 ya están publicadas (30-nov).
+
+0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
+   con eso se arregla y se empieza la 1.4.
+0b. **Plaid:** «Add use case descriptions» (Publish), luego las demás tareas del Home (Compliance Center, redirect URI).
+1. **Asignar el 64 o el 65** al grupo de testers externos del enlace público y mandar más testers (Beta Family,
+   Userbrain, UXtweak). Traer aquí sus informes.
+2. **Seguir revisando el iPad** (con el Debug o desde TestFlight, que no enseña la hoja de planes al abrir) y mandar
+   capturas de lo que vea mal; el recorrido del iPad se repite en Ajustes › «Ver el recorrido otra vez».
+3. **Probar en un aparato** lo que solo se ha visto en el simulador: el recorrido con Reducir movimiento y VoiceOver, y
+   el aviso de iCloud en el iPad (si sale, captura de «Detalles»).
+4. **Para la 1.4:** la clave de Anthropic y el proyecto de Supabase «chirogra» los pone él en los secretos (no crearlos
+   ni buscarlos). Pregunta abierta: si la suscripción cuesta más con el asistente.
 
 ## Lo siguiente
 
-0. **Build 50: SUBIDO iOS+Mac a TestFlight (17-nov, `9f32335`), `version-1.3` y `main` EMPUJADAS (web con «Kairogra»).** Tras el 5.º tester de Userbrain
-   (el primero con el 49; le dio 6–7 sobre 10) y las capturas del usuario del aviso de iCloud, que les salía a todos:
-   - **Aviso de iCloud:** franja de una línea con «×» que se cierra en todas las pestañas (`SyncMonitor.dismissBanner`);
-     antes de enseñar un fallo se pregunta a CloudKit por la cuenta (`accountStatus`): sin cuenta (o iCloud apagado para
-     Chirogra) sale como nota azul «Tus libros se guardan en este aparato», que se cierra para siempre; textos propios
-     para iCloud lleno y cuenta por revisar; «Detalles» con dominio y número del error (`failureCode`). Sospecha: los
-     testers no tienen iCloud para la app (sin cuenta llega `NSCocoaErrorDomain 134400`, que el 49 no reconocía). Sin
-     comprobar en un aparato real: pendiente que el usuario instale el 49/50 en su iPad. QA: `-ChirograForceSync
-     sinCuenta|fallo`.
-   - **Cobro:** «Marcar como pagada · $X» (parcial: «Registrar cobro de $X»); tocar «Pago · Pendiente» o «Pagada» en
-     Actividad lleva al botón (el tester tocaba esos círculos). El cobro funcionaba: reproducido en el simulador.
-   - **Precio de la factura:** la barra del teclado (la de «Listo») tapaba la fila del precio y los toques se perdían
-     (visto en el simulador); escribiendo la descripción, la barra lleva «Precio», que pasa el foco al precio.
-   - «Registrar gasto» en la ficha de una cuenta de Banca (`RecordExpenseButton`), con esa cuenta de pago.
-   - «Por cobrar $X» en grande en Ventas; texto de borrar los datos de ejemplo: «No se borra nada tuyo».
-   - Comprobado: 346 pruebas, iOS y macOS compilan, catálogo traducido, capturas en ~/Desktop/Chirogra-capturas-50.
-0. **Build 49: SUBIDO a TestFlight iOS y macOS (16-nov noche), commit `292f269` en `version-1.3`, sin empujar.** Decisiones del usuario: 7 días de uso
-   libre, consejo para personalizar la barra (no cambiar las pestañas de entrada), pronunciación en bienvenida, tienda,
-   web y tarea de Userbrain. Lo hecho:
-   - **Uso libre de 7 días** (`SubscriptionStore.freeUseDays`): quien nunca se ha suscrito registra sin hoja de planes
-     desde su primera empresa (fecha más antigua de los libros, guardada también en el almacén de clave-valor de
-     iCloud, `freeUse.start`); después, solo lectura y la hoja dice «Tus 7 días de uso libre terminaron…». Ajustes
-     enseña «Uso libre: quedan N días». QA: `-qa.suscripcion libre|nueva`.
-   - Los «Primeros pasos» de Inicio pasan por `whenWritable` (por ahí le salió el error al 3.er tester); el error de
-     solo lectura ya no dice «terminó» a quien nunca se suscribió (`Bookkeeper.readOnlyCanStartTrial`).
-   - **Factura de $0:** «El total de la factura es $0.00» con «Emitir de todos modos» en el editor, el detalle y la
-     tabla del Mac (`confirmsZeroTotalIssue`).
-   - **Lo que falta:** gasto y factura con el botón siempre activo y aviso «Para guardar, falta: …»
-     (`MissingFields`); en el alta, la línea «Para continuar, falta: …» bajo el botón.
-   - **iCloud:** la franja de error solo sale si el fallo dura 20 s sin un evento bueno (`SyncMonitor.failureGrace`);
-     sin cuenta de iCloud, enseguida y con texto propio («iCloud no está activado»).
-   - **Barra del iPhone:** pista `CustomizeTabsTip` arriba de Más (en `TipGroup` con la de Impuestos, de una en una);
-     en Personalizar › Pestañas, al añadir, la lista sube a «Así se verá» y vibra.
-   - **«Se pronuncia «Kairogra»»** bajo el nombre en la bienvenida (en inglés «Pronounced “KY-roh-grah”»), en la web
-     (`sitio/`, se publica al empujar `main`) y en la descripción de la tienda (APP-STORE.md, para el envío de la 1.3).
-   - Comprobado: 346 pruebas, catálogo sin textos por traducir, capturas del simulador del iPhone (bienvenida, alta,
-     uso libre, pista de Más, gasto incompleto, fin del uso libre); macOS compila. Lo siguiente: que el usuario lo pruebe y más testers de Userbrain con el 49.
-   Lo que dijeron los testers (para el registro):
-   - **Avisar antes de emitir una factura de $0** («This invoice total is $0.00. Issue anyway?»): el 2.º tester emitió
-     una de $0 sin darse cuenta y tuvo que duplicarla.
-   - **Avisar antes de emitir una factura de $0** («This invoice total is $0.00. Issue anyway?»): el 2.º tester emitió
-     una de $0 sin darse cuenta y tuvo que duplicarla.
-   - Lo que salga de los nuevos tests de Userbrain con el 48. **El usuario quiere esperar a más testers y arreglarlo
-     todo de una vez** (16-nov). Lo del **3.er tester** (con el 48; factura, gasto y pestañas le resultaron fáciles):
-     - **Suscripción (3 de 3 testers tropiezan):** cerró la hoja de planes, al poner el saldo del banco en el alta le
-       salió el error «Your books are read-only because your subscription ended» (sin haberse suscrito nunca: el texto
-       de `BookkeepingError.readOnly` en `Bookkeeper.swift` no mira `canStartTrial`, y sale como alerta de error en vez
-       de abrir la hoja de planes) y tuvo que suscribirse para seguir. Le confundió «Restore» y buscó un código.
-       Propuesto: que guardar sin suscripción abra la hoja con «Empieza tu prueba gratis» (eso va seguro), y decidir
-       si se deja registrar unos días antes de pedirla. Sin build: decir en la tarea de Userbrain que TestFlight no cobra.
-     - **Reportes lejos** (tuvo que ir a Más y bajar): propuesto Ventas, Gastos y Reportes como pestañas de entrada
-       (hoy Ventas, Gastos y Banca, `PhoneShortcuts.defaultTabs`), o Reportes como favorito arriba de Más.
-     - Comentarios sueltos: el aspecto «más vibrante» y le costó pronunciar «Chirogra». El asistente con IA quedó
-       en PLAN-2.0.md, «Ideas por estudiar».
-     Lo del **4.º tester** (con el 48, datos de ejemplo; empezó la prueba gratis sin problema tras leer «You will not
-     be charged»; Inicio en color le bastó para ver cómo iba el negocio; factura, gasto y pestañas fáciles):
-     - **«We couldn't sync your data» nada más empezar.** `SyncMonitor.apply` (`SyncStatusViews.swift`) pone la franja
-       con cualquier error de un evento de CloudKit, también los pasajeros que CloudKit reintenta solo. No se sabe el
-       código. Propuesto: no enseñarla por errores que se reintentan solos salvo que duren, y un texto propio si no hay
-       cuenta de iCloud.
-     - **«It doesn't look like it changed it for me»** al cambiar Banca por Presupuesto contra real. **Comprobado en el
-       simulador (16-nov): la barra sí cambia al momento** (sale «Budget»). Lo que confunde: la fila añadida desaparece
-       de la vista (sube a «En la barra», fuera de pantalla) y en la barra el nombre es otro, más corto. Propuesto:
-       al añadir, subir la lista hasta «En la barra» y una vibración.
-     - **Campos obligatorios: segunda persona perdida** (en el gasto no sabía por qué no guardaba hasta poner el
-       proveedor). Era la condición acordada para poner la línea «Falta: …» bajo el botón.
-     - Le costó encontrar cómo registrar el cobro de la factura (al final lo vio en la factura: «user error»).
-     - Segunda persona que querría más de 3 pestañas (sin darle importancia).
-     - Idea: **citas o agenda con los clientes**, «todo en un solo sitio», como el programa que usa en su negocio.
-     - Otra vez le costó pronunciar el nombre («KyraGra», «TriRobra»). **Se pronuncia «Kairogra»** (decisión del
-       16-nov, en CONTEXTO); falta decidir dónde decirlo (tarea de Userbrain, bienvenida, tienda, web).
-   - **1.4 con agenda y asistente con IA (decidido el 16-nov):** plan en [PLAN-1.4.md](PLAN-1.4.md). Rama
-     `version-1.4` aparte; asistente con Claude a través de un servidor Supabase «chirogra» (base del de la 2.0);
-     agenda con citas, cita → factura, recordatorios y Calendario. Lo primero: los trámites del usuario (clave de
-     Anthropic, proyecto de Supabase) y el canvas de diseño. Decidido: 100 preguntas al mes, citas que se repiten
-     desde el principio y el modelo (Opus 5.5 o Sonnet 5.5) tras medir en la QA.
-   - Si el usuario lo decide: la suscripción después de un tiempo de uso, no al crear la empresa.
-1. **Cuando aprueben la 1.0: enviar directo la 1.3** (decisión del 13-nov), con su último build. Preparar entonces un
-   «What's New» que junte 1.1, 1.2 y 1.3 (las tres partes están en [APP-STORE.md](APP-STORE.md)), las notas para el
-   revisor juntas, el plan para contadores en el envío y las capturas (`00-bienvenida` y `06-panel-clientes` en el
-   escritorio, y las que falten). **Revisar que las capturas enseñen el logo χρ:** las hechas antes del 14-nov
-   llevan la χ sola.
-2. **Probar en TestFlight el último build de la 1.3** antes de enviarla.
-3. **Tasas por código postal: cada trimestre** (1 ene, 1 abr, 1 jul, 1 oct) correr `scripts/tasas/descargar.sh` y
-   `generar.py` y subir un build (DATOS-V5.md). Faltan AL AK AZ CO HI ID LA MO MS NM PA SC VA.
-4. **2.0 con servidor:** plan en [PLAN-2.0.md](PLAN-2.0.md). Ya se pueden hacer los trámites (equipo «Chirogra» en
-   Plaid con producción y Statements, cotizaciones de Gusto Embedded y Check, perfil en Stripe Connect); el código
-   empieza cuando la 1.3 esté en la tienda.
+0. **1.4 en `version-1.4`:** canvas hecho (asistente con **burbuja flotante**, elegida el 25-nov). **Datos de la agenda
+   y de los impuestos estimados hechos** (esquema 6: `Appointment`, `EstimatedTaxSetting`, `EstimatedTaxPayment`;
+   [DATOS-V6.md](DATOS-V6.md); commit `cd974ed`, sin empujar). **Pantallas
+   de la agenda, primera tanda** (25-nov, commit `3d0fb18`): `Agenda/` con Día (franjas), Semana (tira de días) y Lista
+   («Por facturar»), ficha de la cita, editor (pregunta centrada «Solo esta / Esta y las siguientes»), «Crear factura»
+   y «Crear estimado» desde la cita (`InvoiceEditorView(appointment:)`), Agenda en la barra lateral (después de
+   Ventas) y en Más del iPhone, y citas en los datos de ejemplo. QA: `-qa.seccion agenda`, `-agenda.mode day|week|list`,
+   en el iPhone `-phone.tabs sales,agenda,expenses -qa.pestana agenda`. Después (commit `6d966ed`): «Hoy» en Inicio
+   (tarjeta del iPhone y sección de la columna del iPad, solo si la agenda se usa) y «Citas» en la ficha del cliente
+   (`Agenda/AgendaCards.swift`). **Avisos** (commiteados): notificaciones
+   locales de los próximos 14 días (máx. 50) que se rehacen al cambiar una cita (`AppointmentReminderScheduler` en
+   `AppShell`); el permiso se pide al guardar la primera cita con aviso, no al abrir; se apagan por aparato en el «⋯» de
+   la Agenda. **Calendario** (opción A del usuario, 25-nov:
+   acceso completo; commiteado): «Añadir las citas a Calendario» en el «⋯» de la Agenda, por aparato; las citas van a
+   un calendario propio «Chirogra» y cada evento lleva `chirogra://cita/<empresa>/<cita>` en su URL, así que se ponen al
+   día (y se quitan al cancelar o borrar) sin duplicarse entre aparatos ni al reinstalar (`AppointmentCalendar`
+   en `Agenda/AppointmentCalendar.swift`; `NSCalendarsFullAccessUsageDescription` y `ENABLE_RESOURCE_ACCESS_CALENDARS` en
+   project.yml). **iPad y Mac** (commiteado): Día y Lista en
+   una tarjeta con la ficha de la cita al lado (`AppointmentDetailView(embedded:)`) y la Semana en 7 columnas con
+   franjas (`WeekGrid`); visto en el iPad de 11″, el Mac solo compilado. La agenda queda completa. **Pantallas de impuestos estimados** (commiteadas):
+   `Taxes/EstimatedTaxViews.swift` con la tarjeta «Apartado para impuestos» (Inicio del iPhone entre «Ingresos y gastos»
+   y «Por cobrar», y arriba de Reportes; oculta por defecto en S/C-corp), la pantalla (pago que toca, «Registrar pago
+   al IRS», las cuatro fechas, pagos anotados con «Quitar», porcentaje y tarjeta) y la hoja «Pago al IRS». Impuestos
+   tiene subsecciones en la barra (`SidebarItem.taxes`: «Impuesto sobre ventas» e «Impuestos estimados») y Más del
+   iPhone la herramienta nueva. QA: `-qa.seccion estimatedTax`. La sección del iPad en Inicio
+   («Apartado para impuestos» en la columna) hecha después (commiteada); falta el inspector del Mac. **Asistente sin servidor** (commiteado): burbuja flotante (`Assistant/`, encima de la barra de pestañas
+   en el iPhone, abajo a la derecha del detalle en iPad y Mac), hoja en el iPhone y panel (inspector) en iPad y Mac,
+   permiso la primera vez (`assistant.consent`, por aparato), sin conexión y solo lectura. Las sugerencias de cifras
+   (ganancia del mes, quién me debe, cuánto apartar) se contestan ya en el aparato (`AssistantTools`, lo que el servidor
+   usará como herramientas) con tarjetas e «Ir a…»; «Anota un gasto» abre el editor; una pregunta escrita dice que falta
+   el servidor. Siguiente del asistente: servidor (función `asistente` en Supabase «chirogra») cuando el usuario ponga
+   la clave de Anthropic y cree el proyecto; después, las pantallas de impuestos estimados. Los trámites del usuario (clave de Anthropic y
+   Supabase «chirogra») hacen falta para el asistente (§4.4).
+1. **Informes de testers:** leerlos, arreglar desde la causa, enseñarle capturas antes/después y esperar su «súbelo».
+   Los xlsx de Beta Family se leen descomprimiéndolos (no hay openpyxl); las fotos son enlaces firmados en
+   `xl/worksheets/_rels/sheet3.xml.rels` que caducan a los 7 días (bajarlas con curl).
+2. **Pendientes técnicos (del 65):** `ScreenSmokeTests` se cae (SwiftUI con `ImageRenderer`, «no current update to
+   enqueue action to»; correr el resto con `--skip ScreenSmokeTests`); solo hay pruebas de interfaz del iPhone (ni iPad
+   ni Mac); la tabla por ZIP no marca los ZIP que cruzan jurisdicciones (regenerarla con los archivos oficiales);
+   `Money(decimal:)` da un valor sin sentido por encima de ~$92 mil billones.
+3. **Pendientes menores sin cerrar:** la confirmación de «Anular cobro»
+   sale como globo con flecha (el usuario puede pedir un aviso centrado); el hueco del teclado del informe de Yurii S.
+   (build 53) no se reprodujo: si vuelve, preguntar si usa teclado de otra app, Bluetooth o dictado.
+4. **Tasas por código postal: cada trimestre** (1 ene, 1 abr, 1 jul, 1 oct; la próxima, el 1-ene-2027) correr
+   `scripts/tasas/descargar.sh` y `generar.py` y subir un build (DATOS-V5.md). Faltan AL AK AZ CO HI ID LA MO MS NM PA
+   SC VA. Sin regenerar, el aviso de tabla vieja sale desde el 20-feb-2027.
+5. **1.4 con agenda, asistente con IA e impuestos estimados:** plan en [PLAN-1.4.md](PLAN-1.4.md) (rama
+   `version-1.4` aparte; Claude a través de Supabase «chirogra» en región de EE. UU.; 100 preguntas al mes, citas que se
+   repiten, modelo tras medir; §3 apartado para impuestos). Lo primero: los
+   trámites del usuario y el canvas de diseño.
+6. **1.5 con el banco (Plaid)** y **2.0** (contador, Stripe, nómina): plan en [PLAN-2.0.md](PLAN-2.0.md). Plaid ya
+   tiene producción (24-nov); faltan sus tareas del panel. Antes de abrir Link a clientes reales: política de privacidad
+   con el banco, buzón que se borra a los 30 días y borrar la cuenta en la app. Trámites de la 2.0 (cotizaciones de
+   Gusto Embedded y Check, Stripe Connect) cuando toque.
 
 ## Cómo se trabaja con este usuario
 
@@ -221,3 +586,10 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
   `-exportArchive` con `method app-store-connect`, `destination upload` (CONTEXTO, «Subir un build»).
 - En un simulador nuevo: `-iCloudSyncEnabled NO` (sin cuenta de iCloud, CloudKit cierra la app) y `-qa.suscripcion
   activa` (si no, la pantalla de planes tapa Inicio).
+- **Revisión en sus aparatos (21-nov):** cuando pide ver algo antes del build, se le instala el Debug (iPhone
+  `00008150-0005793E3EC0401C`, iPad `00008103-001439A91E6B001E`) desde una copia del árbol de trabajo con
+  `icloud-container-environment = Production`. Al ser de desarrollo se pueden leer sus ajustes con `devicectl device copy
+  from --domain-type appDataContainer` (así se vio el `freeUse.start` del 10-nov). Él decide «súbelo» o «publícalo».
+- Decisiones de diseño del iPad (21-nov): detalles de una columna a 720 pt y reportes a 820 pt, **centrados**; títulos de
+  columna maestro siempre enteros («+» solo si hay otro botón o la etiqueta es larga); lápiz para Editar; el dato gris
+  en la misma línea si cabe.

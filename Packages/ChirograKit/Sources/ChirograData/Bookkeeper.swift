@@ -515,6 +515,66 @@ public struct Bookkeeper {
         return payment
     }
 
+    /// Un cobro está anulado cuando su asiento está revertido (`voidPayment`). No hay campo propio en el modelo: así no
+    /// cambia el esquema de CloudKit.
+    public func isVoided(_ payment: PaymentReceived) -> Bool {
+        guard let entry = try? entry(id: payment.journalEntryID) else { return false }
+        return entry.isReversed
+    }
+
+    /// Fecha del asiento que anuló el cobro (su fecha original, o el primer día abierto si su periodo estaba cerrado);
+    /// `nil` si no está anulado.
+    public func voidDate(of payment: PaymentReceived) -> Date? {
+        guard let original = try? entry(id: payment.journalEntryID), let reversalID = original.reversedByEntryID else { return nil }
+        return (try? entry(id: reversalID))?.date ?? original.date
+    }
+
+    /// Anula un cobro registrado por error (Eric, Beta Family, build 55: «un toque de más deja un cobro que no se puede
+    /// borrar»): revierte su asiento —en su misma fecha, o en `date` si su periodo está cerrado y se elige el primer
+    /// día abierto—, devuelve el importe al saldo de cada factura y, si el cobro salió de un movimiento del banco, ese
+    /// movimiento vuelve a «Por revisar». El cobro y su aplicación se quedan (historial del cliente y de la factura,
+    /// y la base de caja revierte también lo que reconoció).
+    public func voidPayment(_ payment: PaymentReceived, on date: Date? = nil) throws {
+        guard let original = try entry(id: payment.journalEntryID), original.status == .posted,
+              !original.isReversed, original.reversesEntryID == nil else {
+            throw BookkeepingError.invalidState(String(localized: "Este cobro ya está anulado."))
+        }
+        let applications = payment.applications ?? []
+        do {
+            try reverse(original, on: date ?? original.date,
+                        memo: String(localized: "Anulación: \(original.memo)"), save: false)
+            for application in applications {
+                guard let invoice = application.invoice, invoice.status != .void else { continue }
+                invoice.amountPaid = max(0, invoice.amountPaid - application.amount)
+                invoice.status = invoice.balanceDue == 0 ? .paid
+                    : (invoice.amountPaid > 0 || invoice.creditsApplied > 0 ? .partiallyPaid : .sent)
+            }
+            let paymentID: UUID? = payment.id
+            let entryID: UUID? = original.id
+            let linked = try fetch(BankTransaction.self, #Predicate { $0.createdDocumentID == paymentID || $0.matchedEntryID == entryID })
+            for transaction in linked {
+                transaction.status = .toReview
+                transaction.matchedEntryID = nil
+                transaction.matchedLineID = nil
+                transaction.createdDocumentID = nil
+                transaction.reviewedAt = nil
+            }
+            // En la bitácora va con la factura (no hay «Cobro» entre sus tipos): «Cobro anulado: INV-0003 · Cliente».
+            for application in applications {
+                guard let invoice = application.invoice else { continue }
+                var changes = AuditChanges()
+                changes.value(String(localized: "Fecha"), AuditChanges.day(payment.date))
+                changes.value(String(localized: "Importe"), money: application.amount)
+                audit("Invoice", invoice.id, "voidPayment",
+                      String(localized: "Cobro anulado: \(invoice.number) · \(payment.customer?.name ?? "")"), changes: changes)
+            }
+            try commit()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     /// Emite una nota de crédito contra una factura emitida: Debe Ingresos (+ Sales Tax Payable) / Haber CxC.
     /// El impuesto se calcula con las tasas con que se emitió la factura (`issuedTaxComponents`), aunque
     /// después se hayan editado. `amount` es siempre sin impuesto, también en facturas con precios con impuesto incluido.
@@ -637,7 +697,9 @@ public struct Bookkeeper {
 
     /// Anula una factura sin cobros ni notas de crédito revirtiendo su asiento.
     public func void(_ invoice: Invoice, on date: Date = Date()) throws {
-        guard invoice.status == .sent, invoice.amountPaid == 0, invoice.creditsApplied == 0 else {
+        // Tampoco con notas aunque no estén aplicadas (p. ej. una nota sobre la factura pagada y el cobro anulado después):
+        // el saldo a favor seguiría vivo con la factura anulada (revisión del 23-nov).
+        guard invoice.status == .sent, invoice.amountPaid == 0, invoice.creditsApplied == 0, (invoice.creditNotes ?? []).isEmpty else {
             throw BookkeepingError.invalidState(String(localized: "Solo se anulan facturas emitidas sin cobros ni notas de crédito."))
         }
         if let entry = try entry(id: invoice.journalEntryID) {
@@ -738,8 +800,15 @@ public struct Bookkeeper {
         let limit = Self.endOfDay(date, calendar)
         let items = try fetch(Invoice.self).filter { $0.status != .draft && $0.status != .void && $0.issueDate <= limit }
             .compactMap { invoice -> AgingReport.OpenItem? in
-                let paidLater = (invoice.paymentApplications ?? []).filter { ($0.payment?.date ?? .distantPast) > limit }
-                    .reduce(0) { $0 + $1.amount }
+                // Lo que cambió el saldo después de la fecha: cobros posteriores (vivos hoy) y cobros vigentes en esa fecha
+                // que se anularon después (hoy ya no restan, entonces sí).
+                let paidLater = (invoice.paymentApplications ?? []).reduce(Int64(0)) { sum, application in
+                    guard let payment = application.payment else { return sum }
+                    let voided = voidDate(of: payment)
+                    let appliedNow = voided == nil
+                    let appliedThen = payment.date <= limit && (voided.map { $0 > limit } ?? true)
+                    return sum + (appliedNow ? application.amount : 0) - (appliedThen ? application.amount : 0)
+                }
                 let creditedLater = (invoice.creditApplications ?? []).filter { $0.date > limit }.reduce(0) { $0 + $1.amount }
                 let balance = invoice.balanceDue + paidLater + creditedLater
                 guard balance > 0 else { return nil }
@@ -779,7 +848,7 @@ public struct Bookkeeper {
             // (con precios con impuesto incluido, la base ya sin impuesto que quedó en el desglose).
             let taxableLines = invoice.sortedLines.filter(\.isTaxable).reduce(0) { $0 + $1.amount }
             let taxableDiscount = invoice.subtotal == 0 ? 0
-                : (invoice.discount * taxableLines).dividedRoundingHalfAwayFromZero(by: invoice.subtotal)
+                : invoice.discount.multiplied(by: taxableLines, dividedRoundingHalfAwayFromZeroBy: invoice.subtotal)
             let grossBase = taxableLines - taxableDiscount
             let base = invoice.pricesIncludeTax ? (invoice.taxLines?.first?.taxableBase ?? grossBase) : grossBase
             return SalesTaxDocument(date: invoice.issueDate, netSales: invoice.netSales,
@@ -788,16 +857,38 @@ public struct Bookkeeper {
         for note in try fetch(CreditNote.self) {
             guard let invoice = note.invoice else { continue }
             let exempt = invoice.customer?.isTaxExempt ?? false
-            let base = note.isTaxable && !exempt ? note.amount : 0
-            // Mismo cálculo que al emitir la nota: tasas con que se emitió la factura.
-            let taxes = base > 0
-                ? SalesTaxCalculator.taxes(onTaxableBase: base, components: try issuedTaxComponents(of: invoice))
-                    .map { SalesTaxDocument.Tax(rateID: $0.component.id, name: $0.component.name, rateMillionths: $0.component.rateMillionths,
-                                                taxableBase: -$0.taxableBase, amount: -$0.amount) }
-                : []
-            documents.append(SalesTaxDocument(date: note.date, netSales: -note.amount, taxableBase: -base, isExempt: exempt, taxes: taxes))
+            // Mismo cálculo que al emitir la nota: tasas con que se emitió la factura y solo la parte gravable de sus líneas.
+            let components = try issuedTaxComponents(of: invoice)
+            let base = try issuedTaxableBase(of: note, invoice: invoice, components: components)
+            var taxes = base > 0 ? SalesTaxCalculator.taxes(onTaxableBase: base, components: components) : []
+            // El impuesto es siempre el que se contabilizó (`note.taxTotal`): si el cálculo no da lo mismo (una nota de
+            // una versión que calculaba distinto), la diferencia va a la tasa mayor, como el residuo de redondeo.
+            if let largest = taxes.indices.max(by: { taxes[$0].component.rateMillionths < taxes[$1].component.rateMillionths }) {
+                taxes[largest].amount += note.taxTotal - taxes.reduce(0) { $0 + $1.amount }
+            }
+            documents.append(SalesTaxDocument(date: note.date, netSales: -note.amount, taxableBase: -base, isExempt: exempt, taxes: taxes.map {
+                SalesTaxDocument.Tax(rateID: $0.component.id, name: $0.component.name, rateMillionths: $0.component.rateMillionths,
+                                     taxableBase: -$0.taxableBase, amount: -$0.amount)
+            }))
         }
         return ReportBuilder.salesTaxSummary(documents: documents, from: from, to: to)
+    }
+
+    /// Base gravable con que se contabilizó una nota de crédito: la parte gravable de sus líneas (`creditLines`), sin
+    /// línea elegida o con la línea de la factura que dé el impuesto que guardó la nota (la nota no guarda cuál fue).
+    /// Antes el reporte tomaba el importe entero como gravable y, en una factura con líneas gravables y no gravables,
+    /// restaba más base e impuesto de los contabilizados (auditoría del 23-nov). Si ninguna da su impuesto (una nota
+    /// de una versión que calculaba distinto), la de sin línea elegida.
+    func issuedTaxableBase(of note: CreditNote, invoice: Invoice, components: [TaxComponent]) throws -> Int64 {
+        guard note.isTaxable, !(invoice.customer?.isTaxExempt ?? false) else { return 0 }
+        var first: Int64?
+        for lineID in [nil] + invoice.sortedLines.map({ Optional($0.id) }) {
+            let base = try creditLines(for: invoice, amount: note.amount, isTaxable: true, lineID: lineID)
+                .filter(\.isTaxable).reduce(0) { $0 + $1.amount }
+            if SalesTaxCalculator.totalTax(onTaxableBase: base, components: components) == note.taxTotal { return base }
+            first = first ?? base
+        }
+        return first ?? note.amount
     }
 
     /// Pago de sales tax a la agencia: Debe Sales Tax Payable (cuenta de la agencia) / Haber Banco.
@@ -829,34 +920,8 @@ public struct Bookkeeper {
         }
     }
 
-    func sequence(_ kind: DocumentKind) throws -> NumberSequence {
-        let raw = kind.rawValue
-        if let existing = try fetch(NumberSequence.self, #Predicate { $0.kindRaw == raw }).first {
-            return existing
-        }
-        let format = kind.defaultFormat
-        let created = NumberSequence(kind: kind, prefix: format.prefix, nextNumber: format.firstNumber, minimumDigits: format.minimumDigits)
-        insert(created)
-        return created
-    }
-
-    private func nextNumber(_ kind: DocumentKind) throws -> Int {
-        let sequence = try sequence(kind)
-        defer { sequence.nextNumber += 1 }
-        return sequence.nextNumber
-    }
-
-    /// Siguiente número con formato, sin reservarlo.
-    public func peekDocumentNumber(_ kind: DocumentKind) throws -> String {
-        let sequence = try sequence(kind)
-        return sequence.format(sequence.nextNumber)
-    }
-
-    /// Número de documento con formato. Se asigna al emitir; tras sincronizar habría que validar colisiones (§6.5).
-    public func nextDocumentNumber(_ kind: DocumentKind) throws -> String {
-        let sequence = try sequence(kind)
-        return sequence.format(try nextNumber(kind))
-    }
+    // La numeración (`sequence`, `nextNumber`, `nextDocumentNumber`, `peekDocumentNumber`) y la reparación de números
+    // repetidos tras sincronizar están en `Bookkeeper+Numbering.swift`.
 
     // `audit(_:_:_:_:changes:)` (la bitácora) está en `Bookkeeper+AuditLog.swift`.
 

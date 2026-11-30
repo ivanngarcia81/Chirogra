@@ -17,6 +17,12 @@ enum MasterPage: Hashable {
     #if os(iOS)
     /// Estimados: columna maestro en el iPad (`EstimateMasterList`). En el Mac van con su tabla (`EstimatesMacPage`).
     case estimates
+    /// Banca › Conciliación y Reglas: columna maestro en el iPad (21-nov, a todo el ancho se veían estiradas;
+    /// `Banking/BankingMasterPages.swift`). En el Mac siguen con su tabla y el iPhone con su lista.
+    case reconcile, rules
+    /// Bitácora de cambios: columna maestro en el iPad (pedido del usuario, 21-nov: «que sea esto el maestro detalle»,
+    /// como Asientos de diario). En el Mac sigue con su tabla y el iPhone con su lista.
+    case auditLog
     #endif
 
     init?(_ item: SidebarItem) {
@@ -31,6 +37,11 @@ enum MasterPage: Hashable {
         case .expenses(.bills): self = .bills
         case .section(.banking), .banking(.accounts): self = .banking
         case .banking(.inbox): self = .bankInbox
+        #if os(iOS)
+        case .banking(.reconcile): self = .reconcile
+        case .banking(.rules): self = .rules
+        case .accounting(.auditLog): self = .auditLog
+        #endif
         case .accounting(.journal): self = .journal
         case .accounting(.chart): self = .chart
         default: return nil
@@ -51,6 +62,9 @@ enum MasterPage: Hashable {
         case .chart: ("list.bullet.indent", String(localized: "Elige una cuenta"))
         #if os(iOS)
         case .estimates: ("list.clipboard", String(localized: "Elige un estimado"))
+        case .reconcile: ("checkmark.seal", String(localized: "Elige una cuenta"))
+        case .rules: ("wand.and.stars", String(localized: "Elige una regla"))
+        case .auditLog: ("clock.arrow.circlepath", String(localized: "Elige un cambio"))
         #endif
         }
     }
@@ -113,6 +127,9 @@ struct MasterColumn: View {
         case .chart: ChartMasterList(selection: $selection)
         #if os(iOS)
         case .estimates: EstimateMasterList(selection: $selection)
+        case .reconcile: ReconcileMasterList(selection: $selection)
+        case .rules: RuleMasterList(selection: $selection)
+        case .auditLog: AuditLogMasterList(selection: $selection)
         #endif
         }
     }
@@ -137,6 +154,9 @@ struct MasterDetailColumn: View {
             case .chart: ModelLookup(id: id, key: \Account.id, page: page) { LedgerView(account: $0, inDetailColumn: true) }
             #if os(iOS)
             case .estimates: ModelLookup(id: id, key: \Estimate.id, page: page) { EstimateDetailView(estimate: $0) }
+            case .reconcile: ModelLookup(id: id, key: \Account.id, page: page) { ReconciliationView(account: $0, inDetailColumn: true) }
+            case .rules: ModelLookup(id: id, key: \BankRule.id, page: page) { BankRuleDetail(rule: $0) }
+            case .auditLog: ModelLookup(id: id, key: \AuditEvent.id, page: page) { AuditEventDetailView(event: $0) }
             #endif
             }
         } else {
@@ -188,6 +208,8 @@ private struct MasterPlaceholder: View {
             case .journal: GuideOrPick<JournalEntry, JournalEntryEditorView>(page: page, guide: .journal) { JournalEntryEditorView() }
             #if os(iOS)
             case .estimates: GuideOrPick<Estimate, InvoiceEditorView>(page: page, guide: .estimates) { InvoiceEditorView(mode: .estimate(nil)) }
+            case .reconcile, .auditLog: MasterPick(page: page)
+            case .rules: RulePlaceholder()
             #endif
             case .banking, .chart: MasterPick(page: page)
             case .bankInbox: BankInboxPlaceholder()
@@ -264,7 +286,7 @@ private struct MasterFilterBar<Option: Hashable & Identifiable & RawRepresentabl
                 .labelsHidden()
             } else {
                 HStack(spacing: 8) {
-                    Text("Mostrar").foregroundStyle(Palette.ink2)
+                    Text("Mostrar").foregroundStyle(Palette.ink2).lineLimit(1)
                     Spacer(minLength: 8)
                     Picker("Filtrar", selection: $selection) {
                         ForEach(options) { option in
@@ -273,6 +295,8 @@ private struct MasterFilterBar<Option: Hashable & Identifiable & RawRepresentabl
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
+                    // En una línea: «Payables (0)» se partía en dos en la columna del iPad (captura del usuario, 21-nov).
+                    .fixedSize()
                 }
                 .frame(minHeight: Metrics.target)
             }
@@ -289,6 +313,10 @@ private struct MasterListStyle: ViewModifier {
     let prompt: LocalizedStringKey
 
     func body(content: Content) -> some View {
+        styled(content).masterHeader(title, query: $query, prompt: prompt)
+    }
+
+    private func styled(_ content: Content) -> some View {
         content
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -300,11 +328,163 @@ private struct MasterListStyle: ViewModifier {
             .tint(Color.clear)
             .focusEffectDisabled()
             #endif
-            .navigationTitle(title)
-            .masterTitle()
-            .searchable(text: $query, prompt: Text(prompt))
     }
 }
+
+/// Título y búsqueda de una columna maestro. En la tarjeta del iPad (`MasterCardPage`) se los pasa a la página, que
+/// pone el título grande arriba y la búsqueda en la tarjeta; fuera de ella (Mac), el título de la columna y `.searchable`.
+private struct MasterHeaderModifier: ViewModifier {
+    let title: String
+    let query: Binding<String>?
+    let prompt: LocalizedStringKey?
+    #if os(iOS)
+    @Environment(\.masterCardQuery) private var cardQuery
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if let cardQuery {
+            content
+                .preference(key: MasterCardHeaderKey.self,
+                            value: MasterCardHeader(title: title, prompt: query == nil ? nil : prompt.map { Text($0) }))
+                .onChange(of: cardQuery, initial: true) { _, text in query?.wrappedValue = text }
+        } else {
+            standard(content)
+        }
+        #else
+        standard(content)
+        #endif
+    }
+
+    @ViewBuilder
+    private func standard(_ content: Content) -> some View {
+        if let query {
+            content.navigationTitle(title).masterTitle().searchable(text: query, prompt: prompt.map { Text($0) })
+        } else {
+            content.navigationTitle(title).masterTitle()
+        }
+    }
+}
+
+extension View {
+    /// Título (y, si se da `query`, búsqueda) de una columna maestro: ver `MasterHeaderModifier`.
+    func masterHeader(_ title: String, query: Binding<String>? = nil, prompt: LocalizedStringKey? = nil) -> some View {
+        modifier(MasterHeaderModifier(title: title, query: query, prompt: prompt))
+    }
+}
+
+#if os(iOS)
+// MARK: - Lista en tarjeta (iPad)
+
+/// Título y texto de búsqueda de la lista de la tarjeta, que la lista le pasa a `MasterCardPage` (sin búsqueda, `nil`).
+struct MasterCardHeader: Equatable {
+    var title: String = ""
+    var prompt: Text? = nil
+}
+
+struct MasterCardHeaderKey: PreferenceKey {
+    static let defaultValue = MasterCardHeader()
+    static func reduce(value: inout MasterCardHeader, nextValue: () -> MasterCardHeader) {
+        let next = nextValue()
+        if !next.title.isEmpty { value = next }
+    }
+}
+
+extension EnvironmentValues {
+    /// Lo escrito en la búsqueda de la tarjeta (`nil` fuera de ella: la lista usa `.searchable`).
+    @Entry var masterCardQuery: String? = nil
+}
+
+/// Páginas de lista y detalle del iPad con el diseño de Inicio (pedido del usuario del 21-nov: «las otras páginas deben
+/// verse igual que Inicio»; los testers se quejaban de diseños distintos): la barra lateral a la vista, el título grande
+/// con los botones en la barra, la lista en una tarjeta gris a la izquierda (con su búsqueda y su filtro) y el detalle
+/// a la derecha. Antes, la lista era una columna de la vista dividida pegada al borde, con el título pequeño.
+struct MasterCardPage: View {
+    let page: MasterPage
+    @Binding var selection: UUID?
+    @State private var query = ""
+    @State private var header = MasterCardHeader()
+    @State private var detailWidth: CGFloat = .infinity
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 340
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// El detalle usa el diseño de iPhone si le queda poco sitio (iPad de 11" en horizontal, o en vertical).
+    private var detailIsNarrow: Bool { detailWidth < (dynamicTypeSize.isAccessibilitySize ? 900 : 700) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            card
+            MasterDetailColumn(page: page, selection: selection)
+                .id(selection)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
+                .environment(\.isNarrowColumn, detailIsNarrow)
+        }
+        .background(Palette.background)
+        .onPreferenceChange(MasterCardHeaderKey.self) { header = $0 }
+        // El título grande lo dibuja la página, como el de Inicio: el del detalle («F-1005») ganaba al de la lista y
+        // salía pequeño en el centro.
+        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Text(header.title)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
+    }
+
+    /// La tarjeta: búsqueda, filtro y lista, con el gris de las columnas maestro (también la de Inicio).
+    private var card: some View {
+        VStack(spacing: 0) {
+            if let prompt = header.prompt {
+                MasterSearchField(text: $query, prompt: prompt)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
+            }
+            MasterColumn(page: page, selection: $selection)
+                .environment(\.masterCardQuery, query)
+        }
+        .frame(width: cardWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Palette.masterColumn)
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .padding(.leading, 8)
+        .padding(.bottom, 8)
+    }
+}
+
+/// Búsqueda dentro de la tarjeta, con el aspecto del campo del sistema.
+private struct MasterSearchField: View {
+    @Binding var text: String
+    let prompt: Text
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Palette.ink2).accessibilityHidden(true)
+            TextField(text: $text, prompt: prompt) { Text("Buscar") }
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.ink2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Borrar la búsqueda")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 40)
+        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+    }
+}
+#endif
 
 extension View {
     /// Título de la columna maestro: en el iPad, en la fila de la barra junto a «+», como en Mail con la lista
@@ -399,6 +579,8 @@ private struct InvoiceMasterList: View {
                           subtitle: "\(invoice.number.isEmpty ? String(localized: "Borrador") : invoice.number) · \(invoice.dueDate.dueLabel)") {
                     MasterStatus(chip: StatusChip(invoice: invoice))
                 }
+                // El objetivo por dentro de `masterRow`: por fuera, la fila elegida perdía su fondo de Tinta.
+                .recorridoObjetivo("pad.sales.firstRow", si: invoice.id == filtered.first?.id)
                 .masterRow(invoice.id, selection: selection)
             }
             if filtered.isEmpty {
@@ -407,11 +589,13 @@ private struct InvoiceMasterList: View {
                     .frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Palette.masterColumn)
             }
         }
-        .masterList(String(localized: "Ventas"), query: $query, prompt: "Cliente, número o monto")
+        // «Facturas», como «Estimados» y «Clientes» y la entrada de la barra lateral (antes «Ventas», repaso del 21-nov).
+        .masterList(String(localized: "Facturas"), query: $query, prompt: "Cliente, número o monto")
         .masterFilter {
             MasterFilterBar(options: InvoiceScope.allCases, selection: $scope) { option in
                 invoices.filter { inScope($0, option) }.count
             }
+            .recorridoObjetivo("pad.sales.filter")
         }
         .masterAddButton(String(localized: "Factura"), label: String(localized: "Nueva factura"), tip: NewInvoiceTip()) { creating = true }
         .task(id: invoices.isEmpty) { NewInvoiceTip.hasInvoices = !invoices.isEmpty }
@@ -515,6 +699,7 @@ private struct ExpenseMasterList: View {
                         MasterSymbol(systemImage: "paperclip", label: "Recibo adjunto")
                     }
                 }
+                .recorridoObjetivo("pad.expenses.firstRow", si: expense.id == filtered.first?.id)
                 .masterRow(expense.id, selection: selection)
             }
             if filtered.isEmpty {
@@ -542,7 +727,8 @@ private struct ExpenseMasterList: View {
                 .headerButton()
             }
         }
-        .masterAddButton(String(localized: "Gasto"), label: String(localized: "Nuevo gasto"), tip: NewExpenseTip()) { creating = true }
+        // Solo «+»: con «⋯» al lado, «+ Gasto» dejaba la columna sin título (repaso del 21-nov).
+        .masterAddButton(nil, label: String(localized: "Nuevo gasto"), tip: NewExpenseTip()) { creating = true }
         .sheet(isPresented: $reclassifying) { NavigationStack { ReclassifyExpensesView() }.editorSheetSizing() }
         .task(id: expenses.isEmpty) {
             NewExpenseTip.hasExpenses = !expenses.isEmpty
@@ -718,10 +904,13 @@ private struct BankingMasterList: View {
                 .listRowBackground(Palette.masterColumn)
             }
             ForEach(shown) { account in
-                MasterRow(title: account.maskedName, amount: ledger.cashBalance(of: account).money,
-                          subtitle: String(localized: "Saldo en libros · \(account.code)")) {
-                    MasterSymbol(systemImage: account.subtype == .creditCard ? "creditcard" : "building.columns", label: nil)
+                // El icono de color de la cuenta a la izquierda, como en Conciliación (repaso del 21-nov).
+                HStack(spacing: 12) {
+                    IconTile(systemImage: account.bankSymbol, foreground: account.bankColor)
+                    MasterRow(title: account.maskedName, amount: ledger.cashBalance(of: account).money,
+                              subtitle: String(localized: "Saldo en libros · \(account.code)")) { EmptyView() }
                 }
+                .recorridoObjetivo("pad.banking.firstRow", si: account.id == shown.first?.id)
                 .masterRow(account.id, selection: selection)
             }
             // Banca 1.2 (canvas `iPadBancaCuentas`): «Bandeja» con Por revisar, Conciliar, Reglas e Importar.
@@ -731,10 +920,11 @@ private struct BankingMasterList: View {
         .scrollContentBackground(.hidden)
         .background(Palette.masterColumn)
         #if os(iOS)
-        .tint(Palette.brandFill)
+        // Como `MasterListStyle`: sin el anillo de foco cuadrado del sistema alrededor de la cuenta elegida.
+        .tint(Color.clear)
+        .focusEffectDisabled()
         #endif
-        .navigationTitle("Banca")
-        .masterTitle()
+        .masterHeader(String(localized: "Banca"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -787,7 +977,7 @@ private struct JournalMasterList: View {
                           subtitle: "#\(entry.number) · \(entry.date.shortDate) · \(entry.source.title)") {
                     if entry.source == .accountantAdjustment {
                         MasterStatus(chip: StatusChip(text: String(localized: "Del contador"), foreground: Palette.info,
-                                                      compact: true, dot: Palette.info))
+                                                      compact: true, dot: Palette.blue))
                     } else if entry.isReversed || entry.reversesEntryID != nil {
                         MasterStatus(chip: StatusChip(text: entry.isReversed ? String(localized: "Revertido") : String(localized: "Reversión"),
                                                       foreground: Palette.ink2, compact: true, dot: Palette.gray))
@@ -812,7 +1002,8 @@ private struct JournalMasterList: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .masterAddButton(String(localized: "Asiento"), label: String(localized: "Nuevo asiento")) { creating = true }
+        // Solo «+»: «+ Journal entry» cortaba el título («Journal…», repaso del 21-nov).
+        .masterAddButton(nil, label: String(localized: "Nuevo asiento")) { creating = true }
         // El editor del asiento cabe en la hoja de 760 pt: en el iPad usa su tabla de líneas sin el plan de cuentas de
         // consulta (que solo sale desde 1000 pt), igual que con la hoja de página de antes.
         .sheet(isPresented: $creating) { NavigationStack { JournalEntryEditorView() }.editorSheetSizing() }
@@ -850,13 +1041,14 @@ private struct ChartMasterList: View {
                     }
                 }
             }
+            // Al final de la lista y no en «⋯»: con «+» y «⋯» el título se cortaba («Chart of Acco…», repaso del 21-nov).
+            Toggle("Mostrar archivadas", isOn: $showArchived)
+                .tint(Palette.green)
+                .selectionDisabled()
+                .listRowSeparator(.hidden)
+                .listRowBackground(Palette.masterColumn)
         }
         .masterList(String(localized: "Plan de cuentas"), query: $query, prompt: "Código o nombre")
-        .toolbar {
-            ToolbarItem(placement: .secondaryAction) {
-                Toggle(isOn: $showArchived) { Label("Archivadas", systemImage: "archivebox") }.headerButton()
-            }
-        }
         .masterAddButton(nil, label: String(localized: "Nueva cuenta")) { creating = true }
         .sheet(isPresented: $creating) { NavigationStack { AccountEditorView() }.editorSheetSizing() }
     }
@@ -921,25 +1113,18 @@ struct BillDetailView: View {
     var body: some View {
         List {
             if let errorMessage { ErrorBanner(message: errorMessage).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-            // Cabecera como la factura del canvas (`iPadVentas`, `FacturaDetalle`): proveedor y número, saldo de 40 pt y
-            // el estado con el vencimiento debajo; «Registrar pago» como botón principal.
+            // Cabecera de la factura (`DetailSummary`): proveedor y número, saldo y el estado con el vencimiento debajo;
+            // centrada en el iPhone (repaso visual, build 56; antes, a la izquierda y de 40 pt). «Registrar pago» como
+            // botón principal.
             Section {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(bill.vendorNumber.isEmpty ? (bill.vendor?.name ?? String(localized: "Proveedor"))
-                                                   : "\(bill.vendor?.name ?? String(localized: "Proveedor")) · \(bill.vendorNumber)")
-                        .font(.subheadline).foregroundStyle(Palette.ink2)
-                    Text(bill.balanceDue.money).font(.amount(40)).foregroundStyle(Palette.ink)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        StatusChip(billWithAge: bill, compact: false)
-                        Text(verbatim: "· " + (bill.isOpen ? String(localized: "Saldo por pagar · \(bill.dueDate.dueLabel)")
-                                                          : String(localized: "Total \(bill.total.money)")))
-                            .font(.subheadline).foregroundStyle(bill.isOverdue ? Palette.negative : Palette.ink2)
-                    }
+                let vendor = bill.vendor?.name ?? String(localized: "Proveedor")
+                // Pagada o anulada, el total, como la factura: un «$0.00» grande no dice nada.
+                DetailSummary(name: bill.vendorNumber.isEmpty ? vendor : "\(vendor) · \(bill.vendorNumber)",
+                              amount: (bill.isOpen ? bill.balanceDue : bill.total).money) {
+                    StatusChip(billWithAge: bill, compact: false)
+                    if bill.isOpen { DetailSummaryLine(text: String(localized: "Saldo por pagar · \(bill.dueDate.dueLabel)")) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 if bill.isOpen {
@@ -968,10 +1153,8 @@ struct BillDetailView: View {
                         LabeledContent {
                             Text(line.amount.money).monospacedDigit()
                         } label: {
-                            Text(line.details.isEmpty ? (accounts.first { $0.id == line.accountID }?.name ?? "—") : line.details)
-                            if !line.details.isEmpty, let account = accounts.first(where: { $0.id == line.accountID }) {
-                                Text(account.name)
-                            }
+                            TituloConDetalle(title: line.details.isEmpty ? (accounts.first { $0.id == line.accountID }?.name ?? "—") : line.details,
+                                             detail: line.details.isEmpty ? "" : accounts.first { $0.id == line.accountID }?.name ?? "")
                         }
                     }
                 }
@@ -995,6 +1178,7 @@ struct BillDetailView: View {
             }
         }
         .screenBackground()
+        .readableDetailWidth()
         .navigationTitle(bill.vendorNumber.isEmpty ? String(localized: "Factura por pagar") : bill.vendorNumber)
         .inlineTitle()
         .sheet(isPresented: $paying) { NavigationStack { PayBillView(bill: bill) }.editorSheetSizing() }

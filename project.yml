@@ -9,8 +9,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "1.3.0"
-    CURRENT_PROJECT_VERSION: "50"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "71"
 packages:
   ChirograKit:
     path: Packages/ChirograKit
@@ -43,6 +43,8 @@ targets:
         NSFaceIDUsageDescription: Chirogra usa Face ID para proteger tus libros.
         # Escanear recibos con la cámara de documentos (VisionKit, solo iPhone y iPad).
         NSCameraUsageDescription: Chirogra usa la cámara para escanear tus recibos y rellenar el gasto.
+        # 1.4: las citas en Calendario, con acceso completo para poder cambiarlas y quitarlas (`AppointmentCalendar`).
+        NSCalendarsFullAccessUsageDescription: Chirogra pone tus citas en un calendario «Chirogra» y lo mantiene al día cuando las cambias.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -74,6 +76,25 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_APP_SANDBOX: YES
         ENABLE_USER_SELECTED_FILES: readwrite
+        # 1.4: Calendario en la sandbox del Mac (`AppointmentCalendar`).
+        ENABLE_RESOURCE_ACCESS_CALENDARS: YES
+        # 1.4: conexiones salientes en la sandbox del Mac (el servidor del asistente). Sin esto, en el Mac el asistente
+        # decía «No hay conexión» (builds 68 y 69; CloudKit no lo necesita porque va por el sistema).
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+  # Pruebas de interfaz (XCUITest) en el simulador del iPhone: flujos de verdad con los datos de ejemplo
+  # (`scripts/interfaz.sh`). No van dentro de la app.
+  PruebasInterfaz:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Chirogra
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chirogra.pruebasinterfaz
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Chirogra
+        CODE_SIGN_STYLE: Automatic
 schemes:
   Chirogra:
     build:
@@ -84,3 +105,4 @@ schemes:
       storeKitConfiguration: App/Chirogra.storekit
     test:
       gather_coverage_data: true
+      targets: [PruebasInterfaz]

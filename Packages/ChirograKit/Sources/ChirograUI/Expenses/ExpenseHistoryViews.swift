@@ -24,7 +24,7 @@ enum ExpenseStatus {
         switch self {
         case .pending: StatusChip(text: title, foreground: Palette.warning, compact: compact, dot: Palette.orange)
         case .void: StatusChip(text: title, foreground: Palette.ink2, compact: compact, dot: Palette.gray)
-        case .edited: StatusChip(text: title, foreground: Palette.info, compact: compact, dot: Palette.teal)
+        case .edited: StatusChip(text: title, foreground: Palette.info, compact: compact, dot: Palette.blue)
         }
     }
 }
@@ -75,7 +75,7 @@ struct ExpenseHistorySection: View {
             ForEach(items) { item in
                 NavigationLink { JournalEntryDetailView(entry: item.entry) } label: {
                     LedgerRow(title: String(localized: "Asiento #\(item.entry.number)"),
-                              subtitle: "\(item.entry.date.shortDate) · \(item.role)") {
+                              subtitle: "\(item.entry.date.shortDate) · \(item.role)", subtitleInline: true) {
                         EmptyView()
                     } trailing: {
                         Text(item.entry.totalDebits.money).monospacedDigit()

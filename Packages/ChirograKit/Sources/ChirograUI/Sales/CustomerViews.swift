@@ -66,7 +66,7 @@ struct CustomerListView: View {
                     Section {
                         rows(owing)
                     } header: {
-                        groupHeader(String(localized: "Con saldo pendiente"), owing.reduce(0) { $0 + $1.openBalance }.money)
+                        ListSummaryHeader(title: Text("Con saldo pendiente"), amount: owing.reduce(0) { $0 + $1.openBalance }.money)
                     }
                     .listRowBackground(Palette.surface)
                 }
@@ -74,7 +74,7 @@ struct CustomerListView: View {
                     Section {
                         rows(settled)
                     } header: {
-                        groupHeader(String(localized: "Sin saldo"), String(localized: "\(settled.count) clientes"))
+                        ListSummaryHeader(title: Text("Sin saldo"), label: Text("\(settled.count) clientes"))
                     }
                     .listRowBackground(Palette.surface)
                 }
@@ -94,24 +94,6 @@ struct CustomerListView: View {
         }
     }
 
-    private func groupHeader(_ title: String, _ value: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).fixedSize()
-                Spacer(minLength: 8)
-                Text(value).fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(value)
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(Palette.ink2)
-        .monospacedDigit()
-        .textCase(nil)
-    }
-
     @ViewBuilder
     private var emptyState: some View {
         if active.isEmpty {
@@ -126,13 +108,7 @@ struct CustomerListView: View {
                 Button("Crear cliente") { creatingFromQuery = true }.buttonStyle(.primaryCompact)
             }
         } else {
-            ContentUnavailableView {
-                Label("Ningún cliente coincide", systemImage: "person.2")
-            } description: {
-                Text("Prueba con otro filtro.")
-            } actions: {
-                Button("Quitar filtros") { filter = .all }.buttonStyle(FillCapsuleButtonStyle(fullWidth: false))
-            }
+            NoResultsView(message: String(localized: "Ningún cliente coincide con el filtro.")) { filter = .all }
         }
     }
 }
@@ -243,13 +219,13 @@ struct CustomerDetailView: View {
                 // Canvas `MacClienteFicha`: «Editar | Enviar recordatorio» en un grupo y «Nueva factura» aparte.
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button("Editar", systemImage: "pencil") { editing = true }.labelStyle(.titleAndIcon).headerButton()
+                    // Siempre la acción; «enviado hoy» va bajo el nombre (Eric, Beta Family, build 55).
                     if let reminderInvoice {
                         Button { reminding = reminderInvoice } label: {
-                            Label(remindedToday ? "Recordatorio enviado" : "Enviar recordatorio",
-                                  systemImage: remindedToday ? "checkmark" : "bell")
-                                .labelStyle(.titleAndIcon)
+                            Label("Enviar recordatorio", systemImage: "bell").labelStyle(.titleAndIcon)
                         }
                         .headerButton()
+                        .accessibilityValue(remindedToday ? String(localized: "Enviado hoy") : "")
                     }
                 }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -316,6 +292,7 @@ struct CustomerDetailView: View {
                             foot: averageDaysToPay.map { String(localized: "Paga en \($0) días de promedio") }),
                 ])
                 if customer.creditBalance > 0 { creditCard }
+                CustomerAppointmentsSection(customer: customer)
                 invoiceTable
                 if !estimates.isEmpty { estimateTable }
                 ViewThatFits(in: .horizontal) {
@@ -343,6 +320,10 @@ struct CustomerDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(customer.name).font(Self.wideNameFont).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
                 Text(headerDetail).font(.subheadline).foregroundStyle(Palette.ink2)
+                if remindedToday {
+                    Label("Recordatorio enviado hoy", systemImage: "checkmark.circle.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Palette.positive)
+                }
                 if !customer.contactLine.isEmpty {
                     Text(customer.contactLine).font(.subheadline).foregroundStyle(Palette.ink2)
                 }
@@ -387,8 +368,8 @@ struct CustomerDetailView: View {
             if full { Text("Emitida").frame(width: 70, alignment: .leading) }
             Text("Vence").frame(width: 70, alignment: .leading)
             Text("Estado").frame(minWidth: 130, maxWidth: .infinity, alignment: .leading)
-            if full { Text("Importe").frame(width: amountWidth, alignment: .trailing) }
-            Text("Saldo").frame(width: amountWidth, alignment: .trailing)
+            if full { Text("Importe").amountColumn(amountWidth) }
+            Text("Saldo").amountColumn(amountWidth)
         } rows: {
             ForEach(Array(invoices.enumerated()), id: \.element.id) { index, invoice in
                 NavigationLink { InvoiceDetailView(invoice: invoice) } label: {
@@ -400,9 +381,9 @@ struct CustomerDetailView: View {
                         }
                         Text(invoice.dueDate.dayMonth).foregroundStyle(Palette.ink2).frame(width: 70, alignment: .leading)
                         StatusChip(invoice: invoice).fixedSize().frame(minWidth: 130, maxWidth: .infinity, alignment: .leading)
-                        if full { Text(invoice.total.money).frame(width: amountWidth, alignment: .trailing) }
+                        if full { Text(invoice.total.money).amountColumn(amountWidth) }
                         Text(invoice.balanceDue.money)
-                            .foregroundStyle(invoice.isOpen ? Palette.ink : Palette.ink2).frame(width: amountWidth, alignment: .trailing)
+                            .foregroundStyle(invoice.isOpen ? Palette.ink : Palette.ink2).amountColumn(amountWidth)
                     }
                     .zebra(index)
                 }
@@ -423,7 +404,7 @@ struct CustomerDetailView: View {
                 Text("Emitido").frame(width: 70, alignment: .leading)
                 Text("Válido hasta").frame(width: 90, alignment: .leading)
                 Text("Estado").frame(minWidth: 130, maxWidth: .infinity, alignment: .leading)
-                Text("Importe").frame(width: amountWidth, alignment: .trailing)
+                Text("Importe").amountColumn(amountWidth)
             } rows: {
                 ForEach(Array(estimates.enumerated()), id: \.element.id) { index, estimate in
                     NavigationLink { EstimateDetailView(estimate: estimate) } label: {
@@ -432,7 +413,7 @@ struct CustomerDetailView: View {
                             Text(estimate.issueDate.dayMonth).foregroundStyle(Palette.ink2).frame(width: 70, alignment: .leading)
                             Text(estimate.expirationDate.dayMonth).foregroundStyle(Palette.ink2).frame(width: 90, alignment: .leading)
                             estimate.statusChip().fixedSize().frame(minWidth: 130, maxWidth: .infinity, alignment: .leading)
-                            Text(estimate.total.money).frame(width: amountWidth, alignment: .trailing)
+                            Text(estimate.total.money).amountColumn(amountWidth)
                         }
                         .zebra(index)
                     }
@@ -550,13 +531,14 @@ struct CustomerDetailView: View {
     private var compactBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ProfileHeader(initials: customer.initials, name: customer.name, detail: headerDetail)
-                    .padding(.top, 4)
+                summary.padding(.top, 4)
                 actions.padding(.top, 18).padding(.horizontal, 8)
-                balanceCard.padding(.top, 22)
+                if customer.openBalance > 0 { balanceCard.padding(.top, 22) }
                 Text(balanceFootnote).font(.footnote).foregroundStyle(Palette.ink2)
                     .padding(.horizontal, Metrics.cardPadding).padding(.top, 7)
                 if customer.creditBalance > 0 { creditCard.padding(.top, 20) }
+                // 1.4: sus citas (canvas «Chirogra 1.4», `ClienteCitas`).
+                CustomerAppointmentsSection(customer: customer).padding(.top, 22)
                 FilterPicker(title: String(localized: "Información del cliente"), options: Tab.allCases, selection: $tab, label: \.localizedTitle)
                     .padding(.top, 20)
                 Group {
@@ -572,6 +554,22 @@ struct CustomerDetailView: View {
             .padding(.bottom, 24)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
+        }
+    }
+
+    /// Nombre, saldo pendiente y «Cliente desde…» con la cabecera de la factura (repaso visual, build 56; antes, el
+    /// monograma de 84 con el nombre grande y el saldo de 28 en la tarjeta de abajo).
+    private var summary: some View {
+        DetailSummary(name: customer.name, amount: customer.openBalance.money, alignment: .center, initials: customer.initials) {
+            Group {
+                if openInvoices.isEmpty {
+                    Text("Sin saldo")
+                } else {
+                    Text("Saldo pendiente") + Text(verbatim: " · ") + Text("\(openInvoices.count) facturas abiertas")
+                }
+            }
+            .font(.subheadline).foregroundStyle(Palette.ink2)
+            DetailSummaryLine(text: headerDetail)
         }
     }
 
@@ -611,16 +609,11 @@ struct CustomerDetailView: View {
         }
     }
 
-    /// Canvas `ClienteFicha`: «Saldo pendiente» (28 bold), barra vencido / por vencer y «Recordar pago».
+    /// Canvas `ClienteFicha`: barra vencido / por vencer y «Recordar pago». El saldo va en la cabecera (`summary`).
     private var balanceCard: some View {
         let total = customer.openBalance
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Saldo pendiente").font(.subheadline).foregroundStyle(Palette.ink2)
-                    Text(total.money).font(.amount(28)).foregroundStyle(Palette.ink).minimumScaleFactor(0.6).lineLimit(1)
-                }
-                .accessibilityElement(children: .combine)
                 if total > 0 {
                     GeometryReader { proxy in
                         HStack(spacing: 2) {
@@ -654,14 +647,23 @@ struct CustomerDetailView: View {
             .padding(.bottom, 12)
             if total > 0, let reminderInvoice {
                 Divider().padding(.leading, Metrics.cardPadding)
+                // «Recordar pago» en azul siempre; «Enviado hoy», gris a la derecha (Eric, Beta Family, build 55: en verde
+                // y con palomita no parecía una acción).
                 Button { reminding = reminderInvoice } label: {
-                    Label(remindedToday ? "Recordatorio enviado hoy" : "Recordar pago", systemImage: remindedToday ? "checkmark.circle" : "bell")
-                        .foregroundStyle(remindedToday ? Palette.positive : Palette.brand)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
-                        .padding(.horizontal, Metrics.cardPadding)
-                        .contentShape(Rectangle())
+                    HStack {
+                        Label("Recordar pago", systemImage: "bell").foregroundStyle(Palette.brand)
+                        Spacer(minLength: 8)
+                        if remindedToday {
+                            Text("Enviado hoy").font(.footnote).foregroundStyle(Palette.ink2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
+                    .padding(.horizontal, Metrics.cardPadding)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Recordar pago")
+                .accessibilityValue(remindedToday ? String(localized: "Enviado hoy") : "")
             }
         }
         .card(padding: 0)
@@ -685,8 +687,10 @@ struct CustomerDetailView: View {
 
     /// Días entre la fecha de la factura y su último cobro, de media entre las facturas pagadas.
     private var averageDaysToPay: Int? {
+        let books = Bookkeeper(context: context)
         let days = (customer.invoices ?? []).filter { $0.status == .paid }.compactMap { invoice -> Int? in
-            guard let paid = (invoice.paymentApplications ?? []).compactMap(\.payment?.date).max() else { return nil }
+            guard let paid = (invoice.paymentApplications ?? []).compactMap(\.payment).filter({ !books.isVoided($0) })
+                .map(\.date).max() else { return nil }
             return Calendar.current.dateComponents([.day], from: invoice.issueDate, to: paid).day
         }
         return days.isEmpty ? nil : days.reduce(0, +) / days.count
@@ -708,7 +712,8 @@ struct CustomerDetailView: View {
     /// Facturas y cobros, del más reciente al más antiguo, con un punto del color de su estado.
     private var history: some View {
         let invoices = (customer.invoices ?? []).map { HistoryItem.invoice($0) }
-        let payments = (customer.payments ?? []).map { HistoryItem.payment($0) }
+        let books = Bookkeeper(context: context)
+        let payments = (customer.payments ?? []).map { HistoryItem.payment($0, voided: books.isVoided($0)) }
         let estimates = estimates.map { HistoryItem.estimate($0) }
         let items = (invoices + payments + estimates).sorted { $0.date > $1.date }
         return VStack(spacing: 0) {
@@ -860,13 +865,14 @@ struct CustomerNoteEditor: View {
 /// Una entrada del historial de un cliente.
 private enum HistoryItem: Identifiable {
     case invoice(Invoice)
-    case payment(PaymentReceived)
+    /// `voided`: anulado (`Bookkeeper.voidPayment`); sale como «Cobro anulado», en gris y sin el «+».
+    case payment(PaymentReceived, voided: Bool)
     case estimate(Estimate)
 
     var id: UUID {
         switch self {
         case .invoice(let invoice): invoice.id
-        case .payment(let payment): payment.id
+        case .payment(let payment, _): payment.id
         case .estimate(let estimate): estimate.id
         }
     }
@@ -874,7 +880,7 @@ private enum HistoryItem: Identifiable {
     var date: Date {
         switch self {
         case .invoice(let invoice): invoice.issueDate
-        case .payment(let payment): payment.date
+        case .payment(let payment, _): payment.date
         case .estimate(let estimate): estimate.issueDate
         }
     }
@@ -884,9 +890,10 @@ private enum HistoryItem: Identifiable {
         case .invoice(let invoice):
             if invoice.number.isEmpty { return String(localized: "Factura en borrador") }
             return String(localized: "Factura \(invoice.number) · \(invoice.statusTitle.lowercased())")
-        case .payment(let payment):
+        case .payment(let payment, let voided):
             let numbers = (payment.applications ?? []).compactMap(\.invoice?.number).joined(separator: ", ")
-            return numbers.isEmpty ? String(localized: "Pago recibido") : String(localized: "Pago recibido · \(numbers)")
+            if voided { return numbers.isEmpty ? String(localized: "Cobro anulado") : String(localized: "Cobro anulado · \(numbers)") }
+            return numbers.isEmpty ? String(localized: "Cobro") : String(localized: "Cobro · \(numbers)")
         case .estimate(let estimate):
             // Canvas `ClienteFicha`: «Estimado E-0009 · aceptado».
             return String(localized: "Estimado \(estimate.number) · \(estimate.statusTitle.lowercased())")
@@ -901,7 +908,7 @@ private enum HistoryItem: Identifiable {
                 return String(localized: "\(invoice.issueDate.dayMonth) · venció \(invoice.dueDate.dayMonth)")
             }
             return invoice.isOpen ? "\(invoice.issueDate.dayMonth) · \(invoice.dueDate.dueLabel)" : invoice.issueDate.dayMonth
-        case .payment(let payment):
+        case .payment(let payment, _):
             return "\(payment.date.dayMonth) · \((PaymentMethod(rawValue: payment.methodRaw) ?? .other).title.lowercased())"
         case .estimate(let estimate):
             return estimate.title.isEmpty ? estimate.issueDate.dayMonth : "\(estimate.issueDate.dayMonth) · \(estimate.title)"
@@ -912,7 +919,7 @@ private enum HistoryItem: Identifiable {
         switch self {
         // Un borrador aún no tiene total guardado: lo que suman sus líneas.
         case .invoice(let invoice): (invoice.status == .draft ? invoice.draftAmount : invoice.total).money
-        case .payment(let payment): "+\(payment.amount.money)"
+        case .payment(let payment, let voided): voided ? payment.amount.money : "+\(payment.amount.money)"
         case .estimate(let estimate): estimate.total.money
         }
     }
@@ -920,7 +927,7 @@ private enum HistoryItem: Identifiable {
     var dot: Color {
         switch self {
         case .invoice(let invoice): invoice.statusDotColor
-        case .payment: Palette.green
+        case .payment(_, let voided): voided ? Palette.gray : Palette.green
         case .estimate: Palette.gray
         }
     }
@@ -929,7 +936,7 @@ private enum HistoryItem: Identifiable {
         switch self {
         case .invoice(let invoice):
             invoice.daysOverdue() != nil ? Palette.negative : (invoice.status == .void || invoice.status == .draft) ? Palette.ink2 : Palette.ink
-        case .payment: Palette.positive
+        case .payment(_, let voided): voided ? Palette.ink2 : Palette.positive
         case .estimate: Palette.ink2
         }
     }
@@ -948,6 +955,8 @@ struct CustomerEditorView: View {
     /// Testigo del editor en `UnsavedChanges`: se retira al guardar, antes de cerrar.
     @State private var editorToken = EditorToken()
     @CompanyQuery(sort: \TaxGroup.name) private var taxGroups: [TaxGroup]
+    /// Tutorial de seguir (1.4): escribir el nombre y guardar lo hacen avanzar.
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
 
     @State private var name = ""
     @State private var contactName = ""
@@ -975,6 +984,8 @@ struct CustomerEditorView: View {
                 // decía qué campo era una vez escrito (QA Hudson, H22).
                 TextField("Nombre o empresa", text: $name)
                     .accessibilityLabel("Nombre o empresa")
+                    .recorridoObjetivo("cliente.nombre")
+                    .recorridoCumple("cliente.nombre", !name.trimmingCharacters(in: .whitespaces).isEmpty)
                 TextField("Correo", text: $email)
                     .accessibilityLabel("Correo")
                     .textContentType(.emailAddress)
@@ -1079,7 +1090,7 @@ struct CustomerEditorView: View {
         target.isTaxExempt = isTaxExempt; target.exemptionReason = exemptionReason
         books.logSave(.customer, id: target.id, name: target.name, before: before, after: AuditSnapshot(target))
         try? context.save()
-        if customer == nil { onCreate?(target) }
+        if customer == nil { onCreate?(target); recorrido?.ocurrio("cliente.guardado") }
         unsavedChanges?.remove(editorToken); dismiss()
     }
 }

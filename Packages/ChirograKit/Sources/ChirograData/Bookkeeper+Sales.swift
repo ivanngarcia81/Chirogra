@@ -70,10 +70,12 @@ extension Bookkeeper {
 extension Bookkeeper {
 
     /// Se puede editar una factura emitida mientras no tenga cobros ni notas de crédito: con ellos el asiento ya
-    /// tiene otros que dependen de él, y se corrige con una nota de crédito (o se anula, si no tiene cobros).
+    /// tiene otros que dependen de él, y se corrige con una nota de crédito (o se anula, si no tiene cobros). Los
+    /// cobros anulados (`voidPayment`) no cuentan.
     public func canEditIssued(_ invoice: Invoice) -> Bool {
         invoice.status == .sent && invoice.amountPaid == 0 && invoice.creditsApplied == 0
-            && (invoice.creditNotes ?? []).isEmpty && (invoice.paymentApplications ?? []).isEmpty
+            && (invoice.creditNotes ?? []).isEmpty
+            && (invoice.paymentApplications ?? []).allSatisfy { $0.payment.map(isVoided) ?? true }
     }
 
     /// Corrige una factura emitida sin cobros ni créditos y **conserva su número**.
@@ -354,7 +356,7 @@ extension Bookkeeper {
             share = remainingDiscount
         } else {
             let base = estimate.linesSubtotal
-            share = base == 0 ? 0 : min(remainingDiscount, (estimate.discount * invoicedNow).dividedRoundingHalfAwayFromZero(by: base))
+            share = base == 0 ? 0 : min(remainingDiscount, estimate.discount.multiplied(by: invoicedNow, dividedRoundingHalfAwayFromZeroBy: base))
         }
         invoice.discount = min(max(share, 0), invoicedNow)
         estimate.discountInvoiced += invoice.discount

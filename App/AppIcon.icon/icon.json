@@ -1,11 +1,38 @@
 {
-  "fill" : "automatic",
+  "fill" : {
+    "automatic-gradient" : "display-p3:0.15328,0.24990,0.49589,1.00000"
+  },
   "groups" : [
     {
+      "hidden" : false,
       "layers" : [
         {
-          "image-name" : "chirogra-N-icono.svg",
-          "name" : "chirogra-N-icono"
+          "fill" : "none",
+          "hidden" : false,
+          "image-name" : "05-bloque-derecho-inferior.svg",
+          "name" : "05-bloque-derecho-inferior"
+        },
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : "none"
+            }
+          ],
+          "hidden" : false,
+          "image-name" : "04-bloque-derecho-superior.svg",
+          "name" : "04-bloque-derecho-superior"
+        },
+        {
+          "hidden" : false,
+          "image-name" : "03-bloque-izquierdo.svg",
+          "name" : "03-bloque-izquierdo"
+        },
+        {
+          "glass" : false,
+          "hidden" : true,
+          "image-name" : "02-brillo.svg",
+          "name" : "02-brillo"
         }
       ],
       "shadow" : {

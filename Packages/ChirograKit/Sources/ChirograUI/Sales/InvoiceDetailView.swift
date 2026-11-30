@@ -5,9 +5,9 @@ import SwiftUI
 import TipKit
 
 /// Factura. iPhone (canvas `FacturaDetalle`): cliente, saldo de 40 y estado centrados; baldosas Duplicar · PDF ·
-/// Recordatorio; «Registrar pago» como grupo con Total · Parcial y el botón dentro; «Actividad» con círculos de Tinta.
+/// Recordatorio; «Registrar cobro» como grupo con Total · Parcial y el botón dentro; «Actividad» con círculos de Tinta.
 /// iPad y Mac (canvas `iPadVentas`, columna derecha): el resumen a la izquierda, las acciones en la barra y «Actividad»
-/// antes de «Registrar pago». Debajo, en todos, las líneas, los totales y las notas de crédito.
+/// antes de «Registrar cobro». Debajo, en todos, las líneas, los totales y las notas de crédito.
 struct InvoiceDetailView: View {
     @Bindable var invoice: Invoice
     /// Dentro de la lista y detalle de iPad (`iPadVentas`): sin título propio, que es el de Ventas.
@@ -40,7 +40,7 @@ struct InvoiceDetailView: View {
     /// El campo «Monto» de «Parcial» tiene el foco: se desplaza hasta «Registrar $…» para que el teclado no lo tape.
     @FocusState private var amountFocused: Bool
 
-    // Registrar pago
+    // Registrar cobro
     enum PaymentMode: String, CaseIterable, Identifiable {
         case total = "Total", partial = "Parcial"
         var id: String { rawValue }
@@ -52,6 +52,13 @@ struct InvoiceDetailView: View {
     @State private var paymentDate = Date()
     @State private var depositAccountID: UUID?
     @State private var method: PaymentMethod = .bankTransfer
+    /// «¿Registrar el cobro de $X?» antes de asentarlo: un toque de más dejaba un cobro que no se puede borrar
+    /// (Eric, Beta Family, build 55).
+    @State private var confirmingPayment = false
+    /// «Anular cobro»: el cobro que se va a anular, tras confirmarlo (`voidPayment`).
+    @State private var voidingPayment: PaymentReceived?
+    /// Anular un cobro de un periodo cerrado pide desbloquear o la fecha del primer día abierto.
+    @State private var closedPeriodRetry: ClosedPeriodRetry?
 
     private var books: Bookkeeper { Bookkeeper(context: context) }
     private var depositAccounts: [Account] { accounts.filtered { $0.isMoneyAccount && $0 != .creditCard } }
@@ -74,24 +81,25 @@ struct InvoiceDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let errorMessage { ErrorBanner(message: errorMessage).padding(.bottom, 12) }
-                    summary
+                    summary.recorridoObjetivo("invoice.summary").id("invoice.summary")
                     if isDraft {
                         draftActions.padding(.top, 16)
                     } else {
                         if needsSending {
                             Button("Enviar factura", systemImage: "paperplane") { sending = true }
                                 .buttonStyle(.primary)
+                                .recorridoObjetivo("invoice.send").id("invoice.send")
                                 .padding(.top, 14)
                         }
-                        if !isWide { actionTiles.padding(.top, 14) }
+                        if !isWide { actionTiles.recorridoObjetivo("invoice.tiles").id("invoice.tiles").padding(.top, 14) }
                     }
                     if !isDraft {
                         if isWide {
                             activity
                             if invoice.isOpen { paymentSection }
                         } else {
-                            if invoice.isOpen { paymentSection }
-                            activity
+                            if invoice.isOpen { paymentSection.recorridoObjetivo("invoice.payment").id("invoice.payment") }
+                            activity.recorridoObjetivo("invoice.activity").id("invoice.activity")
                         }
                     }
                     linesSection
@@ -102,12 +110,13 @@ struct InvoiceDetailView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 32)
                 .frame(maxWidth: 720, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: isWide ? .leading : .center)
+                .frame(maxWidth: .infinity) // Centrado también en el iPad, como los reportes (decisión del usuario del 21-nov).
             }
-            // «Registrar pago › Parcial»: el teclado decimal no tiene tecla para cerrarse y tapaba «Registrar $…»
+            // «Registrar cobro › Parcial»: el teclado decimal no tiene tecla para cerrarse y tapaba «Registrar $…»
             // (recorrido «cliente nuevo», 5-nov). Ahora lleva «Listo», se cierra al desplazar y, al escribir el monto,
             // la pantalla sube hasta el botón.
             .keyboardDoneButton()
+            .siguiendoRecorrido(proxy)
             // «Pago · Pendiente» y «Pagada» de Actividad llevan al botón de registrar (5.º tester de Userbrain, 16-nov:
             // tocaba esos círculos creyendo que marcaban la factura como pagada y no pasaba nada).
             .onChange(of: recordJump) { _, _ in
@@ -123,6 +132,7 @@ struct InvoiceDetailView: View {
             }
         }
         .background(Palette.background)
+        .recorridoPantalla(.invoiceDetail)
         .modifier(DetailTitle(title: invoice.number.isEmpty ? String(localized: "Borrador") : invoice.number, shown: !embedded))
         .toolbar {
             // `iPadVentas`: Duplicar · Compartir PDF · Recordatorio en un grupo de vidrio de la barra.
@@ -133,11 +143,13 @@ struct InvoiceDetailView: View {
                     } else {
                         Button("Duplicar", systemImage: "plus.square.on.square", action: duplicateInvoice).headerButton()
                     }
-                    Button("PDF", systemImage: "doc.richtext") { sending = true }.headerButton()
+                    Button("PDF", systemImage: "doc.badge.arrow.up") { sending = true }.headerButton()
+                    // Siempre «Recordatorio» con la campana; «enviado hoy» va en la nota del resumen (Eric, Beta Family,
+                    // build 55: con la palomita no parecía un botón).
                     if invoice.isOpen {
-                        Button(remindedToday ? "Recordatorio enviado hoy" : "Recordatorio",
-                               systemImage: remindedToday ? "checkmark" : "bell") { reminding = true }
+                        Button("Recordatorio", systemImage: "bell") { reminding = true }
                             .headerButton()
+                            .accessibilityValue(remindedToday ? String(localized: "Enviado hoy") : "")
                     }
                 }
                 ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -165,13 +177,22 @@ struct InvoiceDetailView: View {
         .offerToSendIssued($justIssued)
         .reconciledChangeConfirmation($reconciledRetry) { errorMessage = $0 }
         .confirmsZeroTotalIssue($confirmingZeroIssue, issueAnyway: issueNow)
+        .confirmationDialog(voidingPayment.map { String(localized: "¿Anular el cobro de \($0.amount.money) del \($0.date.dayMonth)?") } ?? "",
+                            isPresented: Binding(get: { voidingPayment != nil }, set: { if !$0 { voidingPayment = nil } }),
+                            titleVisibility: .visible, presenting: voidingPayment) { payment in
+            Button("Anular cobro", role: .destructive) { voidPayment(payment) }
+        } message: { _ in
+            Text("La factura vuelve a quedar pendiente y queda un asiento que revierte el cobro. Si vino del banco, el movimiento vuelve a «Por revisar».")
+        }
+        .closedPeriodUnlock($closedPeriodRetry) { errorMessage = $0 }
         .confirmationDialog("¿Anular la factura?", isPresented: $confirmingVoid, titleVisibility: .visible) {
             Button("Anular", role: .destructive, action: void)
         } message: {
             Text("Se registrará un asiento de reversión. La factura queda en el historial como anulada.")
         }
-        .confirmationDialog("¿Eliminar el borrador?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Eliminar borrador", role: .destructive, action: deleteDraft)
+        // «Borrar» como en el resto de la app (antes «Eliminar» solo aquí y en estimados; repaso visual, build 56).
+        .confirmationDialog("¿Borrar este borrador?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Borrar factura", role: .destructive, action: deleteDraft)
         }
         // Al pasar a «Parcial» el monto se vacía para escribir el que se cobra (antes quedaba el saldo completo).
         .onChange(of: paymentMode) { _, mode in paymentAmount = mode == .partial ? 0 : invoice.balanceDue }
@@ -259,19 +280,20 @@ struct InvoiceDetailView: View {
 
     // MARK: Acciones
 
-    /// Borrador: «Emitir factura» y, debajo, Editar · Vista previa · Eliminar.
+    /// Borrador: «Emitir factura» y, debajo, Editar · Vista previa · Borrar.
     private var draftActions: some View {
         VStack(spacing: 8) {
             Button("Emitir factura", action: issue).buttonStyle(.primary)
+                .recorridoObjetivo("invoice.issue").id("invoice.issue")
             tileRow {
                 actionTile(String(localized: "Editar"), "pencil") { editingDraft = true }
                 actionTile(String(localized: "Vista previa"), "doc.richtext") { showingPreview = true }
-                actionTile(String(localized: "Eliminar"), "trash", tint: Palette.negative) { confirmingDelete = true }
+                actionTile(String(localized: "Borrar"), "trash", tint: Palette.negative) { confirmingDelete = true }
             }
         }
     }
 
-    /// Canvas `FacturaDetalle`: Duplicar · PDF · Recordatorio en baldosas `surface` de radio 16. Mientras la emitida se
+    /// Canvas `FacturaDetalle`: Duplicar · PDF · Recordatorio en baldosas `surface` de radio `Metrics.tileRadius`. Mientras la emitida se
     /// puede corregir, la primera baldosa es «Editar» (Duplicar sigue en «⋯»): escondido en el menú no se encontraba
     /// (recorrido «cliente nuevo», 6-nov).
     private var actionTiles: some View {
@@ -282,14 +304,13 @@ struct InvoiceDetailView: View {
             } else {
                 actionTile(String(localized: "Duplicar"), "plus.square.on.square", action: duplicateInvoice)
             }
-            actionTile(String(localized: "PDF"), "doc.richtext") { sending = true }
+            // Abre «Enviar factura» (correo, compartir, imprimir): su ícono no es el de «Vista previa» (repaso visual, build 56).
+            actionTile(String(localized: "PDF"), "doc.badge.arrow.up") { sending = true }
+            // Azul como las otras aunque ya se mandara hoy: en verde y con «Enviado hoy» no se veía que se pudiera tocar
+            // (Eric, Beta Family, build 55). «Recordatorio enviado hoy» queda en el resumen, encima.
             if invoice.isOpen {
-                if remindedToday {
-                    actionTile(String(localized: "Enviado hoy"), "checkmark.circle", tint: Palette.positive) { reminding = true }
-                        .accessibilityLabel("Recordatorio enviado hoy")
-                } else {
-                    actionTile(String(localized: "Recordatorio"), "bell") { reminding = true }
-                }
+                actionTile(String(localized: "Recordatorio"), "bell") { reminding = true }
+                    .accessibilityValue(remindedToday ? String(localized: "Enviado hoy") : "")
             }
         }
     }
@@ -312,8 +333,8 @@ struct InvoiceDetailView: View {
         }
         .foregroundStyle(tint)
         .frame(maxWidth: .infinity, minHeight: 60)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous))
     }
 
     /// «⋯» de la barra (canvas: editar, duplicar, anular).
@@ -321,9 +342,19 @@ struct InvoiceDetailView: View {
         Menu {
             if isDraft {
                 Button("Editar borrador", systemImage: "pencil") { editingDraft = true }
-                Button("Eliminar borrador", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                Button("Borrar factura", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             } else {
                 Button("Duplicar", systemImage: "plus.square.on.square", action: duplicateInvoice)
+                let live = livePayments
+                if live.count == 1, let payment = live.first {
+                    Button("Anular cobro…", systemImage: "arrow.uturn.backward") { voidingPayment = payment }
+                } else if live.count > 1 {
+                    Menu("Anular cobro", systemImage: "arrow.uturn.backward") {
+                        ForEach(live, id: \.id) { payment in
+                            Button("\(payment.date.dayMonth) · \(payment.amount.money)") { voidingPayment = payment }
+                        }
+                    }
+                }
                 if invoice.isOpen, let credit = invoice.customer?.creditBalance, credit > 0 {
                     Button("Aplicar saldo a favor (\(min(credit, invoice.balanceDue).money))", systemImage: "arrow.uturn.left", action: applyCredit)
                 }
@@ -336,7 +367,7 @@ struct InvoiceDetailView: View {
                         showingCreditNote = true
                     }
                 }
-                let canVoid = invoice.isOpen && invoice.amountPaid == 0 && invoice.creditsApplied == 0
+                let canVoid = invoice.isOpen && invoice.amountPaid == 0 && invoice.creditsApplied == 0 && (invoice.creditNotes ?? []).isEmpty
                 if canVoid {
                     Button("Anular factura", systemImage: "xmark.circle", role: .destructive) { confirmingVoid = true }
                 }
@@ -349,7 +380,7 @@ struct InvoiceDetailView: View {
                             Button("Anular factura", systemImage: "xmark.circle") {}.disabled(true)
                         }
                     } header: {
-                        Text(invoice.amountPaid > 0 ? "Tiene cobros: usa una nota de crédito." : "Tiene créditos aplicados: usa una nota de crédito.")
+                        Text(invoice.amountPaid > 0 ? "Tiene cobros: anula el cobro o usa una nota de crédito." : "Tiene créditos aplicados: usa una nota de crédito.")
                     }
                 }
             }
@@ -365,31 +396,43 @@ struct InvoiceDetailView: View {
     /// con círculos rellenos de Tinta en los pasos cumplidos. Sin envío anotado y pendiente de cobro, el paso por hacer
     /// es «Enviar al cliente» (antes «Enviada · Sin enviar», que se leía como si ya se hubiera mandado).
     private var activity: some View {
-        let payments = (invoice.paymentApplications ?? []).compactMap(\.payment?.date).sorted()
-        var steps: [(title: String, detail: String, value: String, done: Bool)] = [
-            (String(localized: "Creada"), "", min(invoice.createdAt, invoice.issueDate).dayMonth, true),
-            (String(localized: "Emitida"), "", invoice.issueDate.dayMonth, true),
+        let payments = invoicePayments
+        var steps: [ActivityStep] = [
+            ActivityStep(title: String(localized: "Creada"), value: min(invoice.createdAt, invoice.issueDate).dayMonth, done: true),
+            ActivityStep(title: String(localized: "Emitida"), value: invoice.issueDate.dayMonth, done: true),
         ]
         let events = invoice.sortedEvents.reversed()
-        var dated: [(date: Date, step: (title: String, detail: String, value: String, done: Bool))] = events.map { event in
-            (event.date, (event.kind == .sent ? String(localized: "Enviada") : String(localized: "Recordatorio enviado"),
-                          event.recipient, event.date.dayMonth, true))
+        var dated: [(date: Date, step: ActivityStep)] = events.map { event in
+            (event.date, ActivityStep(title: event.kind == .sent ? String(localized: "Enviada") : String(localized: "Recordatorio enviado"),
+                                      detail: event.recipient, value: event.date.dayMonth, done: true))
         }
         for edit in (try? books.edits(of: invoice)) ?? [] {
-            dated.append((edit.date, (String(localized: "Editada"),
-                                      edit.action == "edit" ? String(localized: "Asiento revertido y registrado de nuevo") : "",
-                                      edit.date.dayMonth, true)))
+            dated.append((edit.date, ActivityStep(title: String(localized: "Editada"),
+                                                  detail: edit.action == "edit" ? String(localized: "Asiento revertido y registrado de nuevo") : "",
+                                                  value: edit.date.dayMonth, done: true)))
         }
         steps += dated.sorted { $0.date < $1.date }.map(\.step)
         if invoice.isOpen && !events.contains(where: { $0.kind == .sent }) {
-            steps.append((String(localized: "Enviar al cliente"), "", String(localized: "Pendiente"), false))
+            steps.append(ActivityStep(title: String(localized: "Enviar al cliente"), value: String(localized: "Pendiente"), done: false))
+        }
+        // Un paso por cobro, con su fecha y forma de pago; tocar uno vivo ofrece anularlo. Los anulados quedan tachados.
+        for item in payments {
+            let method = (PaymentMethod(rawValue: item.payment.methodRaw) ?? .other).title.lowercased()
+            steps.append(ActivityStep(title: item.voided ? String(localized: "Cobro anulado") : String(localized: "Cobro"),
+                                      detail: "\(item.payment.date.dayMonth) · \(method)", value: item.amount.money,
+                                      done: !item.voided, voided: item.voided,
+                                      payment: item.voided || invoice.status == .void ? nil : item.payment))
         }
         if invoice.status == .void {
-            steps.append((String(localized: "Anulada"), "", "", true))
+            steps.append(ActivityStep(title: String(localized: "Anulada"), done: true))
         } else {
-            steps.append((String(localized: "Pago"), "", invoice.amountPaid > 0 ? invoice.amountPaid.money : String(localized: "Pendiente"), invoice.amountPaid > 0))
-            steps.append((String(localized: "Pagada"), "", invoice.status == .paid ? (payments.last ?? invoice.issueDate).dayMonth : "—",
-                          invoice.status == .paid))
+            if !payments.contains(where: { !$0.voided }) {
+                steps.append(ActivityStep(title: String(localized: "Cobro"), value: String(localized: "Pendiente"), done: false))
+            }
+            let lastPaid = payments.last { !$0.voided }?.payment.date
+            steps.append(ActivityStep(title: String(localized: "Pagada"),
+                                      value: invoice.status == .paid ? (lastPaid ?? invoice.issueDate).dayMonth : "—",
+                                      done: invoice.status == .paid))
         }
         return VStack(alignment: .leading, spacing: 0) {
             DetailSectionLabel(text: String(localized: "Actividad"))
@@ -397,7 +440,7 @@ struct InvoiceDetailView: View {
                 ForEach(steps.indices, id: \.self) { index in
                     let step = steps[index]
                     if index > 0 { Divider().padding(.leading, Metrics.cardPadding + 34) }
-                    let action = activityAction(for: step.title, done: step.done)
+                    let action = activityAction(for: step)
                     HStack(spacing: 12) {
                         ActivityMark(done: step.done)
                         AdaptiveRow {
@@ -409,10 +452,10 @@ struct InvoiceDetailView: View {
                             }
                         } trailing: {
                             HStack(spacing: 6) {
-                                Text(step.value).foregroundStyle(Palette.ink2).monospacedDigit()
+                                Text(step.value).foregroundStyle(Palette.ink2).monospacedDigit().strikethrough(step.voided)
                                 if action != nil {
                                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                                        .foregroundStyle(Palette.ink2).accessibilityHidden(true)
+                                        .foregroundStyle(Palette.chevron).accessibilityHidden(true)
                                 }
                             }
                         }
@@ -424,7 +467,7 @@ struct InvoiceDetailView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { action?() }
                     .accessibilityElement(children: .combine)
-                    .accessibilityValue(step.done ? Text("Hecho") : Text("Pendiente"))
+                    .accessibilityValue(step.voided ? Text("Anulado") : step.done ? Text("Hecho") : Text("Pendiente"))
                     .accessibilityAddTraits(action != nil ? .isButton : [])
                 }
             }
@@ -432,22 +475,23 @@ struct InvoiceDetailView: View {
         }
     }
 
-    /// Lo que hace tocar un paso pendiente de Actividad: «Pago» y «Pagada» llevan a «Marcar como pagada»; «Enviar al
-    /// cliente» abre el envío.
-    private func activityAction(for title: String, done: Bool) -> (() -> Void)? {
-        guard !done, invoice.isOpen else { return nil }
-        switch title {
-        case String(localized: "Pago"), String(localized: "Pagada"): return { recordJump += 1 }
+    /// Lo que hace tocar un paso de Actividad: un cobro registrado ofrece anularlo; «Cobro» y «Pagada» pendientes llevan
+    /// a «Marcar como pagada»; «Enviar al cliente» abre el envío.
+    private func activityAction(for step: ActivityStep) -> (() -> Void)? {
+        if let payment = step.payment { return { voidingPayment = payment } }
+        guard !step.done, invoice.isOpen else { return nil }
+        switch step.title {
+        case String(localized: "Cobro"), String(localized: "Pagada"): return { recordJump += 1 }
         case String(localized: "Enviar al cliente"): return { sending = true }
         default: return nil
         }
     }
 
-    // MARK: Registrar pago
+    // MARK: Registrar cobro
 
     private var paymentSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DetailSectionLabel(text: String(localized: "Registrar pago"))
+            DetailSectionLabel(text: String(localized: "Registrar cobro"))
             InlineTip(tip: RecordPaymentTip()).padding(.bottom, 8)
             VStack(spacing: 0) {
                 FilterPicker(title: String(localized: "Tipo de pago"), options: PaymentMode.allCases, selection: $paymentMode, label: \.localizedTitle)
@@ -500,7 +544,7 @@ struct InvoiceDetailView: View {
                         // «Fecha, <día>». Al tocar dos veces, VoiceOver toca el centro y abre el calendario.
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Fecha")
-                        .accessibilityValue(paymentDate.formatted(date: .long, time: .omitted))
+                        .accessibilityValue(paymentDate.shortDate)
                         .accessibilityAddTraits(.isButton)
                         #endif
                 }
@@ -535,10 +579,29 @@ struct InvoiceDetailView: View {
         // cobro parcial, «Registrar cobro de $X».
         Button(paymentMode == .total ? String(localized: "Marcar como pagada · \(amountToRecord.money)")
                                      : String(localized: "Registrar cobro de \(amountToRecord.money)"),
-               systemImage: "checkmark.circle", action: recordPayment)
+               systemImage: "checkmark.circle") { confirmingPayment = true }
             .buttonStyle(.primary)
             .disabled(amountToRecord <= 0 || amountToRecord > invoice.balanceDue || depositAccountID == nil)
+            // En el botón (no en la pantalla) para que en el iPad salga junto a él; título visible para VoiceOver.
+            .confirmationDialog(String(localized: "¿Registrar el cobro de \(amountToRecord.money)?"),
+                                isPresented: $confirmingPayment, titleVisibility: .visible) {
+                Button(paymentMode == .total ? String(localized: "Marcar como pagada") : String(localized: "Registrar cobro"),
+                       action: recordPayment)
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text(paymentSummary)
+            }
             .id(Self.recordButtonID)
+    }
+
+    /// Lo que se va a asentar: monto, método, cuenta de depósito y fecha; y si la factura queda pagada o con saldo.
+    private var paymentSummary: String {
+        let account = depositAccounts.first { $0.id == depositAccountID }?.displayName ?? ""
+        // Como el resto de la app («20 nov 2026»), no el formato largo del sistema (repaso visual, build 56).
+        let date = paymentDate.shortDate
+        return paymentMode == .total
+            ? String(localized: "Se registrará un cobro de \(amountToRecord.money) (\(method.title)) en \(account) con fecha \(date). La factura quedará como pagada.")
+            : String(localized: "Se registrará un cobro de \(amountToRecord.money) (\(method.title)) en \(account) con fecha \(date). Quedará un saldo de \((invoice.balanceDue - amountToRecord).money).")
     }
 
     /// Valor de un menú del formulario: en gris con el símbolo de menú, y en varias líneas si no cabe.
@@ -585,12 +648,9 @@ struct InvoiceDetailView: View {
                 ForEach(Array(invoice.sortedLines.enumerated()), id: \.element.id) { index, line in
                     if index > 0 { Divider().padding(.leading, Metrics.cardPadding) }
                     AdaptiveRow(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(line.details.isEmpty ? String(localized: "Sin descripción") : line.details).foregroundStyle(Palette.ink)
-                            Text(line.isTaxable ? "\(line.quantity.formatted()) × \(line.unitPrice.money) · gravable"
-                                                 : "\(line.quantity.formatted()) × \(line.unitPrice.money)")
-                                .font(.footnote).foregroundStyle(Palette.ink2)
-                        }
+                        TituloConDetalle(title: line.details.isEmpty ? String(localized: "Sin descripción") : line.details,
+                                         detail: line.isTaxable ? String(localized: "\(line.quantity.formatted()) × \(line.unitPrice.money) · gravable")
+                                                                : "\(line.quantity.formatted()) × \(line.unitPrice.money)")
                     } trailing: {
                         Text(line.amount.money).monospacedDigit().foregroundStyle(Palette.ink)
                     }
@@ -752,10 +812,53 @@ struct InvoiceDetailView: View {
         }
     }
 
+    /// Cobros de la factura del más antiguo al más nuevo, con el importe aplicado a esta factura y si están anulados.
+    private var invoicePayments: [(payment: PaymentReceived, amount: Int64, voided: Bool)] {
+        (invoice.paymentApplications ?? []).compactMap { application in
+            application.payment.map { ($0, application.amount, books.isVoided($0)) }
+        }
+        .sorted { $0.payment.date < $1.payment.date }
+    }
+
+    /// Los cobros que aún se pueden anular (no en una factura anulada).
+    private var livePayments: [PaymentReceived] {
+        invoice.status == .void ? [] : invoicePayments.filter { !$0.voided }.map(\.payment)
+    }
+
+    /// Anula el cobro (revierte su asiento en su fecha). En un periodo cerrado pide desbloquear o propone el primer día
+    /// abierto; si está conciliado, pregunta antes (`ReconciledChange`).
+    private func voidPayment(_ payment: PaymentReceived, on date: Date? = nil) {
+        do {
+            try books.voidPayment(payment, on: date)
+            errorMessage = nil
+            paymentMode = .total
+            paymentAmount = invoice.balanceDue
+        } catch {
+            if let lock = PeriodClosing.lockDate(of: error) {
+                closedPeriodRetry = ClosedPeriodRetry(lockDate: lock, perform: { try $0.voidPayment(payment, on: date) },
+                                                      redate: { voidPayment(payment, on: $0) })
+            } else if let retry = ReconciledChange.retry(for: error, { try $0.voidPayment(payment, on: date) }) {
+                reconciledRetry = retry
+            } else {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     /// Borra el borrador dejando lo que tenía en la bitácora (1.2).
     private func deleteDraft() {
         do { try books.deleteDraft(invoice); dismiss() } catch { errorMessage = error.localizedDescription }
     }
+}
+
+/// Un paso de «Actividad» de la factura. `payment`: el cobro que se ofrece anular al tocarlo.
+private struct ActivityStep {
+    var title: String
+    var detail = ""
+    var value = ""
+    var done: Bool
+    var voided = false
+    var payment: PaymentReceived?
 }
 
 /// Paso de la actividad (canvas `FacturaDetalle`): círculo de 22 pt relleno de Tinta con una marca blanca si está
@@ -920,7 +1023,7 @@ private struct DetailTitle: ViewModifier {
     }
 }
 
-/// Encabezado de grupo del canvas en los detalles de factura y de estimado («Registrar pago», «Actividad»,
+/// Encabezado de grupo del canvas en los detalles de factura y de estimado («Registrar cobro», «Actividad»,
 /// «Conceptos»): `.footnote` gris, alineado con el texto de las tarjetas.
 struct DetailSectionLabel: View {
     let text: String

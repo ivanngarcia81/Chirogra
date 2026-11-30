@@ -88,6 +88,8 @@ struct DeductionsView: View {
     #endif
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var journalLines: [JournalLine]
+    /// Saldo a favor aplicado: no crea asiento, pero cambia lo reconocido en base caja (clave de la caché).
+    @CompanyQuery private var creditApplications: [CreditApplication]
     @CompanyQuery private var entries: [JournalEntry]
     @ActiveCompanyQuery private var companies: [Company]
     @ReportBasisSetting private var basis
@@ -131,7 +133,7 @@ struct DeductionsView: View {
     private var summary: TaxFormSummary? {
         guard let form else { return nil }
         let lineChoices = accounts.map(\.taxFormLineRaw).joined(separator: ",")
-        let key = "\(period.rawValue)|\(basis.rawValue)|\(form.rawValue)|\(journalLines.count)|\(entries.count)|\(lineChoices.hashValue)"
+        let key = "\(period.rawValue)|\(basis.rawValue)|\(form.rawValue)|\(journalLines.count)|\(entries.count)|\(creditApplications.cacheKey)|\(lineChoices.hashValue)"
         let range = period.range()
         return memo.value(for: key) {
             try? Bookkeeper(context: context).taxSummary(from: range.from, to: range.to, basis: basis, form: form)
@@ -195,10 +197,11 @@ struct DeductionsView: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button { exportingPackage = true } label: {
                         #if os(macOS)
-                        HStack(spacing: 6) { Image(systemName: "archivebox"); Text("Exportar para mi contador…") }
+                        HStack(spacing: 6) { Image(systemName: "square.and.arrow.up"); Text("Exportar para mi contador…") }
                         #else
-                        // En el iPad, solo el símbolo: con el texto, «‹ Impuestos» quedaba escondido en «…».
-                        Label("Exportar para mi contador…", systemImage: "archivebox").labelStyle(.iconOnly)
+                        // En el iPad, solo el símbolo: con el texto, «‹ Impuestos» quedaba escondido en «…». El de exportar y
+                        // no la caja, que en Clientes y Cuentas es «Archivar» (repaso visual, build 56).
+                        Label("Exportar para mi contador…", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
                         #endif
                     }
                     .headerButton()
@@ -368,7 +371,7 @@ struct DeductionsView: View {
             .accessibilityElement(children: .combine)
             Divider().padding(.leading, 16)
             Button { exportingPackage = true } label: {
-                Label("Exportar para mi contador", systemImage: "square.and.arrow.up")
+                Label("Exportar para mi contador…", systemImage: "square.and.arrow.up")
                     .foregroundStyle(Palette.brand)
                     .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 4)
@@ -490,15 +493,15 @@ struct DeductionsView: View {
                         tableRow(key: "line:\(row.id)", picked: picked, account: nil) {
                             Text(row.line.number).fontWeight(.semibold).frame(width: 56, alignment: .leading)
                             Text(row.line.name(for: locale)).fontWeight(.semibold).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(row.amount.money).fontWeight(.semibold).frame(width: 120, alignment: .trailing)
+                            Text(row.amount.money).fontWeight(.semibold).amountColumn(120)
                             Text(row.line.kind == .income ? "—" : row.deductibleAmount.money).fontWeight(.semibold)
-                                .frame(width: 120, alignment: .trailing)
+                                .amountColumn(120)
                         }
                         ForEach(row.accounts) { item in
                             tableRow(key: "account:\(item.account.id)", picked: picked, account: item.account.id) {
                                 ReportCellText(text: item.account.code).frame(width: 56, alignment: .leading)
                                 Text(item.account.name).lineLimit(1).padding(.leading, 14).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(item.amount.money).frame(width: 120, alignment: .trailing)
+                                Text(item.amount.money).amountColumn(120)
                                 Text(verbatim: "").frame(width: 120)
                             }
                         }
@@ -511,7 +514,7 @@ struct DeductionsView: View {
                     tableRow(key: "account:\(item.account.id)", picked: picked, account: item.account.id) {
                         ReportCellText(text: item.account.code).frame(width: 56, alignment: .leading)
                         Text(item.account.name).lineLimit(1).padding(.leading, 14).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(item.amount.money).frame(width: 120, alignment: .trailing)
+                        Text(item.amount.money).amountColumn(120)
                         ReportCellText(text: String(localized: "Excluida")).frame(width: 120, alignment: .trailing)
                     }
                 }
@@ -524,7 +527,7 @@ struct DeductionsView: View {
                 Color.clear.frame(width: 56, height: 1)
                 Text("Total deducible").frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: "").frame(width: 120)
-                Text(summary.totalDeductions.money).frame(width: 120, alignment: .trailing)
+                Text(summary.totalDeductions.money).amountColumn(120)
             }
             .fontWeight(.semibold)
         }

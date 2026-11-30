@@ -18,9 +18,15 @@ struct ExpenseEditorView: View {
     var initialReceipt: ReceiptFile? = nil
     /// Desde la ficha de una cuenta en Banca («Registrar gasto»): la cuenta con que se pagó.
     var paymentAccount: Account? = nil
+    /// 1.4: el borrador del asistente («Editar» en su tarjeta): el formulario nace relleno con él.
+    var prefill: ExpenseInput? = nil
+    /// Al guardar un gasto nuevo (el asistente marca su tarjeta como guardada).
+    var onSaved: ((Expense) -> Void)? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.unsavedChanges) private var unsavedChanges
+    /// Tutorial de seguir (1.4): el monto y guardar lo hacen avanzar.
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
     /// Testigo del editor en `UnsavedChanges`: se retira al guardar, antes de cerrar.
     @State private var editorToken = EditorToken()
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
@@ -49,6 +55,7 @@ struct ExpenseEditorView: View {
     @State private var paymentAccountID: UUID?
     @State private var memo = ""
     @State private var receipts: [ReceiptFile] = []
+    @State private var previewing = ReceiptPreview()
     @State private var method: PaymentMethod = .card
     @State private var repeats = false
     @State private var frequency: RecurrenceFrequency = .monthly
@@ -163,6 +170,10 @@ struct ExpenseEditorView: View {
         Group {
             if isWide { wideForm } else { compactForm }
         }
+        .recorridoPantalla(.expenseEditor)
+        .recorridoCumple("gasto.monto", total > 0)
+        .recorridoCumple("gasto.pagadoA", vendorID != nil || !payee.trimmingCharacters(in: .whitespaces).isEmpty)
+        .recorridoCumple("gasto.categoria", lines.allSatisfy { $0.accountID != nil })
         .navigationTitle(isEditing ? "Editar gasto" : "Nuevo gasto")
         .inlineTitle()
         .discardableEditor(tracking: tracking, token: editorToken)
@@ -213,6 +224,7 @@ struct ExpenseEditorView: View {
         }
         .reconciledChangeConfirmation($reconciledRetry) { errorMessage = $0 }
         .closedPeriodUnlock($closedPeriodRetry) { errorMessage = $0 }
+        .receiptPreview($previewing)
     }
 
     /// Proveedor recién elegido (o creado desde el menú): su nombre pasa a «Pagado a», que se esconde, y su
@@ -225,8 +237,7 @@ struct ExpenseEditorView: View {
     private func load() {
         guard !loaded else { return }
         defer { Task { @MainActor in loaded = true } }
-        if let expense {
-            let input = ExpenseInput(expense)
+        if let input = expense.map({ ExpenseInput($0) }) ?? prefill {
             payee = input.payee
             vendorID = input.vendor?.id
             customerID = input.customer?.id
@@ -239,6 +250,7 @@ struct ExpenseEditorView: View {
             taxFollowsRate = input.salesTaxIncluded > 0
                 && input.salesTaxIncluded == estimatedTax(in: input.lines.reduce(0) { $0 + $1.amount })
             lines = input.lines.isEmpty ? [LineDraft()] : input.lines.map { LineDraft(details: $0.details, amount: $0.amount, accountID: $0.accountID) }
+            if expense == nil { initialDate = date }
         } else {
             paymentAccountID = paymentAccount?.id ?? paymentAccounts.first { $0.subtype == .bank }?.id
             initialDate = date
@@ -279,6 +291,7 @@ struct ExpenseEditorView: View {
             if lines.count == 1 {
                 MoneyRow(String(localized: "Monto"), minorUnits: $lines[0].amount, font: .amount(isWide ? 17 : 24),
                          marked: isMarked(.amount), onEndEditing: refreshAutoTax)
+                    .recorridoObjetivo("expense.amount").id("expense.amount")
             }
             DatePicker(selection: $date, displayedComponents: .date) {
                 ScannedLabel(title: String(localized: "Fecha"), marked: isMarked(.date))
@@ -310,6 +323,7 @@ struct ExpenseEditorView: View {
     private var detailsSection: some View {
         Section {
             VendorPicker(vendors: vendors, selection: $vendorID, proposedName: payee) { use($0) }
+                .recorridoObjetivo("expense.details").id("expense.details")
             // Con un proveedor elegido, su nombre es el «Pagado a»: basta con uno de los dos.
             if vendorID == nil {
                 if isMarked(.merchant) {
@@ -323,13 +337,16 @@ struct ExpenseEditorView: View {
                     }
                 } else {
                     TextField("Pagado a (comercio o persona)", text: $payee)
+                        .recorridoObjetivo("gasto.pagadoA").id("gasto.pagadoA")
                 }
             }
             if lines.count == 1 {
                 ExpenseCategoryPicker(title: String(localized: "Categoría"), accounts: accounts, selection: $lines[0].accountID,
                                       suggested: isMarked(.category))
+                    .recorridoObjetivo("expense.category").id("expense.category")
             }
             PaymentAccountPicker(title: String(localized: "Cuenta de pago"), accounts: paymentAccounts, selection: $paymentAccountID)
+                .recorridoObjetivo("expense.account").id("expense.account")
             PaymentMethodPicker(account: paymentAccounts.first { $0.id == paymentAccountID }, selection: $method)
             Picker(selection: $customerID) {
                 Text("Ninguno").tag(UUID?.none)
@@ -397,6 +414,7 @@ struct ExpenseEditorView: View {
         if !isEditing {
             Section {
                 Toggle("Gasto recurrente", isOn: $repeats.animation())
+                    .recorridoObjetivo("expense.recurring").id("expense.recurring")
                 if repeats {
                     Picker("Frecuencia", selection: $frequency) {
                         ForEach(RecurrenceFrequency.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -434,20 +452,29 @@ struct ExpenseEditorView: View {
             recurrenceSection
             if !isEditing {
                 Section {
-                    ForEach(receipts) { receipt in
-                        HStack(spacing: 12) {
-                            ReceiptThumbnail(data: receipt.data, contentType: receipt.type.identifier, side: 48)
-                            Text(receipt.name).lineLimit(1)
+                    ForEach(Array(receipts.enumerated()), id: \.element.id) { index, receipt in
+                        // Como en el detalle del gasto (Eric, Beta Family, build 55): tocarlo lo abre en Vista Rápida.
+                        Button { previewing.show(receipts, from: index) } label: {
+                            HStack(spacing: 12) {
+                                ReceiptThumbnail(data: receipt.data, contentType: receipt.type.identifier, side: 48)
+                                Text(receipt.name).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ver recibo \(receipt.name)")
+                        .accessibilityHint("Abre el archivo a pantalla completa.")
                     }
                     .onDelete { receipts.remove(atOffsets: $0) }
-                    ReceiptPickerButtons { receipts.append($0) }
+                    ReceiptPickerButtons(objetivo: "expense.receipt") { receipts.append($0) }
                 } header: {
                     SectionLabel(text: String(localized: "Recibo"))
                 }
             }
         }
         .formStyle(.grouped)
+        .recorridoDesplazable()
         .keyboardDoneButton()
         .screenBackground()
     }
@@ -699,6 +726,8 @@ struct ExpenseEditorView: View {
                 problems.append(String(localized: "El gasto se guardó, pero no se pudo crear la repetición: \(error.localizedDescription)"))
             }
         }
+        onSaved?(created)
+        recorrido?.ocurrio("gasto.guardado")
         if !problems.isEmpty {
             errorMessage = problems.joined(separator: " ")
         } else if another {

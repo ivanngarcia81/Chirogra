@@ -4,10 +4,16 @@ import SwiftData
 /// Crea el `ModelContainer` de Chirogra (DISEÑO §6.4 y §6.5).
 public enum ChirograStore {
     /// Esquema actual. Los almacenes con un esquema anterior se migran con `ChirograMigrationPlan` al abrirlos.
-    public static var schema: Schema { Schema(versionedSchema: SchemaV5.self) }
+    public static var schema: Schema { Schema(versionedSchema: SchemaV6.self) }
 
     /// Clave de `UserDefaults` del interruptor «Sincronizar con iCloud» (por aparato; la leen la app y Ajustes).
     public static let syncEnabledKey = "iCloudSyncEnabled"
+
+    /// Si al abrir con iCloud el contenedor falló y la app abrió el mismo almacén solo en local (`ChirograApp`), el
+    /// detalle del error («NSCocoaErrorDomain 134060»). Los libros están enteros y lo que se cambie queda en el historial
+    /// del almacén, que iCloud sube la próxima vez que abra bien; la franja de iCloud lo dice (`SyncMonitor`) en vez de
+    /// aparentar que sincroniza (auditoría del 23-nov).
+    @MainActor public static var cloudKitOpenFailure: String?
 
     /// Archivo del almacén de siempre (`Application Support/Chirogra.store`).
     public static var defaultStoreURL: URL { ModelConfiguration("Chirogra", schema: schema).url }
@@ -53,5 +59,27 @@ public enum ChirograStore {
             ModelConfiguration("Chirogra", schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: database)
         }
         return try ModelContainer(for: schema, migrationPlan: ChirograMigrationPlan.self, configurations: configuration)
+    }
+
+    /// Aparta el almacén que no se abre (pantalla de recuperación, `StoreRecoveryView`): mueve `Chirogra.store` con sus
+    /// `-shm` y `-wal` y lo que CloudKit guarda al lado (`Chirogra_ckAssets`, `.Chirogra_SUPPORT`) a una carpeta nueva
+    /// «Chirogra apartado <fecha>» en la misma carpeta. No borra nada: la app abre después un almacén nuevo (con iCloud,
+    /// los libros vuelven a bajar). - Returns: la carpeta con lo apartado.
+    @discardableResult
+    public static func setAsideStore(at url: URL = defaultStoreURL, now: Date = .now, fileManager: FileManager = .default) throws -> URL {
+        let directory = url.deletingLastPathComponent()
+        let name = url.deletingPathExtension().lastPathComponent
+        let stamp = now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().time(includingFractionalSeconds: false)
+            .timeSeparator(.omitted))
+        let destination = directory.appending(path: "\(name) apartado \(stamp)", directoryHint: .isDirectory)
+        let items = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { item in
+            let file = item.lastPathComponent
+            return file.hasPrefix(url.lastPathComponent) || file.hasPrefix("\(name)_ckAssets") || file.hasPrefix(".\(name)_SUPPORT")
+        }
+        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        for item in items {
+            try fileManager.moveItem(at: item, to: destination.appending(path: item.lastPathComponent))
+        }
+        return destination
     }
 }

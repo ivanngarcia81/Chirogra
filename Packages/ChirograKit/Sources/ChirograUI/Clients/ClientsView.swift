@@ -75,6 +75,7 @@ struct ClientsView: View {
     @State private var deleting: ClientSummary?
     @State private var backup: BackupDocument?
     @State private var backupName = ""
+    @State private var backupRequest: BackupRequest?
     @State private var errorMessage: String?
     @State private var reloadTask: Task<Void, Never>?
     @State private var monitor = SyncMonitor.shared
@@ -121,6 +122,20 @@ struct ClientsView: View {
     private var showsAllGood: Bool { loaded && !active.isEmpty && needing.isEmpty && filter != .archived && !isSearching }
     /// Un solo cliente: invitación a añadir el siguiente.
     private var showsAddNext: Bool { loaded && active.count == 1 && canWrite && filter != .archived && !isSearching }
+    /// «Necesitan atención» o «Al día» sin nadie. Con «Necesitan atención» vacío ya lo dice «Todos tus clientes están
+    /// al día» (`showsAllGood`), así que no se repite. En el iPhone va dentro de la lista y no encima: en una capa se
+    /// montaba sobre la tarjeta «¿Llevas los libros de otro negocio?» (iPhone del usuario, build 56).
+    private var showsFilterEmpty: Bool {
+        loaded && shown.isEmpty && !isSearching && (filter == .attention || filter == .upToDate) && !showsAllGood
+    }
+    private var filterEmptyTitle: String {
+        filter == .upToDate ? String(localized: "Ningún cliente está al día") : String(localized: "Nada que atender")
+    }
+    private var filterEmptyMessage: String {
+        filter == .upToDate ? String(localized: "Todos tienen algo pendiente: míralos en «Necesitan atención».")
+                            : String(localized: "Ningún cliente tiene nada pendiente en este momento.")
+    }
+    private var filterEmptyIcon: String { filter == .upToDate ? "exclamationmark.circle" : "checkmark.circle" }
 
     var body: some View {
         Group {
@@ -151,6 +166,7 @@ struct ClientsView: View {
                       defaultFilename: BackupArchive.suggestedFilename(companyName: backupName)) { result in
             if case .failure(let error) = result { errorMessage = error.localizedDescription }
         }
+        .backupPasswordSheet($backupRequest, onReady: { backup = $0 }, onError: { errorMessage = $0.localizedDescription })
     }
 
     // MARK: Barra
@@ -250,6 +266,10 @@ struct ClientsView: View {
                 Section { allGoodNote }
                     .listRowBackground(Color.clear)
             }
+            if showsFilterEmpty {
+                Section { filterEmptyNote }
+                    .listRowBackground(Color.clear)
+            }
             ForEach(shown) { client in
                 Section { clientCard(client) }
             }
@@ -340,7 +360,7 @@ struct ClientsView: View {
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.ink2.opacity(0.6))
+                        .foregroundStyle(Palette.chevron)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 48)
@@ -378,8 +398,8 @@ struct ClientsView: View {
     private var allGoodNote: some View {
         VStack(spacing: 6) {
             Image(systemName: "checkmark.circle")
-                .font(.system(size: 40))
-                .foregroundStyle(Palette.green)
+                .font(.system(size: Metrics.stateIcon))
+                .foregroundStyle(Palette.positive)
                 .accessibilityHidden(true)
             Text("Todos tus clientes están al día").font(.title3.bold())
             Text("Nada vence en los próximos 7 días y no hay movimientos por revisar.")
@@ -389,6 +409,23 @@ struct ClientsView: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
+    }
+
+    private var filterEmptyNote: some View {
+        VStack(spacing: 6) {
+            Image(systemName: filterEmptyIcon)
+                .font(.system(size: Metrics.stateIcon))
+                .foregroundStyle(Palette.ink2)
+                .accessibilityHidden(true)
+            Text(filterEmptyTitle).font(.title3.bold())
+            Text(filterEmptyMessage)
+                .font(.subheadline)
+                .foregroundStyle(Palette.ink2)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
     }
 
     private func addNextCard(name: String) -> some View {
@@ -433,9 +470,10 @@ struct ClientsView: View {
             } else if filter == .archived {
                 ContentUnavailableView("No hay clientes archivados", systemImage: "archivebox",
                                        description: Text("Los clientes que archives salen de la lista y del selector, pero sus libros se conservan."))
-            } else if filter == .attention || filter == .upToDate {
-                ContentUnavailableView("Nada que atender", systemImage: "checkmark.circle",
-                                       description: Text("Ningún cliente tiene nada pendiente en este momento."))
+            } else if isTable && showsFilterEmpty {
+                // En la tabla (iPad y Mac) la invitación a añadir otro va debajo, fuera de la tabla: aquí no se pisan.
+                ContentUnavailableView(filterEmptyTitle, systemImage: filterEmptyIcon,
+                                       description: Text(filterEmptyMessage))
             }
         }
     }
@@ -459,7 +497,7 @@ struct ClientsView: View {
                 .padding(.horizontal, Self.boxMargin)
                 .padding(.vertical, 10)
             if showsAllGood {
-                notice(icon: "checkmark.circle", color: Palette.green,
+                notice(icon: "checkmark.circle", color: Palette.positive,
                        title: String(localized: "Todos tus clientes están al día"),
                        message: String(localized: "Nada vence en los próximos 7 días y no hay movimientos por revisar."))
             }
@@ -471,6 +509,7 @@ struct ClientsView: View {
         .background(Palette.background)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         #if os(macOS)
+        .assistantBubbleArea()
         .inspector(isPresented: $showsInspector) {
             ClientInspector(client: shown.first { $0.id == selection }, canWrite: canWrite,
                             actions: { AnyView(actions($0)) })
@@ -510,7 +549,7 @@ struct ClientsView: View {
             TableColumn("Vencidas", value: \.overdue) { row in
                 ClientCell(text: row.client.overdueInvoices > 0
                            ? "\(row.client.overdueInvoices) · \(row.client.overdueAmount.moneyWhole)" : "—",
-                           tone: row.client.overdueInvoices > 0 ? .warning : .plain)
+                           tone: row.client.overdueInvoices > 0 ? .bad : .plain)  // vencido en rojo (repaso visual, build 56)
             }
             .width(min: Self.w.overdue.0, ideal: Self.w.overdue.1, max: Self.w.overdue.2)
             .alignment(.trailing)
@@ -664,12 +703,11 @@ struct ClientsView: View {
     }
 
     private func makeBackup(of client: ClientSummary) {
-        do {
-            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-            backupName = client.name
-            backup = BackupDocument(data: try BackupArchive.make(from: context, companyID: client.id, appVersion: version))
-        } catch {
-            errorMessage = error.localizedDescription
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let id = client.id
+        backupName = client.name
+        backupRequest = BackupRequest(companyName: client.name) { [context] in
+            try BackupArchive.make(from: context, companyID: id, appVersion: version)
         }
     }
 
@@ -893,7 +931,7 @@ extension ClientSummary {
         if overdueInvoices > 0 {
             items.append(.init(id: "invoices", title: String(localized: "Facturas vencidas"),
                                value: "\(overdueInvoices == 1 ? String(localized: "1 vencida") : String(localized: "\(overdueInvoices) vencidas")) · \(overdueAmount.moneyWhole)",
-                               systemImage: "doc.text", tone: .warning, route: .overdueInvoices))
+                               systemImage: "doc.text", tone: .bad, route: .overdueInvoices))
         }
         if unreadNotices > 0 {
             items.append(.init(id: "notices", title: String(localized: "Avisos"), value: unreadNotices == 1 ? String(localized: "1 aviso sin leer") : String(localized: "\(unreadNotices) avisos sin leer"),
@@ -981,7 +1019,7 @@ private struct ClientInspector: View {
                                     Text(item.value).font(.caption).foregroundStyle(item.tone.color)
                                 }
                                 Spacer(minLength: 4)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.ink2)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Palette.chevron)
                             }
                             .contentShape(Rectangle())
                         }
@@ -999,9 +1037,9 @@ private struct ClientInspector: View {
                 }
                 Section {
                     if !client.isArchived {
+                        // El principal de la app (vidrio en Tinta), no el vidrio relleno de color (repaso visual, build 56).
                         Button("Abrir cliente") { router.open(client.id) }
-                            .buttonStyle(.glassProminent)
-                            .frame(maxWidth: .infinity)
+                            .buttonStyle(.primary)
                     }
                     Menu("Más acciones") { actions(client) }
                 }

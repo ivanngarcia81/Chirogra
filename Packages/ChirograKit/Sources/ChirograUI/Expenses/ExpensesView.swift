@@ -139,6 +139,7 @@ struct ExpensesSegmentRow: View {
         Section {
             FilterPicker(title: String(localized: "Sección"), options: [.expenses, .bills, .recurring], selection: $selection) { $0.localizedTitle }
                 .labelsHidden()
+                .recorridoObjetivo("expenses.segment").id("expenses.segment")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -204,6 +205,7 @@ struct ExpenseListView: View {
     @State private var errorMessage: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.modelContext) private var context
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
 
     private func category(_ expense: Expense) -> Account? {
         let id = expense.sortedLines.first?.accountID
@@ -222,11 +224,13 @@ struct ExpenseListView: View {
             if let section {
                 ExpensesSegmentRow(selection: section)
                 #if os(iOS)
-                // Recurrentes: cuando ya hay algún gasto, una vez (abre la sección).
+                // Recurrentes: cuando ya hay algún gasto, una vez (abre la sección), y después del recorrido de Gastos.
                 Section {
-                    InlineTip(tip: RecurringTip()) { _ in
-                        RecurringTip().invalidate(reason: .actionPerformed)
-                        section.wrappedValue = .recurring
+                    if recorrido?.vistos.contains(.expenses) ?? true {
+                        InlineTip(tip: RecurringTip()) { _ in
+                            RecurringTip().invalidate(reason: .actionPerformed)
+                            section.wrappedValue = .recurring
+                        }
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -235,7 +239,7 @@ struct ExpenseListView: View {
             }
 
             Section {
-                monthCard
+                monthCard.recorridoObjetivo("expenses.month").id("expenses.month")
             } header: {
                 ListGroupHeader(title: cardMonth.start.formatted(.appDateTime.month(.wide)).sentenceCased) {
                     Text("Por categoría").font(.subheadline).foregroundStyle(Palette.ink2)
@@ -243,11 +247,12 @@ struct ExpenseListView: View {
             }
 
             Section {
-                dueThisWeekRow
+                dueThisWeekRow.recorridoObjetivo("expenses.due").id("expenses.due")
                 NavigationLink { ExpensesView(fixedSegment: .vendors) } label: {
                     Label { Text("Proveedores") } icon: { IconTile(systemImage: "truck.box", foreground: Palette.purple) }
                         .labelStyle(TileLabelStyle())
                 }
+                .recorridoObjetivo("expenses.vendors").id("expenses.vendors")
             }
 
             if !pending.isEmpty {
@@ -268,9 +273,7 @@ struct ExpenseListView: View {
                 if expenses.isEmpty {
                     EmptyStateView(guide: .expenses, action: onCreate)
                 } else if shown.isEmpty {
-                    EmptyStateView(systemImage: "line.3.horizontal.decrease.circle", title: String(localized: "Sin resultados"),
-                                   message: String(localized: "Ningún gasto coincide con el filtro."),
-                                   actionTitle: String(localized: "Quitar filtro")) { filter = .all }
+                    NoResultsView(message: String(localized: "Ningún gasto coincide con el filtro.")) { filter = .all }
                 }
                 ForEach(shown) { expense in
                     NavigationLink { ExpenseDetailView(expense: expense) } label: {
@@ -283,6 +286,7 @@ struct ExpenseListView: View {
             }
         }
         .groupedList()
+        .recorridoDesplazable()
         .screenBackground()
         .task(id: expenses.isEmpty) { RecurringTip.hasExpenses = !expenses.isEmpty }
     }
@@ -556,9 +560,11 @@ struct BillListView: View {
                         } else {
                             NavigationLink { BillDetailView(bill: bill) } label: { BillRow(bill: bill, accounts: accounts) }
                                 .navigationLinkIndicatorVisibility(.hidden)
+                                // Ícono y texto en cada acción, verde la principal y el mismo «Registrar pago…» que el
+                                // menú contextual (antes «Pagar» solo con texto; repaso visual, build 56).
                                 .swipeActions {
                                     if bill.isOpen {
-                                        Button("Pagar") { paying = bill }.tint(Palette.brandFill)
+                                        Button("Registrar pago…", systemImage: "checkmark.circle") { paying = bill }.tint(Palette.positive)
                                     }
                                 }
                                 .swipeActions(edge: .leading) {
@@ -650,7 +656,9 @@ struct BillRow: View {
     }
 
     var body: some View {
-        LedgerRow(title: bill.vendor?.name ?? String(localized: "Proveedor"), subtitle: subtitle) {
+        // Dos líneas: en una, «Programado para el 27 nov · Corriente ••4821» se cortaba por el medio y se perdía la
+        // fecha en un iPhone de 375 pt (repaso visual, build 56).
+        LedgerRow(title: bill.vendor?.name ?? String(localized: "Proveedor"), subtitle: subtitle, subtitleLines: 2) {
             DateTile(date: bill.dueDate)
         } trailing: {
             VStack(alignment: dynamicTypeSize.amountAlignment, spacing: 3) {
@@ -846,7 +854,7 @@ struct VendorListView: View {
             if vendors.isEmpty {
                 EmptyStateView(guide: .vendors, action: onCreate)
             } else if shown.isEmpty {
-                EmptyStateView(systemImage: "magnifyingglass", title: String(localized: "Sin resultados"), message: String(localized: "Ningún proveedor coincide"))
+                NoResultsView(message: String(localized: "Ningún proveedor coincide con la búsqueda.")) { query = "" }
             }
             Section {
                 ForEach(shown) { vendor in

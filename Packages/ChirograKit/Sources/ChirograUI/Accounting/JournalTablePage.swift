@@ -174,8 +174,8 @@ private struct JournalLinesSection: View {
             Text("Líneas").font(.label).foregroundStyle(Palette.ink2).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 Text("Cuenta").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Débito").frame(width: amountWidth, alignment: .trailing)
-                Text("Crédito").frame(width: amountWidth, alignment: .trailing)
+                Text("Débito").amountColumn(amountWidth)
+                Text("Crédito").amountColumn(amountWidth)
             }
             .font(.label).foregroundStyle(Palette.ink2)
             .padding(.vertical, 4)
@@ -189,8 +189,8 @@ private struct JournalLinesSection: View {
                         if !line.memo.isEmpty { Text(line.memo).font(.subheadline).foregroundStyle(Palette.ink2).lineLimit(2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(line.debit > 0 ? line.debit.money : "").frame(width: amountWidth, alignment: .trailing)
-                    Text(line.credit > 0 ? line.credit.money : "").frame(width: amountWidth, alignment: .trailing)
+                    Text(line.debit > 0 ? line.debit.money : "").amountColumn(amountWidth)
+                    Text(line.credit > 0 ? line.credit.money : "").amountColumn(amountWidth)
                 }
                 .monospacedDigit()
                 .padding(.vertical, 5)
@@ -200,8 +200,8 @@ private struct JournalLinesSection: View {
             Divider()
             HStack(spacing: 8) {
                 Text("Totales").frame(maxWidth: .infinity, alignment: .leading)
-                Text(entry.totalDebits.money).frame(width: amountWidth, alignment: .trailing)
-                Text(entry.totalCredits.money).frame(width: amountWidth, alignment: .trailing)
+                Text(entry.totalDebits.money).amountColumn(amountWidth)
+                Text(entry.totalCredits.money).amountColumn(amountWidth)
             }
             .fontWeight(.semibold)
             .monospacedDigit()
@@ -232,7 +232,7 @@ extension JournalEntry {
     /// Estado de la fila: punto + texto, como las facturas.
     var tableStatus: StatusChip {
         switch tableStatusRank {
-        case 0: StatusChip(text: String(localized: "Borrador"), foreground: Palette.ink2, compact: true, dot: Palette.orange)
+        case 0: StatusChip(text: String(localized: "Borrador"), foreground: Palette.ink2, compact: true, dot: Palette.gray)
         case 3: StatusChip(text: String(localized: "Revertido"), foreground: Palette.ink2, compact: true, dot: Palette.gray)
         case 2: StatusChip(text: String(localized: "Reversión"), foreground: Palette.ink2, compact: true, dot: Palette.gray)
         default: StatusChip(text: String(localized: "Contabilizado"), foreground: Palette.ink2, compact: true, dot: Palette.green)

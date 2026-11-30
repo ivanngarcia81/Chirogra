@@ -19,6 +19,15 @@ extension Int64 {
     }
 }
 
+extension View {
+    /// Columna de importe de ancho fijo: en una línea, y se encoge un poco antes que partirse. Los anchos se midieron con
+    /// «$2,400.00»; con otros formatos («2 400,00 US$», región de Ucrania) el «US$» bajaba a una segunda línea (Yurii S.,
+    /// iPad, build 65). Igual que las cifras del PDF (`ReportPDF`).
+    func amountColumn(_ width: CGFloat) -> some View {
+        lineLimit(1).minimumScaleFactor(0.7).frame(width: width, alignment: .trailing)
+    }
+}
+
 extension Locale {
     /// Locales de las fechas para un idioma y una región. `numeric` es el idioma con la región del dispositivo,
     /// así el orden de las fechas en cifras sigue la región (DISEÑO §7.4: en EE. UU., «11/16/2026» también en
@@ -55,6 +64,8 @@ extension Date {
 extension Date {
     var shortDate: String { formatted(.appDateTime.day().month(.abbreviated).year()) }
     var dayMonth: String { formatted(.appDateTime.day().month(.abbreviated)) }
+    /// «20 nov 2026, 14:05»: `shortDate` con la hora (copias de seguridad, historial; repaso visual, build 56).
+    var shortDateTime: String { formatted(.appDateTime.day().month(.abbreviated).year().hour().minute()) }
     /// «Octubre de 2026»: solo la primera letra en mayúscula (`capitalized` daría «Octubre De 2026»).
     var monthYear: String { formatted(.appDateTime.month(.wide).year()).sentenceCased }
     /// «vence Oct 28» con espacios de no separación: en una fila estrecha se parte antes, nunca dentro.
@@ -92,12 +103,13 @@ private struct EditorSheetSizing: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // El «Tutorial completo» explica también los editores: su velo va encima de la barra de la hoja.
         if dynamicTypeSize.isAccessibilitySize {
-            content.presentationSizing(.page)
+            content.recorridoEnHoja().presentationSizing(.page)
         } else if isPad {
-            content.presentationSizing(EditorPageSizing())
+            content.recorridoEnHoja().presentationSizing(EditorPageSizing())
         } else {
-            content
+            content.recorridoEnHoja()
         }
     }
 }
@@ -378,6 +390,9 @@ extension View {
         #else
         textFieldStyle(.plain)
             .padding(.horizontal, 10)
+            // Arriba y abajo también: en un campo de varias líneas («Notas y términos» de la factura) el texto quedaba
+            // pegado al borde de arriba (captura del usuario, 21-nov). En los de una línea no cambia nada: caben en 38.
+            .padding(.vertical, 8)
             .frame(minHeight: 38)
             .background(Palette.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         #endif
@@ -500,6 +515,38 @@ extension PrimitiveButtonStyle where Self == CompactPrimaryButtonStyle {
 extension PrimitiveButtonStyle where Self == SecondaryButtonStyle {
     static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
     static var destructive: SecondaryButtonStyle { SecondaryButtonStyle(destructive: true) }
+}
+
+// MARK: - Indicador de paso
+
+/// «2 de 5»; con letra de accesibilidad, «Paso 2 de 5» (o «Página 2 de 5»). El mismo en los recorridos, la bienvenida
+/// y el alta, que antes usaban puntos de dos formas distintas (repaso visual, build 56).
+struct PasoIndicador: View {
+    enum Unidad { case paso, pagina }
+
+    let actual: Int
+    let total: Int
+    var unidad: Unidad = .paso
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var completo: Text {
+        unidad == .paso ? Text("Paso \(actual) de \(total)") : Text("Página \(actual) de \(total)")
+    }
+
+    var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                completo
+                    .font(.subheadline).foregroundStyle(Palette.ink2)
+            } else {
+                Text("\(actual) de \(total)")
+                    .font(.subheadline).monospacedDigit().foregroundStyle(Palette.ink2)
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(completo)
+    }
 }
 
 // MARK: - Estados
@@ -787,6 +834,8 @@ struct LedgerRow<Leading: View, Trailing: View>: View {
     var subtitleLines = 1
     /// Líneas del título: 2 para nombres de cuenta con sus últimos dígitos («Cuenta corriente ••4821»).
     var titleLines = 1
+    /// En el iPad, el subtítulo en la misma línea si cabe (`TituloConDetalle`): historiales de los detalles.
+    var subtitleInline = false
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -817,7 +866,16 @@ struct LedgerRow<Leading: View, Trailing: View>: View {
     /// Una línea por dato, como en el canvas («F-1047 · vence 12 nov»). Si no cabe, el subtítulo se encoge un poco
     /// antes de recortarse por el medio, así no se pierde el vencimiento del final. Con tamaños de accesibilidad
     /// se permiten varias líneas.
+    @ViewBuilder
     private var texts: some View {
+        if subtitleInline {
+            TituloConDetalle(title: title, detail: subtitle, detailFont: Self.subtitleFont)
+        } else {
+            stackedTexts
+        }
+    }
+
+    private var stackedTexts: some View {
         let lines = dynamicTypeSize.isAccessibilitySize ? nil : 1 as Int?
         return VStack(alignment: .leading, spacing: 1) {
             Text(title).font(.body).foregroundStyle(Palette.ink).lineLimit(lines.map { _ in titleLines })
@@ -1413,16 +1471,21 @@ struct TermHelp: View {
     }
 }
 
-/// Logotipo de Chirogra: el icono de la app (`App/AppIcon.icon`) en pequeño, con el degradado de índigo, la χ blanca
-/// y la ρ azafrán (`ChiGlyph`/`RhoGlyph`, icono χρ del 14-nov; antes, la χ cursiva sola del 12-nov).
+/// Logotipo de Chirogra: el icono de la app (`App/AppIcon.icon`) en pequeño, los tres bloques de la ecuación contable
+/// sobre azul marino con su sombra (`LogoGlyph`, icono «Ecuación» del 27-nov; antes, los lápices en χ con la ρ).
 struct LogoMark: View {
     var size: CGFloat = 28
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).fill(Palette.logoFill)
-            ChiGlyph().fill(Palette.logoMark)
-            RhoGlyph().fill(Palette.logoRho)
+            ZStack {
+                ForEach(LogoGlyph.Part.allCases, id: \.self) { part in
+                    LogoGlyph(part: part).fill(part.color)
+                }
+            }
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.4), radius: Self.shadowRadius(size: size), y: size * 36 / 1024)
             // El brillo de arriba del icono: blanco al 20 % que se apaga a media altura.
             LinearGradient(stops: [.init(color: .white.opacity(0.2), location: 0), .init(color: .white.opacity(0), location: 0.45)],
                            startPoint: .top, endPoint: .bottom)
@@ -1433,36 +1496,92 @@ struct LogoMark: View {
         .accessibilityLabel("Chirogra")
     }
 
-    /// Filo con que la bienvenida dibuja las letras antes de rellenarlas, sin bajar de 1.5 pt.
+    /// La sombra de los bloques (`feGaussianBlur` de 35 y 36 hacia abajo en los SVG), que en tamaños chicos no se note.
+    static func shadowRadius(size: CGFloat) -> CGFloat { size * 30 / 1024 }
+
+    /// Filo con que la bienvenida dibuja los bloques antes de rellenarlos, sin bajar de 1.5 pt.
     static func glyphLineWidth(size: CGFloat) -> CGFloat { max(size * 6.2 / 1024, 1.5) }
 }
 
 // MARK: - Campos
 
 /// Campo de importe en dólares enlazado a centavos.
+///
+/// Mientras se escribe enseña solo el número («10,99»); al salir, con la moneda («10,99 US$», «$10.99»). Antes el texto
+/// llevaba la moneda también al editar y lo tecleado se pegaba detrás del símbolo: «10,99 US$80» no se entendía y el
+/// importe se quedaba en el de antes (Yurii S., Beta Family, build 54, formato de Ucrania; en EE. UU. salía
+/// «$10.9980»). Con cero el campo va vacío y la moneda es solo la guía (2-nov).
 struct MoneyField: View {
     let title: String
     @Binding var minorUnits: Int64
     /// Guía del campo vacío; por defecto «$0.00». La línea de la factura pone «Precio» para no confundirlo con el importe.
     var prompt: String? = nil
 
+    @Environment(\.locale) private var locale
+    @FocusState private var editing: Bool
+    /// Lo que se va escribiendo; fuera de la edición el texto sale del importe (así se ve al momento lo que cambie desde
+    /// fuera: escaneo de recibo, «Total de la línea»…). Sin `onAppear`: con él, las pruebas de pantalla con
+    /// `ImageRenderer` se caían al soltar la vista.
+    @State private var draft = ""
+
     var body: some View {
-        // Con cero, el campo va vacío y «$0.00» es solo la guía: si el texto era «$0.00», lo escrito se pegaba detrás
-        // («$0.00500» → $0.01, 2-nov).
-        TextField(title, value: decimal, format: .currency(code: "USD"), prompt: Text(prompt ?? Int64(0).money))
+        TextField(title, text: text, prompt: Text(prompt ?? Int64(0).money))
             // El título como etiqueta: sin ella VoiceOver solo leía la guía («$0.00») y no qué importe era (QA Hudson, H22).
             .accessibilityLabel(Text(title))
             .monospacedDigit()
             #if os(iOS)
             .keyboardType(.decimalPad)
             #endif
+            .focused($editing)
+            .onChange(of: editing) { _, now in draft = now ? Self.text(minorUnits, editing: true, locale: locale) : "" }
     }
 
-    private var decimal: Binding<Decimal?> {
+    private var text: Binding<String> {
         Binding(
-            get: { minorUnits == 0 ? nil : Money(minorUnits: minorUnits).decimalValue },
-            set: { minorUnits = $0.map { Money(decimal: $0).minorUnits } ?? 0 }
+            get: { editing ? draft : Self.text(minorUnits, editing: false, locale: locale) },
+            set: { new in
+                guard editing else { return }
+                draft = new
+                if let value = Self.minorUnits(from: new, locale: locale), value != minorUnits { minorUnits = value }
+            }
         )
+    }
+
+    /// Cero → vacío (sale la guía). Editando: «10,99», «50», «-12,5» → «-12,50», sin agrupar miles. Si no, con la moneda.
+    nonisolated static func text(_ minorUnits: Int64, editing: Bool, locale: Locale) -> String {
+        guard minorUnits != 0 else { return "" }
+        let value = Money(minorUnits: minorUnits).decimalValue
+        guard editing else { return value.formatted(.currency(code: "USD").locale(locale)) }
+        let decimals = minorUnits % 100 == 0 ? 0 : 2
+        return value.formatted(.number.grouping(.never).precision(.fractionLength(decimals)).locale(locale))
+    }
+
+    /// Lee lo escrito con coma o punto decimal y sin hacer caso de la moneda ni de los separadores de miles.
+    /// La coma o el punto es decimal si es el del idioma o si le siguen una o dos cifras al final («10,5» en EE. UU.);
+    /// si no, es de miles («1.000» en España, «1,000» en EE. UU.). Vacío → 0; sin cifras → nil (no cambia el importe).
+    nonisolated static func minorUnits(from text: String, locale: Locale) -> Int64? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return 0 }
+        let negative = trimmed.contains("-") || trimmed.contains("\u{2212}")
+        let localSeparator = Character(locale.decimalSeparator ?? ".")
+        // Solo cifras (también las de otros alfabetos, pasadas a 0-9) y separadores.
+        let kept: [Character] = trimmed.compactMap { char in
+            if let digit = char.wholeNumberValue, (0...9).contains(digit) { return Character(String(digit)) }
+            return char == "." || char == "," || char == localSeparator ? char : nil
+        }
+        guard kept.contains(where: \.isNumber) else { return nil }
+        let isSeparator: (Character) -> Bool = { $0 == "." || $0 == "," || $0 == localSeparator }
+        var decimalIndex = kept.lastIndex(of: localSeparator)
+        if decimalIndex == nil, let last = kept.lastIndex(where: isSeparator) {
+            let after = kept.count - last - 1
+            if (1...2).contains(after) { decimalIndex = last }
+        }
+        let integer = kept[..<(decimalIndex ?? kept.endIndex)].filter(\.isNumber)
+        let fraction = decimalIndex.map { kept[kept.index(after: $0)...].filter(\.isNumber) } ?? []
+        guard let value = Decimal(string: String(integer.isEmpty ? ["0"] : integer) + "." + String(fraction.isEmpty ? ["0"] : fraction),
+                                  locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        let minor = Money(decimal: value).minorUnits
+        return negative ? -minor : minor
     }
 }
 

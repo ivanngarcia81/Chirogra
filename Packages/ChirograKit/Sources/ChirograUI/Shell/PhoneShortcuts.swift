@@ -9,18 +9,22 @@ import SwiftUI
 /// Herramienta que se puede poner como pestaña del iPhone o como favorito de «Más».
 enum PhoneTool: Hashable, Identifiable {
     case sales, expenses, banking
+    /// 1.4: la agenda.
+    case agenda
     /// Reportes con la lista «Otros reportes» al final (como hoy desde Más).
     case reports
     case report(ReportsView.Kind)
     case taxes, taxRates, deductions
+    /// 1.4: impuestos estimados (1040-ES).
+    case estimatedTax
     case chartOfAccounts, journal, ledger, periodClose, auditLog
     case companies
 
     /// Catálogo en grupos, en el orden de «Más».
     static let groups: [(title: String, tools: [PhoneTool])] = [
-        (String(localized: "Día a día"), [.sales, .expenses, .banking]),
+        (String(localized: "Día a día"), [.sales, .agenda, .expenses, .banking]),
         (String(localized: "Reportes"), [.reports] + ReportsView.Kind.allCases.map(PhoneTool.report)),
-        (String(localized: "Impuestos"), [.taxes, .taxRates, .deductions]),
+        (String(localized: "Impuestos"), [.taxes, .estimatedTax, .taxRates, .deductions]),
         (String(localized: "Contabilidad"), [.journal, .chartOfAccounts, .ledger, .periodClose, .auditLog]),
         (String(localized: "Empresas"), [.companies]),
     ]
@@ -31,9 +35,11 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: "sales"
         case .expenses: "expenses"
         case .banking: "banking"
+        case .agenda: "agenda"
         case .reports: "reports"
         case .report(let kind): "report.\(kind)"
         case .taxes: "taxes"
+        case .estimatedTax: "taxes.estimated"
         case .taxRates: "taxes.rates"
         case .deductions: "taxes.deductions"
         case .chartOfAccounts: "chartOfAccounts"
@@ -56,6 +62,7 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: .sales
         case .expenses: .expenses
         case .banking: .banking
+        case .agenda: .agenda
         default: nil
         }
     }
@@ -66,9 +73,11 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: AppSection.sales.title
         case .expenses: AppSection.expenses.title
         case .banking: AppSection.banking.title
+        case .agenda: AppSection.agenda.title
         case .reports: String(localized: "Todos los reportes")
         case .report(let kind): kind.fullTitle
         case .taxes: String(localized: "Impuestos")
+        case .estimatedTax: String(localized: "Impuestos estimados")
         case .taxRates: String(localized: "Tasas de sales tax")
         case .deductions: String(localized: "Deducibles")
         case .chartOfAccounts: String(localized: "Plan de cuentas")
@@ -89,6 +98,7 @@ enum PhoneTool: Hashable, Identifiable {
         case .report(.cashFlow): String(localized: "Flujo", comment: "Pestaña del iPhone: flujo de efectivo")
         case .report(let kind): kind.localizedTitle
         case .taxRates: String(localized: "Tasas")
+        case .estimatedTax: String(localized: "tab.estimatedTax", defaultValue: "Estimados", comment: "Pestaña del iPhone: impuestos estimados")
         case .chartOfAccounts: String(localized: "Cuentas")
         case .journal: String(localized: "Diario")
         case .ledger: String(localized: "Mayor")
@@ -103,9 +113,11 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: AppSection.sales.systemImage
         case .expenses: AppSection.expenses.systemImage
         case .banking: AppSection.banking.systemImage
+        case .agenda: AppSection.agenda.systemImage
         case .reports: "chart.bar.doc.horizontal"
         case .report(let kind): kind.moreSymbol
         case .taxes: "percent"
+        case .estimatedTax: "building.columns.circle"
         case .taxRates: "list.number"
         case .deductions: "dollarsign"
         case .chartOfAccounts: "list.bullet.indent"
@@ -122,9 +134,11 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: Palette.indigo
         case .expenses: Palette.orange
         case .banking: Palette.blue
+        case .agenda: Palette.red
         case .reports: Palette.green
         case .report(let kind): kind.moreColor
         case .taxes: Palette.red
+        case .estimatedTax: Palette.indigo
         case .taxRates: Palette.pink
         case .deductions: Palette.green
         case .chartOfAccounts: Palette.indigo
@@ -142,9 +156,11 @@ enum PhoneTool: Hashable, Identifiable {
         case .sales: SalesView()
         case .expenses: ExpensesView()
         case .banking: BankingView()
+        case .agenda: AgendaView()
         case .reports: ReportsView()
         case .report(let kind): ReportsView(fixedKind: kind)
         case .taxes: TaxesView()
+        case .estimatedTax: EstimatedTaxView()
         case .taxRates: TaxesView(tab: .rates)
         case .deductions: TaxesView(tab: .deductions)
         case .chartOfAccounts: ChartOfAccountsView()

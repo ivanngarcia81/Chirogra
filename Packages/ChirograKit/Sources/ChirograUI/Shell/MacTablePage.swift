@@ -181,6 +181,7 @@ where Value: Identifiable, Value.ID == UUID,
                 .tint(showsInspector ? Palette.brand : Palette.ink)
             }
         }
+        .assistantBubbleArea()
         .inspector(isPresented: $showsInspector) {
             inspectorColumn(selected)
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
@@ -451,6 +452,7 @@ enum QALaunch {
     static var sidebarItem: SidebarItem? {
         switch defaults.string(forKey: "qa.seccion") {
         case "home": .section(.home)
+        case "agenda": .section(.agenda)
         case "invoices", "sales": .sales(.invoices)
         case "customers": .sales(.customers)
         case "estimates": .sales(.estimates)
@@ -468,8 +470,13 @@ enum QALaunch {
         case "close": .accounting(.close)
         case "auditLog": .accounting(.auditLog)
         case "reports": .section(.reports)
-        case "taxes": .section(.taxes)
+        case "taxes": .taxes(.salesTax)
+        case "estimatedTax": .taxes(.estimated)
         case "settings": .section(.settings)
+        case "clients": .section(.clients)
+        // `-qa.seccion report3`: el reporte con ese índice de `ReportsView.Kind.allCases` (repaso visual del 21-nov).
+        case let value? where value.hasPrefix("report") && Int(value.dropFirst(6)) != nil:
+            ReportsView.Kind.allCases.indices.contains(Int(value.dropFirst(6))!) ? .report(ReportsView.Kind.allCases[Int(value.dropFirst(6))!]) : nil
         default: nil
         }
     }

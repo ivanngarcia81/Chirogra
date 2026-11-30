@@ -218,6 +218,24 @@ Los textos de la 1.1 (descripción, «What's New» y notas para la revisión) ya
 quedan en el aparato y en su iCloud privado (Apple), al que el desarrollador no tiene acceso. Los informes de fallos que
 Apple comparte con permiso del usuario no cuentan como recogida por la app.
 
+### App Privacy desde la 1.4 (asistente con IA): deja de ser «Data Not Collected»
+
+Preparado el 26-nov. Con el asistente, la pregunta y las cifras que pide pasan por el servidor de Chirogra (Supabase)
+hacia Anthropic, que las conserva un tiempo limitado para seguridad: según la definición de Apple eso cuenta como
+recogido aunque nuestro servidor no lo guarde. Política actualizada en `sitio/privacidad` y `sitio/privacy` (se publica
+al unir la rama con `main`, **antes** de enviar la 1.4). Lo marca el usuario en App Store Connect › App Privacy ›
+Edit, antes de enviar la 1.4:
+
+| Tipo de dato (Apple) | Qué es en Chirogra | Uso | ¿Vinculado al usuario? | ¿Rastreo? |
+|---|---|---|---|---|
+| User Content › **Other User Content** | Lo que se escribe al asistente | App Functionality | No | No |
+| Financial Info › **Other Financial Info** | Las cifras ya sumadas que pide el asistente (gastos por categoría, por cobrar…) | App Functionality | No | No |
+| Usage Data › **Product Interaction** | Cuántas preguntas al mes (el límite), con el número de compra de la App Store | App Functionality | No | No |
+
+- «Vinculado: No» porque no hay cuenta, nombre ni correo: el contador de preguntas usa el `originalTransactionId` de la
+  App Store (o el `appTransactionId` en el uso libre), que no identifica a la persona.
+- Nada más cambia: los libros siguen en el aparato y en iCloud privado; las notificaciones y Calendario son locales.
+
 ## Clasificación por edad
 
 Responder «None / No» a todo (sin violencia, contenido sexual, juegos de azar, compras de bienes regulados, contenido generado
@@ -289,6 +307,239 @@ Chirogra 1.1 es nuestra actualización más grande.
 > imported from CSV, OFX or QFX files the user chooses; there is no bank connection. iCloud sync is optional (Settings ›
 > iCloud, backups and security). All data stays on the device and in the user's private iCloud database; there is no
 > server.
+
+## Envío de la 1.3.0 tras aprobarse la 1.0 (22-nov)
+
+**Enviada a revisión el 22-nov** por el usuario: versión 1.3.0 con el build 64 y la suscripción «Chirogra para contadores» (com.chirogra.app.contador.mensual) en el mismo envío. **macOS 1.3.0 (build 64) enviada también el 22-nov**, con su propio «What's New» (sin recorrido, sin las líneas del iPhone y el iPad, y «adjunta una foto o un PDF» en vez de «escanea») y notas adaptadas al Mac (rutas de la barra lateral, recibos adjuntos o arrastrados).
+
+Apple aprobó la 1.0 el 22-nov con el **build 15** (el que arregla iCloud en Producción; el 11 no sincronizaba). Decidido el 13-nov: se envía **directo la 1.3** (sin la 1.0.1, la 1.1 ni la
+1.2) con el **último build de `version-1.3`** (64 el 22-nov, con el icono «chirogra pencils»), el plan **«Chirogra para
+contadores»** añadido al envío y este «What's New», que junta la 1.1, la 1.2 y la 1.3 (los de abajo quedan como
+historia). La descripción y el texto promocional son los de arriba (los de la 1.1).
+
+**What's New (en)**
+
+Chirogra 1.3 is our biggest update yet.
+
+• Chirogra for Accountants: a new plan with unlimited businesses, each with its own books, and a Clients dashboard that shows who needs attention
+• Banking: import statements (CSV, OFX, QFX), review transactions in one inbox with rules, matches and splits, and reconcile your accounts
+• Scan receipts: Chirogra reads them on your device and fills in the expense
+• Sales tax by ZIP code: Chirogra suggests the combined rate (state, county and city) in 34 states
+• Reports: cash flow, cash or accrual basis, budgets vs. actual, deductible expenses, and arrows to move between periods on iPhone
+• Export for My Accountant: reports, aging, bank reconciliations and CSV files in one package
+• Invoices: a Pay Now button and QR code with your own payment link, a confirmation before recording a payment, and void a payment recorded by mistake
+• Change Log, accountant adjustments and closing with a reason for late items
+• Move money: transfers, credit card payments and owner draws
+• A first-run tour on each screen of iPhone and iPad, and a full tutorial in Help
+• Use Chirogra for 7 days before choosing a plan
+• Backups can be protected with a password
+• iPad: lists with details side by side, and wider pages that are easier to read
+• iPhone: choose the tools in your tab bar and keep favorites at the top of More
+• Deleted businesses stay deleted on all your devices
+• A new app icon
+• Design, accessibility and larger-text improvements on iPhone, iPad and Mac
+
+**Novedades (es)**
+
+Chirogra 1.3 es nuestra actualización más grande.
+
+• Chirogra para contadores: un plan nuevo con empresas sin límite, cada una con sus libros, y un panel de clientes que te dice quién necesita atención
+• Banca: importa extractos (CSV, OFX, QFX), revisa los movimientos en una sola bandeja con reglas, coincidencias y divisiones, y concilia tus cuentas
+• Escanea recibos: Chirogra los lee en tu aparato y rellena el gasto
+• Sales tax por código postal: Chirogra te sugiere la tasa combinada (estado, condado y ciudad) en 34 estados
+• Reportes: flujo de efectivo, base caja o devengado, presupuesto contra real, gastos deducibles y flechas para cambiar de periodo en el iPhone
+• Exportar para mi contador: reportes, antigüedad, conciliaciones bancarias y archivos CSV en un solo paquete
+• Facturas: botón «Pagar ahora» y código QR con tu propio enlace de pago, confirmación antes de registrar un cobro y anular un cobro registrado por error
+• Bitácora de cambios, ajustes del contador y cierre con motivo para lo que llega tarde
+• Mover dinero: traspasos, pago de la tarjeta y retiros del dueño
+• Un recorrido la primera vez en cada pantalla del iPhone y el iPad, y un tutorial completo en Ayuda
+• Usa Chirogra 7 días antes de elegir un plan
+• Copias de seguridad protegidas con contraseña
+• iPad: listas con el detalle al lado y páginas anchas más fáciles de leer
+• iPhone: elige las herramientas de la barra de abajo y ten tus favoritas arriba en Más
+• Lo que borras no vuelve en tus otros aparatos
+• Icono nuevo
+• Mejoras de diseño, accesibilidad y letra grande en iPhone, iPad y Mac
+
+**Notas para la revisión (App Review Information › Notes)**
+
+> Chirogra doesn't require an account. On first launch, swipe through the welcome tour (or tap Skip). On the last page,
+> "Whose books do you keep?", tap "Try with Sample Data" to explore a company with invoices, expenses, banking, sales
+> tax and reports, or choose "My business" and create a company. A short tour explains each screen the first time it
+> opens (tap Skip to close it).
+>
+> Subscriptions: new users can record freely for 7 days from their first company; after that the app offers the
+> 14-day free trial. To see the plans at any time: Settings › iCloud and Backups › Subscription › "Try Free" (on
+> iPhone: More › iCloud and Backups). If the subscription ends, books stay in read-only mode (view, export and back up
+> only).
+>
+> New since 1.0: the "Chirogra for Accountants" subscription (com.chirogra.app.contador.mensual), a higher level in the
+> same group as "Chirogra Monthly". The regular plan allows one business (the sample business counts). To see the
+> Accountants plan: Settings › Businesses › Add Business… (on iPhone: More › Businesses › Add Business…). After
+> subscribing to it, you can add more businesses and the Clients dashboard appears.
+>
+> Scan Receipt (Expenses) reads receipts on the device with Apple frameworks; nothing is uploaded. Sales tax rates by
+> ZIP code are bundled in the app; no network request is made. Bank statements are imported from CSV, OFX or QFX files
+> the user chooses; there is no bank connection. Backups can be encrypted with a password chosen by the user. iCloud
+> sync is optional (Settings › iCloud and Backups). All data stays on the device and in the user's private iCloud
+> database; there is no server.
+
+### macOS 1.3.0 (enviada el 22-nov con los textos de abajo)
+
+En el Mac no hay recorrido de la primera vez ni escáner con cámara (los dos son `#if os(iOS)`), pero sí se lee el
+recibo adjunto (`ReceiptReader` no depende de la plataforma). Por eso el «What's New» del Mac quita el recorrido, las
+líneas del iPhone y el iPad y las flechas de Reportes, y dice «adjunta» en vez de «escanea».
+
+**What's New (en, Mac)**
+
+Chirogra 1.3 is our biggest update yet.
+
+• Chirogra for Accountants: a new plan with unlimited businesses, each with its own books, and a Clients dashboard that shows who needs attention
+• Banking: import statements (CSV, OFX, QFX), review transactions in one inbox with rules, matches and splits, and reconcile your accounts
+• Receipts: attach a photo or PDF and Chirogra reads it on your Mac and fills in the expense
+• Sales tax by ZIP code: Chirogra suggests the combined rate (state, county and city) in 34 states
+• Reports: cash flow, cash or accrual basis, budgets vs. actual, and deductible expenses
+• Export for My Accountant: reports, aging, bank reconciliations and CSV files in one package
+• Invoices: a Pay Now button and QR code with your own payment link, a confirmation before recording a payment, and void a payment recorded by mistake
+• Change Log, accountant adjustments and closing with a reason for late items
+• Move money: transfers, credit card payments and owner draws
+• Use Chirogra for 7 days before choosing a plan
+• Backups can be protected with a password
+• Deleted businesses stay deleted on all your devices
+• A new app icon
+• Design, accessibility and larger-text improvements
+
+**Novedades (es, Mac)**
+
+Chirogra 1.3 es nuestra actualización más grande.
+
+• Chirogra para contadores: un plan nuevo con empresas sin límite, cada una con sus libros, y un panel de clientes que te dice quién necesita atención
+• Banca: importa extractos (CSV, OFX, QFX), revisa los movimientos en una sola bandeja con reglas, coincidencias y divisiones, y concilia tus cuentas
+• Recibos: adjunta una foto o un PDF y Chirogra lo lee en tu Mac y rellena el gasto
+• Sales tax por código postal: Chirogra te sugiere la tasa combinada (estado, condado y ciudad) en 34 estados
+• Reportes: flujo de efectivo, base caja o devengado, presupuesto contra real y gastos deducibles
+• Exportar para mi contador: reportes, antigüedad, conciliaciones bancarias y archivos CSV en un solo paquete
+• Facturas: botón «Pagar ahora» y código QR con tu propio enlace de pago, confirmación antes de registrar un cobro y anular un cobro registrado por error
+• Bitácora de cambios, ajustes del contador y cierre con motivo para lo que llega tarde
+• Mover dinero: traspasos, pago de la tarjeta y retiros del dueño
+• Usa Chirogra 7 días antes de elegir un plan
+• Copias de seguridad protegidas con contraseña
+• Lo que borras no vuelve en tus otros aparatos
+• Icono nuevo
+• Mejoras de diseño, accesibilidad y letra grande
+
+**Notas para la revisión (Mac)**
+
+> Chirogra doesn't require an account. On first launch, go through the welcome screens (or click Skip). On the last
+> page, "Whose books do you keep?", click "Try with Sample Data" to explore a company with invoices, expenses, banking,
+> sales tax and reports, or choose "My business" and create a company.
+>
+> Subscriptions: new users can record freely for 7 days from their first company; after that the app offers the
+> 14-day free trial. To see the plans at any time: Settings (in the sidebar) › iCloud and Backups › Subscription ›
+> "Try Free". If the subscription ends, books stay in read-only mode (view, export and back up only).
+>
+> New since 1.0: the "Chirogra for Accountants" subscription (com.chirogra.app.contador.mensual), a higher level in the
+> same group as "Chirogra Monthly". The regular plan allows one business (the sample business counts). To see the
+> Accountants plan: Settings (in the sidebar) › Businesses › Add Business…. After subscribing to it, you can add more
+> businesses and the Clients dashboard appears.
+>
+> Receipts: in a new expense, attach a photo or PDF of a receipt (or drag it onto the receipt area); Chirogra reads it
+> on the Mac with Apple frameworks and nothing is uploaded. Sales tax rates by ZIP code are bundled in the app; no
+> network request is made. Bank statements are imported from CSV, OFX or QFX files the user chooses; there is no bank
+> connection. Backups can be encrypted with a password chosen by the user. iCloud sync is optional (Settings › iCloud
+> and Backups). All data stays on the device and in the user's private iCloud database; there is no server.
+
+## Versión 1.4.0: textos de la tienda, «What's New» y notas para la revisión
+
+Preparado el 26-nov (rama `version-1.4`). Antes de enviar: (1) unir la rama con `main` para publicar la guía y la
+política de privacidad nuevas en chirogra.com; (2) cambiar App Privacy (arriba, «App Privacy desde la 1.4»);
+(3) capturas nuevas con la agenda y el asistente.
+
+**Promotional text (en)**
+New: an AI assistant that answers questions about your numbers and records expenses, invoices and appointments from one sentence. Plus a schedule and estimated taxes.
+
+**Texto promocional (es)**
+Nuevo: un asistente con IA que contesta sobre tus números y registra gastos, facturas y citas con una frase. Y además, agenda e impuestos estimados.
+
+**Descripción: secciones nuevas** (van después de INVOICES AND ESTIMATES / FACTURAS Y ESTIMADOS)
+
+> ASSISTANT
+> • Ask about your business: “How much did I make this month?”, “Who owes me?”, “How much sales tax do I owe?”
+> • Record with one sentence: “I spent $85 on Adobe with the credit card” becomes an expense you review and save
+> • Ask how to do anything in the app and get a button that takes you there
+> • Your device calculates the figures; only your question and the totals it needs are sent, with your permission
+>
+> SCHEDULE
+> • Appointments with customers by day, week or list, including repeating ones
+> • Reminders before each appointment and an optional copy in Calendar
+> • Turn a completed appointment into an invoice or estimate
+>
+> ESTIMATED TAXES
+> • How much to set aside for each IRS quarterly payment (1040-ES), with the percentage you choose
+> • The four due dates and the payments you’ve made, plus a reminder before each one
+
+> ASISTENTE
+> • Pregunta por tu negocio: «¿Cuánto gané este mes?», «¿Quién me debe?», «¿Cuánto sales tax debo?»
+> • Registra con una frase: «Gasté $85 en Adobe con la tarjeta» se convierte en un gasto que revisas y guardas
+> • Pregunta cómo hacer cualquier cosa en la app y te lleva a la pantalla
+> • Las cifras las calcula tu aparato; solo se envía tu pregunta y los totales que hacen falta, con tu permiso
+>
+> AGENDA
+> • Citas con clientes por día, semana o lista, también las que se repiten
+> • Avisos antes de cada cita y, si quieres, copia en Calendario
+> • Convierte una cita hecha en factura o estimado
+>
+> IMPUESTOS ESTIMADOS
+> • Cuánto apartar para cada pago trimestral al IRS (1040-ES), con el porcentaje que elijas
+> • Las cuatro fechas y los pagos hechos, con un aviso antes de cada una
+
+En PRIVATE BY DESIGN / PRIVADO DE VERDAD, cambiar «No ads, no analytics, no tracking» por «No ads, no analytics, no
+tracking. The assistant is optional and asks before sending anything» (es: «Sin anuncios, analíticas ni rastreo. El
+asistente es opcional y pide permiso antes de enviar nada»). Keywords: cambiar `books` por `ai assistant` (en) y
+añadir `asistente` en es si cabe.
+
+**What's New (en)**
+
+Chirogra 1.4 brings an AI assistant, a schedule and estimated taxes.
+
+• Assistant: ask about your numbers, ask how to do something, or record an expense, invoice, payment or appointment with one sentence. Nothing is saved until you tap Save
+• Schedule: appointments with customers, repeating appointments, reminders and Calendar; invoice an appointment in one tap
+• Estimated taxes: how much to set aside for each IRS quarterly payment, the due dates and the payments you’ve made
+• New notices: estimated tax due, budget exceeded and appointments not invoiced, plus an optional daily summary
+• Mac: ⌘K opens the assistant and ⌘F opens search
+• Fixes and improvements on iPhone, iPad and Mac
+
+**Novedades (es)**
+
+Chirogra 1.4 trae un asistente con IA, la agenda y los impuestos estimados.
+
+• Asistente: pregunta por tus números, pregunta cómo se hace algo, o registra un gasto, una factura, un cobro o una cita con una frase. Nada se guarda hasta que tocas Guardar
+• Agenda: citas con clientes, citas que se repiten, avisos y Calendario; factura una cita con un toque
+• Impuestos estimados: cuánto apartar para cada pago trimestral al IRS, las fechas y los pagos hechos
+• Avisos nuevos: pago al IRS por vencer, presupuesto excedido y citas sin facturar, más un resumen diario opcional
+• Mac: ⌘K abre el asistente y ⌘F la búsqueda
+• Arreglos y mejoras en iPhone, iPad y Mac
+
+**Notas para la revisión de la 1.4 (App Review Information › Notes)**
+
+> Chirogra doesn't require an account. On first launch, swipe through the welcome tour (or tap Skip) and tap "Try with
+> sample data" on the last page to explore a sample company.
+>
+> New in 1.4:
+> - Assistant (AI, guideline 5.1.2(i)): tap the round bubble with three blocks at the bottom right (on the Mac
+>   too, or ⌘K). The first time, a permission screen explains what is sent (the question and only the totals the
+>   assistant needs), to whom (Anthropic, through Chirogra's server) and that we don't store it; nothing is sent until
+>   the user taps "Accept and Start". Try "How much did I make this month?" or "I spent $85 on Adobe with the credit
+>   card": the second shows a draft card; nothing is saved until the user taps Save. Questions are counted per
+>   subscription (100 a month) or, before subscribing, 20 in total; access is checked with the App Store signed
+>   transaction, so it works in the review environment without an account.
+> - Schedule: sidebar › Schedule (iPhone: More › Schedule). Reminders ask for notification permission when the first
+>   appointment with a reminder is saved; "Add Appointments to Calendar" (⋯ menu) asks for Calendar access.
+> - Estimated taxes: Taxes › Estimated Taxes, and the "Tax set-aside" card on Home.
+> - Settings › Notifications: optional daily summary (asks for notification permission when turned on).
+>
+> Bank statements are imported from files the user chooses; there is no bank connection. iCloud sync is optional.
+> Books stay on the device and in the user's private iCloud database.
 
 ## Versión 1.3.0: «What's New» y notas para la revisión
 

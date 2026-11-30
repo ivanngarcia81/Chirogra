@@ -1,6 +1,6 @@
 # Chirogra: contexto para retomar en otro chat
 
-Estado de Chirogra al **16 de noviembre de 2026**. **Para empezar rápido, lee primero
+Estado de Chirogra al **25 de noviembre de 2026**. **Para empezar rápido, lee primero
 [RESUMEN-PARA-SEGUIR.md](RESUMEN-PARA-SEGUIR.md)** (estado, tabla de builds y lo siguiente); luego este, entero. El diseño técnico está en
 [DISEÑO.md](DISEÑO.md), el sistema visual y los argumentos de QA en [REDISEÑO-NATIVO.md](REDISEÑO-NATIVO.md) (§5), los
 datos en [DATOS-V4.md](DATOS-V4.md) (y [DATOS-V2.md](DATOS-V2.md)), la fase 2 en [PLAN-FASE2.md](PLAN-FASE2.md) y la
@@ -12,7 +12,46 @@ El historial día a día (builds 2 a 21, pruebas, guiones) se quitó el 9-nov pa
 
 ## Dónde nos quedamos (empieza aquí)
 
-**Resumen al 16-nov** (lo de debajo es el detalle y la historia):
+**Resumen al 30-nov:** `version-1.4` unida a `main` y la web de la 1.4 publicada (guía con capturas nuevas,
+privacidad con el asistente); el asistente con los bloques del icono, sin build todavía (va en el 72). Capturas de
+la tienda de la 1.4 en el escritorio. Detalle en RESUMEN, «Último chat».
+
+**Resumen al 25-nov:** **1.3.0 en la tienda** (build 64). Plaid aprobó producción para el equipo «Chirogra» (24-nov).
+Orden: 1.4 (agenda, asistente, impuestos estimados) → 1.5 (Plaid) → 2.0 (contador, Stripe, nómina). Esperando los
+informes de los testers del 65. Detalle en RESUMEN, «Último chat».
+
+**Resumen al 23-nov** (lo de debajo es el detalle y la historia):
+- **Último build: 65 (1.3.0)**, subido iOS y macOS el 23-nov (`00ace74`): auditoría técnica (base caja con notas de
+  crédito, suma SHA-256 en las copias, aviso de iCloud en local, saldos rehechos tras sincronizar, importes en 128 bits)
+  y pruebas de interfaz del iPhone (`scripts/interfaz.sh`). **64** (21-nov noche): icono «chirogra pencils».
+- **1.0 aprobada el 22-nov con el build 15; 1.3.0 (iOS y macOS) en revisión con el build 64** y la suscripción de
+  contadores. `version-1.3` empujada el 23-nov con Actions en verde; `main` en `83b1db4` (web), sin cambios.
+- Capturas `00-bienvenida.png` de la tienda rehechas con el icono nuevo (23-nov).
+
+**Resumen al 21-nov (tarde):**
+- **Último build: 61 (1.3.0)**, subido iOS y macOS el 21-nov (`8dbdd3b`): campos de varias líneas con aire y el detalle
+  gris en la misma línea en el iPad. **60** (21-nov): iPad más consistente (Conciliación y Reglas con lista y detalle,
+  repaso de diseño de las 27 secciones, detalles a 720 pt y reportes a 820 pt **centrados**) y **recorrido de la primera
+  vez en el iPad**. **59** (21-nov): **anular un cobro** (`Bookkeeper.voidPayment`; anulado = asiento revertido, sin
+  cambio de esquema). **58**, **57** y **56** (21-nov, mañana): Clientes e «Idioma», botones del recibo, informe de Eric y
+  repaso visual del iPhone. Detalle en RESUMEN, «Último chat» y «Lo siguiente».
+- `version-1.3` con el 61 y su resumen; `main` en `83b1db4` (web), sin cambios.
+- iPhone del usuario con TestFlight (59); **iPad con el Debug del código del 61** (Producción). En ese Debug la hoja de
+  planes sale al abrir: el uso libre empezó el 10-nov (lo comparten los aparatos por iCloud, `freeUse.start`) y el Debug
+  usa otra tienda de prueba sin su suscripción de TestFlight. No es un fallo.
+- El usuario está revisando el **iPad** pantalla por pantalla y manda capturas: lo siguiente probablemente sea más de eso.
+
+**Resumen al 18-nov:**
+- **Último build: 52 (1.3.0)**, subido iOS y macOS el 18-nov (`5643a27`): el recorrido vuelve a salir al borrar los
+  datos de ejemplo y la bienvenida dice «Sin cuenta ni contraseña». **51** (17-nov): recorrido de la primera vez en cada
+  pestaña del iPhone (`DesignSystem/Recorrido.swift`). **50** (17-nov): aviso de iCloud, cobro y precio de la factura.
+  Detalle en RESUMEN, «Último chat» y «Lo siguiente».
+- `version-1.3` empujada el 18-nov; `main` en `83b1db4` (web con «Kairogra»), sin cambios desde el 17-nov.
+- Testers: Userbrain, Beta Family y UXtweak con el enlace público de TestFlight; el usuario asigna cada build al grupo.
+- **Ojo al subir:** `xcodegen` quita la clave `ubiquity-kvstore-identifier` de `App/Chirogra.entitlements`; restaurarla
+  con `git checkout` en el clon de subida (abajo, «Proyecto, subidas y aparatos»).
+
+**Resumen al 16-nov:**
 - **16-nov tarde: builds 47 y 48 subidos** (iOS y macOS) tras dos tests de Userbrain: el alta ya no se vacía al volver a
   la app (47); precio de la factura del iPhone en su fila, «Guardar borrador» con texto e Inicio con cifras en color
   (48). El usuario **está probando el 48**. **Build 49 anotado:** avisar antes de emitir una factura de $0, más lo que
@@ -23,7 +62,7 @@ El historial día a día (builds 2 a 21, pruebas, guiones) se quitó el 9-nov pa
   estable de las tasas en Reportes › Sales tax. Detalle en RESUMEN, «Último chat». Sin build nuevo.
 - **Último build: 48 (1.3.0)**, subido el 16-nov. **46** (15-nov): tabla de Clientes del iPad sobre gris. **45**
   (14-nov): icono χρ (abajo, «Ícono» en «Decisiones del usuario»).
-- La **1.0 (build 11)** espera la revisión; al aprobarla, **directo la 1.3** con un «What's New» de 1.1 + 1.2 + 1.3 y el
+- La **1.0** quedó **aprobada el 22-nov con el build 15**, y el mismo día el usuario **envió a revisión la 1.3.0 con el build 64** (iOS y macOS) y la suscripción «Chirogra para contadores»; al aprobarla, **directo la 1.3** con un «What's New» de 1.1 + 1.2 + 1.3 y el
   plan de contadores en el envío.
 - iPhone y Mac del usuario con el código del 45 (Producción); el 46 sin instalar; el iPad sin instalar desde el 41.
 - Plan de la 2.0 en [PLAN-2.0.md](PLAN-2.0.md); código cuando la 1.3 esté en la tienda.
@@ -36,7 +75,8 @@ El historial día a día (builds 2 a 21, pruebas, guiones) se quitó el 9-nov pa
 - **Rama `version-1.2`**: la 1.2 entera (último build 43); ya está dentro de `main` y de `version-1.3`. La 1.1 está
   en el commit `e56f45c` (build 30).
 - **Versiones en App Store Connect:**
-  - **1.0 (build 11):** el 7-nov se envió a revisión con la suscripción «Chirogra monthly» y su grupo. Apple la
+  - **1.0: APROBADA el 22-nov con el build 15** (aviso del usuario; el 15 ya trae el arreglo de iCloud de la 1.0.1, así
+    que la 1.0.1 sobra). Historia: el 7-nov se envió a revisión con la suscripción «Chirogra monthly» y su grupo. Apple la
     **rechazó** porque la descripción no tenía el enlace a las condiciones de uso (EULA). El 9-nov el usuario la
     **reenvió** con el **build 11** (en revisión esa noche): descripción completa con «Privacy Policy: …» y «Terms of Use: …» al final (en/es,
     iOS y macOS; texto en APP-STORE.md) y «Chirogra monthly» en el envío; **el plan de contadores NO va en la 1.0**.
@@ -322,17 +362,28 @@ tabla del principio. Se programa cuando la 1.3 esté en la tienda.
   (`Settings/SettingsCards.swift`).
 - **Pronunciación del nombre** (16-nov): **«Kairogra»**, porque es griego (χειρόγραφον). Dos testers de Userbrain no
   supieron cómo leerlo («Chiro…», «KyraGra», «TriRobra»).
-- **Ícono:** **χρ** (14-nov, rama `version-1.3`, **build 45** subido iOS y macOS): χ blanca y ρ azafrán (`#F2B33D`) sobre el
-  degradado índigo; archivo del usuario `AppIcon.icon` copiado tal cual a `App/AppIcon.icon`, una sola capa
-  `chirogra-N-icono.svg` con fondo, letras y brillo. Antes, la χ cursiva sola (12-nov, build 41) y la χ redonda con punto
-  (build 20). `LogoMark` dibuja lo mismo dentro de la app con `ChiGlyph` y `RhoGlyph` (`DesignSystem/ChiGlyph.swift`,
-  generado de los dos `<path>` del SVG: si cambia el icono, regenerarlo, no retocarlo a mano) y `Palette.logoRho`. La
-  bienvenida dibuja el contorno de la χ, luego el de la ρ, y las rellena. El de la web (`sitio/img/icono.png`, 256 px)
-  sale del `AppIcon.icns` de la compilación del Mac (`iconutil -c iconset`, `icon_128x128@2x.png`). Capturas de la guía
-  `bienvenida-es/en.jpg` rehechas con la χρ el 14-nov (ventana de 900×1040 fijada con `defaults write
-  com.chirogra.qa.<nombre> "NSWindow Frame SwiftUI.WindowGroup<ChirograUI.ChirograRootView>-1-AppWindow-1"
-  "300 0 900 1040 0 0 1920 1050 "`, porque `defaultSize` solo no bastó). Instalado en el iPhone y el Mac
-  (Producción) el 14-nov; el iPad no.
+- **Ícono:** **«Ecuación»** (27-nov, para la 1.4): la ecuación contable en tres bloques redondeados sobre azul marino
+  (`automatic-gradient` del `icon.json`): a la izquierda, alto, los activos (azafrán `#FFB84D`); a la derecha, arriba,
+  los pasivos (blanco) y abajo el capital (gris pizarra `#6B7686`). Archivo del usuario («chirogra Ecuacion.icon» del
+  escritorio) copiado tal cual a `App/AppIcon.icon` (capas `03`–`05`; `02-brillo` va oculta; CoreSVG avisa de un error
+  al compilar, por los filtros de sombra de los SVG, pero el icono sale bien). Antes: «chirogra pencils» (21-nov, build
+  64: lapicero y lápiz en χ con la ρ azafrán), la χρ de letra (14-nov, build 45), la χ cursiva (build 41) y la χ
+  redonda con punto (build 20). `LogoMark` y la bienvenida lo dibujan con `LogoGlyph` (`DesignSystem/LogoGlyph.swift`,
+  los tres `rect` de los SVG: si cambia el icono, volver a sacarlo de ahí, no retocarlo a mano) y `Palette.logoFill/
+  logoAssets/logoLiabilities/logoEquity` (el azul sacado del PNG que exporta `ictool`, arriba y abajo); la bienvenida
+  dibuja el contorno de los activos, luego el de los pasivos, luego el del capital, los rellena y al final llega la
+  sombra. **Desde el 30-nov el asistente también lleva los bloques** (pedido suyo): `AssistantMark` dibuja `LogoGlyph`
+  sin el fondo, activos en azafrán, pasivos en `Palette.brand` y capital en la marca al 50 % (el blanco no se ve sobre
+  el vidrio claro de la burbuja); `AssistantGlyph.swift` (los lápices) borrado; la guía dice «burbuja de los tres bloques». El de
+  la web (`sitio/img/icono.png`, 256 px) sale de `ictool` (el de `Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/`; el de
+  `Developer/usr/bin` no sabe `--export-image`: `ictool App/AppIcon.icon
+  --export-image --platform macOS --rendition Default --width 128 --height 128 --scale 2 --output-file …`). Capturas
+  de la guía `bienvenida-es/en.jpg` rehechas el 21-nov y el 27-nov con una copia de prueba del Mac (`-qa.alta 1
+  -qa.altaEstado TX -qa.altaZip 78702 -qa.tablaZip muestra -qa.altaCiudad Austin -qa.altaCiudadTasa 2`, `open -g` para
+  no quitarle el foco, `screencapture -l` de la ventana de 900 de ancho): ventana de 900×1040 fijada con
+  `defaults write com.chirogra.qa.<nombre> "NSWindow Frame SwiftUI.WindowGroup<SwiftUI._ConditionalContent<SwiftUI.ModifiedContent<ChirograUI.ChirograRootView, _SwiftData_SwiftUI.(unknown context at $26f90eaa8).PassthroughModelContainerViewModifier>, ChirograUI.StoreRecoveryView>>-1-AppWindow-1" "300 0 900 1040 0 0 3840 2130 "`
+  (la clave cambió con `StoreRecoveryView` y la pantalla del usuario ahora es 3840×2160 a 1x; mirar con `defaults read`
+  qué clave guarda la app), recorte de 600 px desde (150, 48), 936 de alto en español y 918 en inglés.
 - Gastos y Banca arrancan en el último mes con movimientos; la tarjeta de Gastos suma solo gastos. Método de pago según
   la cuenta (banco → débito/transferencia/cheque; tarjeta → tarjeta; caja → efectivo).
 - **Editar algo contabilizado = reversión + asiento nuevo** (DISEÑO §6.5). Una factura emitida sin cobros se edita así
@@ -350,6 +401,19 @@ tabla del principio. Se programa cuando la 1.3 esté en la tienda.
   lo pida.
 
 ## Lo aprendido (no repetir errores)
+
+- **Recorrido y listas (21-nov):** `.recorridoObjetivo(...)` va por dentro de `.masterRow(...)`; por fuera, la fila
+  elegida de la columna maestro perdía su fondo de Tinta (texto blanco sobre blanco). En el iPad la barra lateral solo es
+  objetivo si se ve (`RootView.sidebarVisible`): en vertical empieza escondida y su marco seguía ahí.
+- **`.id` en un `Form`/`List` (build 57):** `.recorridoObjetivo(...).id(...)` sobre una vista que da varias filas
+  (`ReceiptPickerButtons`) las junta en una sola; el objetivo va en una sola fila.
+- **iOS 27 y la barra de arriba (build 54):** el nombre de accesibilidad de los botones ya no está en la vista de UIKit
+  sino en un elemento dentro de `UIKitBarItemHost`; `Recorrido.marcoEnVentana` mira también `accessibilityElements`.
+- **Columnas maestro del iPad:** el título comparte fila con los botones de la barra; con «+ Texto» y «⋯» el sistema lo
+  corta o lo esconde. Regla: «+» solo si hay otro botón o la etiqueta es larga.
+- **Catálogo de textos:** `scripts/sync-strings.sh` solo compila iOS y marca «stale» los textos del Mac (y reordena
+  claves): para pocos textos nuevos, añadirlos con un script de Python que conserve el formato (`json.dumps(indent=2,
+  ensure_ascii=False, separators=(',', ' : '))`). En inglés, títulos de las tarjetas del recorrido en tipo oración.
 
 - **CloudKit en Producción es para siempre:** solo añadir (opcionales o con valor por defecto), **nunca renombrar** (con
   CloudKit Core Data se niega y la app se cierra al abrir; `originalName` no sirve), nunca reutilizar un nombre, ningún
@@ -430,18 +494,26 @@ las claves que lista como cambiadas en las dos ramas.
 
 - **Proyecto:** `project.yml` es la fuente; se regenera con `xcodegen` **en una copia** (scratchpad) y se copian al repo
   `project.pbxproj`, el esquema, `Info.plist` y los `.entitlements`, comparando antes con `diff`.
+- **Antes de subir:** `scripts/verificar.sh` (pruebas, iOS y Mac compilados, número de build igual en los dos sitios; ~3 min;
+  `--rapido` solo pruebas). GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - **Subir un build:** `CURRENT_PROJECT_VERSION` en `project.yml` **y** en el pbxproj (comprobar con xcodegen en una copia
   que coinciden); `MARKETING_VERSION` si cambia la versión. Desde un clon limpio del commit: `xcodebuild archive`
   (Release, `-destination 'generic/platform=iOS'` y luego `'generic/platform=macOS'`,
   `DEVELOPMENT_TEAM=4N9XEU7F4P -allowProvisioningUpdates`) y `xcodebuild -exportArchive -exportOptionsPlist <plist>
   -allowProvisioningUpdates` con `method` `app-store-connect`, `destination` `upload`, `teamID` 4N9XEU7F4P,
   `signingStyle` `automatic`. Usa la cuenta del usuario en Xcode. El usuario prefiere que se suba directamente.
+- **Entitlements y xcodegen:** `project.yml` no lleva `com.apple.developer.ubiquity-kvstore-identifier` (lo usan los
+  recorridos vistos y el uso libre); `xcodegen` lo quita de `App/Chirogra.entitlements`. En el clon de subida, después
+  de `xcodegen`, `git checkout App/Chirogra.entitlements` (build 52, 18-nov).
 - **StoreKit:** `App/Chirogra.storekit` en el esquema de Xcode: al ejecutar desde Xcode se compra de prueba. Fuera de
   Xcode, o con otro bundle id, la pantalla dice «Subscription Unavailable» (normal).
 - Equipo de firma `4N9XEU7F4P`, bundle id `com.chirogra.app`. iPhone 17 Pro Max `00008150-0005793E3EC0401C`; iPad Pro
   12,9″ (5.ª gen.) `00008103-001439A91E6B001E`.
 
 ### Comprobar en pantalla
+- **Pruebas de interfaz del repo (23-nov):** objetivo `PruebasInterfaz` (`UITests/FlujosTests.swift`, en `project.yml`
+  y en el esquema), `scripts/interfaz.sh` y un trabajo de GitHub Actions. Arrancan con `-qa.reiniciar 1 -qa.muestra 1`
+  (borra los libros y carga los de ejemplo, solo Debug). Las de abajo, de QA con capturas, siguen siendo temporales.
 - **Simulador** (iPhone/iPad): pruebas de interfaz temporales con un target `UITestsQA` añadido a `project.yml` +
   `xcodegen`, en una copia del repo en el scratchpad (**nunca commitear** `UITestsQA`, el cambio de `project.yml` ni el
   `.xcodeproj` regenerado). Las capturas horizontales salen giradas.

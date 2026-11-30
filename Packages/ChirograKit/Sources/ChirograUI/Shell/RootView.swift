@@ -8,6 +8,8 @@ import TipKit
 /// Secciones de navegación del canvas (DISEÑO §7.1).
 enum AppSection: String, Hashable, CaseIterable, Identifiable {
     case home, sales, expenses, banking, reports, accounting, taxes, settings
+    /// 1.4: la agenda (`AgendaView`), en «Negocio» después de Ventas (canvas «Chirogra 1.4», `Sidebar`).
+    case agenda
     /// Panel de clientes del plan para contadores (`ClientsView`): primera entrada de la barra lateral, fuera de los grupos.
     case clients
 
@@ -19,6 +21,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
         case .clients: String(localized: "clients.title", defaultValue: "Clientes")
         case .home: String(localized: "Inicio")
         case .sales: String(localized: "Ventas")
+        case .agenda: String(localized: "Agenda")
         case .expenses: String(localized: "Gastos")
         case .banking: String(localized: "Banca")
         case .reports: String(localized: "Reportes")
@@ -32,6 +35,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .sales: "doc.text"
+        case .agenda: "calendar"
         case .expenses: "wallet.bifold"
         case .banking: "building.columns"
         case .reports: "chart.bar"
@@ -43,7 +47,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
     }
 
     /// Grupo «Negocio» de la barra lateral (canvas `Sidebar`).
-    static let business: [AppSection] = [.home, .sales, .expenses, .banking, .reports]
+    static let business: [AppSection] = [.home, .sales, .agenda, .expenses, .banking, .reports]
     /// Grupo «Libros» de la barra lateral.
     static let books: [AppSection] = [.accounting, .taxes, .settings]
     // Pestañas del iPhone: Inicio, las que elija el usuario (por defecto Ventas · Gastos · Banca, decisión del 2-nov) y
@@ -54,6 +58,7 @@ enum AppSection: String, Hashable, CaseIterable, Identifiable {
         switch self {
         case .home: HomeView()
         case .sales: SalesView()
+        case .agenda: AgendaView()
         case .expenses: ExpensesView()
         case .banking: BankingView()
         case .reports: ReportsView()
@@ -266,9 +271,9 @@ public struct ChirograRootView: View {
             Button("Aceptar", role: .cancel) {}
         } message: { info in
             if info.companyName.isEmpty {
-                Text("Tus libros son ahora los de la copia del \(info.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("Tus libros son ahora los de la copia del \(info.createdAt.shortDateTime)")
             } else {
-                Text("Los libros de «\(info.companyName)» son ahora los de la copia del \(info.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("Los libros de «\(info.companyName)» son ahora los de la copia del \(info.createdAt.shortDateTime)")
             }
         }
         .tint(Palette.brand)
@@ -398,6 +403,8 @@ struct AppShell: View {
     #else
     @State private var tab: String = Self.homeTab
     #endif
+    /// Recorrido guiado de la primera vez en cada pestaña del iPhone (`Recorrido`).
+    @State private var recorrido = Recorrido()
     /// Pestañas del iPhone entre Inicio y «Más», elegidas en este aparato (`PhoneShortcuts`, «Más › Personalizar»).
     @AppStorage(PhoneShortcuts.tabsKey) private var phoneTabsRaw = PhoneShortcuts.defaultTabsRaw
     private static let homeTab = "home"
@@ -409,6 +416,8 @@ struct AppShell: View {
     @State private var selection: SidebarItem = .section(.home)
     #endif
     @State private var query = ""
+    /// El desplazamiento de la barra lateral, que se rehace con cada página (`Sidebar.scrollOffset`).
+    @State private var sidebarOffset: CGFloat = 0
     /// Cambios sin guardar del editor de la columna de detalle: antes de cambiar de pantalla se pregunta.
     @State private var unsavedChanges = UnsavedChanges()
     @State private var pendingSelection: SidebarItem?
@@ -442,11 +451,26 @@ struct AppShell: View {
     var body: some View {
         Group {
             #if os(iOS)
-            if sizeClass == .compact { tabs } else { split }
+            if sizeClass == .compact { tabs } else { splitConRecorrido }
             #else
+            // El Mac no tiene el recorrido de la primera vez por secciones; sí el tutorial de seguir (1.4), que empieza
+            // Inicio al aparecer.
             split
+                .environment(recorrido)
+                .overlay { RecorridoOverlay().environment(recorrido) }
+                // «Aprende haciendo» (Ajustes): a Inicio, que lo empieza.
+                .onChange(of: recorrido.pedidoInicio) {
+                    if selection == .section(.home) { recorrido.empezarGuiadoSiHaceFalta() } else { show(.section(.home)) }
+                }
             #endif
         }
+        // 1.4: los avisos de las citas de la empresa activa, siempre al día.
+        .background { AppointmentReminderScheduler() }
+        // 1.4: el resumen diario de la campana (si está encendido en Ajustes › Avisos) y qué hacer al tocar una notificación.
+        .background { NoticeDigestScheduler() }
+        // 1.4: el asistente en el iPhone (hoja, con la burbuja sobre la barra de pestañas). En el iPad y el Mac va en
+        // la columna de detalle (`detailColumn`), donde el inspector y la burbuja se colocan bien.
+        .modifier(AssistantPresentation(compact: true, enabled: isCompactLayout))
         // Cambiar de empresa con un editor sin guardar pregunta antes, como cambiar de pantalla (`CompanyHub.select`).
         .onAppear { companyHub.unsavedChanges = unsavedChanges }
         // Panel de clientes: al arrancar, la ruta de un pendiente y «Todos los clientes» (`ClientsRouter`).
@@ -488,6 +512,14 @@ struct AppShell: View {
     }
 
     private var panelAvailable: Bool { ClientsRouter.isAvailable(companies: allCompanies) }
+
+    private var isCompactLayout: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
 
     /// iPhone: 5 pestañas (Inicio · Ventas · Gastos · Banca · Más), como el canvas. Con el panel de clientes, al abrir la
     /// app se ve el panel; al elegir un cliente, sus pestañas (canvas `iPhoneEntrada`).
@@ -542,7 +574,56 @@ struct AppShell: View {
         }
     }
 
+    /// Las pestañas con el recorrido de la primera vez encima (oscurece también la barra de abajo).
+    #if os(iOS)
+    /// iPad a pantalla completa: el recorrido de la primera vez de cada sección (build 60, pedido del usuario del
+    /// 21-nov), encima de todo (también de la barra lateral). Empieza al entrar en la sección.
+    private var splitConRecorrido: some View {
+        split
+            .environment(recorrido)
+            .overlay { RecorridoOverlay().environment(recorrido) }
+            .onChange(of: selection, initial: true) {
+                recorrido.esIPad = true
+                recorrido.empezarSiHaceFalta(Self.recorridoIPad(selection))
+            }
+            // «Ver el recorrido otra vez» (en Ajustes): a Inicio, que lo empieza.
+            .onChange(of: recorrido.pedidoInicio) {
+                if selection == .section(.home) { recorrido.empezarSiHaceFalta(.padHome) } else { show(.section(.home)) }
+            }
+    }
+
+    /// La sección del iPad que tiene recorrido. Solo la página principal de cada una (Facturas, Gastos, Cuentas): las
+    /// demás no tienen lo que ilumina.
+    private static func recorridoIPad(_ item: SidebarItem) -> RecorridoID? {
+        switch item {
+        case .section(.home): .padHome
+        case .section(.sales), .sales(.invoices): .padSales
+        case .section(.expenses), .expenses(.expenses): .padExpenses
+        case .section(.banking), .banking(.accounts): .padBanking
+        case .section(.reports), .report: .padReports
+        default: nil
+        }
+    }
+    #endif
+
     private var tabView: some View {
+        tabViewBase
+            .environment(recorrido)
+            .overlay { RecorridoOverlay().environment(recorrido) }
+            .onChange(of: tab, initial: true) {
+                recorrido.esIPad = false
+                recorrido.empezarSiHaceFalta(RecorridoID(tab: tab))
+            }
+            // «Ver el recorrido otra vez» (en Más): a Inicio, que lo empieza al cambiar de pestaña.
+            .onChange(of: recorrido.pedidoInicio) {
+                if tab == Self.homeTab { recorrido.empezarSiHaceFalta(.home) } else { tab = Self.homeTab }
+            }
+            // Si el sistema deja reservado el sitio del teclado sin teclado a la vista, la lista de Ventas se cortaba a
+            // media pantalla (tester de Beta Family, 18-nov, iOS 26.7.1; no reproducido en el simulador).
+            .ignoringStaleKeyboardSpace()
+    }
+
+    private var tabViewBase: some View {
         TabView(selection: $tab) {
             Tab(AppSection.home.title, systemImage: AppSection.home.systemImage, value: Self.homeTab) {
                 NavigationStack {
@@ -642,13 +723,25 @@ struct AppShell: View {
         })
     }
 
+    /// La barra lateral se ve: en horizontal, salvo que se haya cerrado; en vertical, solo abierta a mano.
+    private var sidebarVisible: Bool {
+        #if os(iOS)
+        isPortrait ? columnVisibility == .all : columnVisibility != .detailOnly
+        #else
+        true
+        #endif
+    }
+
     private var sidebar: some View {
-        Sidebar(selection: sidebarSelection, query: $query)
+        Sidebar(selection: sidebarSelection, query: $query, scrollOffset: $sidebarOffset)
             #if os(macOS)
             .navigationSplitViewColumnWidth(min: 220, ideal: 220, max: 280)
             #else
             // Solo en iOS: en el Mac, quitar el título de la barra lateral la dejaba en ~144 pt.
             .toolbar(removing: .title)
+            // El recorrido del iPad la ilumina entera («Todas las secciones»), solo si está a la vista: en vertical
+            // empieza escondida y su hueco iluminaba el contenido de debajo.
+            .recorridoObjetivo("pad.sidebar", si: sidebarVisible)
             // Después de `.toolbar(removing:)`: antes de él no llegaba a la vista dividida, y la barra medía 320 pt
             // con dos columnas y 280 con tres (cambiaba de ancho al pasar de Inicio a Ventas). Con 280, el detalle
             // de Ventas en un iPad de 13" en horizontal sigue por encima del umbral de `isDetailNarrow`.
@@ -661,6 +754,8 @@ struct AppShell: View {
         NavigationStack {
             if isSearching { SearchResultsView(query: query) } else { content() }
         }
+        // 1.4: la burbuja abajo a la derecha del detalle y el asistente en el panel de la derecha.
+        .modifier(AssistantPresentation(compact: false, enabled: !isCompactLayout))
         #if os(iOS)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
         .safeAreaInset(edge: .top, spacing: 0) { SyncErrorBanner() }
@@ -694,6 +789,22 @@ struct AppShell: View {
 
     @ViewBuilder
     private var listColumns: some View {
+        #if os(iOS)
+        // iPad: la lista en una tarjeta dentro del contenido, como Inicio (`MasterCardPage`, pedido del 21-nov).
+        if let page = masterPage {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                sidebar
+            } detail: {
+                detailColumn { MasterCardPage(page: page, selection: $masterSelection) }
+            }
+        } else {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                sidebar
+            } detail: {
+                detailColumn { SyncAwareContent(title: selection.section.title) { selection.destination } }
+            }
+        }
+        #else
         if let page = masterPage {
             NavigationSplitView(columnVisibility: masterVisibility) {
                 sidebar
@@ -712,6 +823,7 @@ struct AppShell: View {
                 detailColumn { SyncAwareContent(title: selection.section.title) { selection.destination } }
             }
         }
+        #endif
     }
 
     private var split: some View {
@@ -796,12 +908,6 @@ struct MoreView: View {
     @AppStorage("appLockEnabled") private var appLockEnabled = false
     /// «Abrir Impuestos» de la pista de arriba.
     @State private var showingTaxes = false
-    @State private var showingCustomizeTabs = false
-    /// Las dos pistas de arriba de Más, de una en una: primero la de la barra, luego la de Impuestos.
-    @State private var moreTips = TipGroup(.ordered) {
-        CustomizeTabsTip()
-        TaxesTip()
-    }
     /// Panel de clientes: «Cerrar periodo…».
     @State private var showingClose = false
     /// Panel de clientes: Ventas o Banca cuando el usuario las quitó de la barra (las empuja «Más»).
@@ -816,120 +922,167 @@ struct MoreView: View {
     @State private var showingJournal = UserDefaults.standard.bool(forKey: "qa.diario")
     #endif
 
+    /// El recorrido de la primera vez baja hasta lo que ilumina («Pestañas») y se repite desde Ayuda.
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
+
     var body: some View {
-        List {
-            // Pistas de una sola vez, de una en una: la barra se puede cambiar; Impuestos queda abajo, después de Reportes.
-            Section {
-                if let tip = moreTips.currentTip as? CustomizeTabsTip {
-                    InlineTip(tip: tip) { _ in
-                        tip.invalidate(reason: .actionPerformed)
-                        showingCustomizeTabs = true
-                    }
-                } else if let tip = moreTips.currentTip as? TaxesTip {
-                    InlineTip(tip: tip) { _ in
-                        tip.invalidate(reason: .actionPerformed)
-                        showingTaxes = true
-                    }
-                }
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
-            let favorites = PhoneShortcuts.decode(favoritesRaw)
-            if !favorites.isEmpty {
-                Section(title: "Favoritos") {
-                    ForEach(favorites) { tool in
-                        MoreRow(title: tool.title, systemImage: tool.systemImage, color: tool.color, tool: tool) { tool.destination }
-                    }
-                }
-            }
-
-            if let company = companies.first {
+        ScrollViewReader { proxy in
+            List {
+                // Pista de una sola vez: Impuestos queda abajo, después de Reportes. (Lo de personalizar la barra lo enseña
+                // el recorrido de la primera vez, `RecorridoID.more`.)
                 Section {
-                    companyRow(company)
-                    // Varias empresas: la lista con lo pendiente de cada una, cambiar, añadir, archivar y borrar.
-                    MoreRow(title: String(localized: "Empresas"), value: "\(allCompanies.filter { !$0.isArchived }.count)",
-                            systemImage: "building.2", color: Palette.orange, tool: .companies) { CompaniesView() }
-                }
-            }
-
-            Section(title: "Reportes") {
-                ForEach(ReportsView.Kind.allCases) { kind in
-                    MoreRow(title: kind.fullTitle, systemImage: kind.moreSymbol, color: kind.moreColor, tool: .report(kind)) { ReportsView(fixedKind: kind) }
-                }
-            }
-
-            // Impuestos antes que Contabilidad (decisión del usuario, 6-nov): el sales tax es de todos los meses y al
-            // fondo de «Más» no se encontraba.
-            Section {
-                MoreRow(title: String(localized: "Resumen"), value: taxSubtitle, valueColor: taxOwed > 0 ? Palette.warning : Palette.ink2,
-                        systemImage: "percent", color: Palette.red, tool: .taxes) { TaxesView() }
-                MoreRow(title: String(localized: "Tasas"), value: String(localized: "\(rates.count) activas"),
-                        systemImage: "list.number", color: Palette.pink, tool: .taxRates) { TaxesView(tab: .rates) }
-                // Fase 2 (canvas `Mas`): deducibles por línea del Schedule C / 1120-S (`Taxes/DeductionsView.swift`).
-                MoreRow(title: String(localized: "Deducibles"), systemImage: "dollarsign", color: Palette.green, tool: .deductions) { TaxesView(tab: .deductions) }
-            } header: {
-                SectionLabel(text: String(localized: "Impuestos"))
-            } footer: {
-                Text("Tasas y declaración del sales tax: lo que cobras a tus clientes y le pagas al estado.")
-            }
-
-            Section(title: "Contabilidad") {
-                MoreRow(title: String(localized: "Plan de cuentas"), value: String(localized: "\(accounts.filter { !$0.isArchived }.count) cuentas"),
-                        systemImage: "list.bullet.indent", color: Palette.indigo, tool: .chartOfAccounts) { ChartOfAccountsView() }
-                MoreRow(title: String(localized: "Asientos de diario"), value: String(localized: "\(entriesThisMonth) este mes"),
-                        systemImage: "doc.plaintext", color: Palette.blue, tool: .journal) { JournalListView() }
-                MoreRow(title: String(localized: "Libro mayor"), value: String(localized: "Por cuenta"),
-                        systemImage: "book.closed", color: Palette.teal, tool: .ledger) { LedgerAccountPickerView() }
-                MoreRow(title: String(localized: "Cierre de periodo"), value: closeSubtitle,
-                        systemImage: "lock", color: Palette.gray, tool: .periodClose) { PeriodCloseView() }
-                MoreRow(title: String(localized: "Bitácora de cambios"), systemImage: "clock.arrow.circlepath", color: Palette.orange, tool: .auditLog) { AuditLogView() }
-            }
-
-            Section(title: "Ajustes") {
-                if let company = companies.first {
-                    MoreRow(title: String(localized: "Perfil de la empresa"), systemImage: "building.2", color: Palette.gray) {
-                        CompanyProfileView(company: company)
+                    if recorrido?.vistos.contains(.more) ?? true {
+                        InlineTip(tip: TaxesTip()) { _ in
+                            TaxesTip().invalidate(reason: .actionPerformed)
+                            showingTaxes = true
+                        }
                     }
-                    // Canvas `AjustesPlantilla` (se abre desde «Más»).
-                    MoreRow(title: String(localized: "Plantilla de factura"), value: company.invoiceAccent?.title,
-                            systemImage: "doc.richtext", color: Palette.indigo) { InvoiceTemplateView(company: company) }
-                    MoreRow(title: String(localized: "Moneda y formatos"), value: company.currencyCode,
-                            systemImage: "dollarsign", color: Palette.green) { FormatsView(company: company) }
                 }
-                MoreRow(title: String(localized: "iCloud y copias"),
-                        value: iCloudSyncEnabled ? String(localized: "Activado") : String(localized: "Desactivado"),
-                        systemImage: "icloud", color: Palette.teal) { ICloudAndBackupsView() }
-                MoreRow(title: String(localized: "Seguridad"),
-                        value: appLockEnabled ? String(localized: "Face ID") : String(localized: "Desactivado"),
-                        systemImage: "faceid", color: Palette.red) { SecurityView() }
-            }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
 
-            #if os(iOS)
-            // Pestañas y favoritos a elección (decisión del usuario del 12-nov), guardados en este aparato.
-            Section {
-                MoreRow(title: String(localized: "Pestañas"), value: tabsSummary,
-                        systemImage: "dock.rectangle", color: Palette.brand) { CustomizeTabsView() }
-                MoreRow(title: String(localized: "Favoritos"),
-                        value: favoritesCount == 0 ? String(localized: "Ninguno") : "\(favoritesCount)",
-                        systemImage: "star.fill", color: Palette.yellow) { CustomizeFavoritesView() }
-            } header: {
-                SectionLabel(text: String(localized: "Personalizar"))
-            } footer: {
-                Text("Elige qué herramientas van en la barra de abajo y cuáles salen arriba en Más.")
-            }
-            #endif
+                let favorites = PhoneShortcuts.decode(favoritesRaw)
+                if !favorites.isEmpty {
+                    Section(title: "Favoritos") {
+                        ForEach(favorites) { tool in
+                            MoreRow(title: tool.title, systemImage: tool.systemImage, color: tool.color, tool: tool) { tool.destination }
+                        }
+                    }
+                }
 
-            Section(title: "Ayuda") { GuideLinkRow() }
+                if let company = companies.first {
+                    Section {
+                        companyRow(company).recorridoObjetivo("more.company").id("more.company")
+                        // Varias empresas: la lista con lo pendiente de cada una, cambiar, añadir, archivar y borrar.
+                        MoreRow(title: String(localized: "Empresas"), value: "\(allCompanies.filter { !$0.isArchived }.count)",
+                                systemImage: "building.2", color: Palette.orange, tool: .companies) { CompaniesView() }
+                    }
+                }
+
+                Section(title: "Reportes") {
+                    ForEach(ReportsView.Kind.allCases) { kind in
+                        MoreRow(title: kind.fullTitle, systemImage: kind.moreSymbol, color: kind.moreColor, tool: .report(kind)) { ReportsView(fixedKind: kind) }
+                            .recorridoObjetivo(kind == ReportsView.Kind.allCases.first ? "more.reports" : "more.report")
+                            .id(kind == ReportsView.Kind.allCases.first ? "more.reports" : kind.id)
+                    }
+                }
+
+                // Impuestos antes que Contabilidad (decisión del usuario, 6-nov): el sales tax es de todos los meses y al
+                // fondo de «Más» no se encontraba.
+                Section {
+                    MoreRow(title: String(localized: "Resumen"), value: taxSubtitle, valueColor: taxOwed > 0 ? Palette.warning : Palette.ink2,
+                            systemImage: "percent", color: Palette.red, tool: .taxes) { TaxesView() }
+                        .recorridoObjetivo("more.taxes").id("more.taxes")
+                    MoreRow(title: String(localized: "Tasas"), value: String(localized: "\(rates.count) activas"),
+                            systemImage: "list.number", color: Palette.pink, tool: .taxRates) { TaxesView(tab: .rates) }
+                    // Fase 2 (canvas `Mas`): deducibles por línea del Schedule C / 1120-S (`Taxes/DeductionsView.swift`).
+                    MoreRow(title: String(localized: "Deducibles"), systemImage: "dollarsign", color: Palette.green, tool: .deductions) { TaxesView(tab: .deductions) }
+                } header: {
+                    SectionLabel(text: String(localized: "Impuestos"))
+                } footer: {
+                    Text("Tasas y declaración del sales tax: lo que cobras a tus clientes y le pagas al estado.")
+                }
+
+                Section(title: "Contabilidad") {
+                    MoreRow(title: String(localized: "Plan de cuentas"), value: String(localized: "\(accounts.filter { !$0.isArchived }.count) cuentas"),
+                            systemImage: "list.bullet.indent", color: Palette.indigo, tool: .chartOfAccounts) { ChartOfAccountsView() }
+                        .recorridoObjetivo("more.accounting").id("more.accounting")
+                    MoreRow(title: String(localized: "Asientos de diario"), value: String(localized: "\(entriesThisMonth) este mes"),
+                            systemImage: "doc.plaintext", color: Palette.blue, tool: .journal) { JournalListView() }
+                    MoreRow(title: String(localized: "Libro mayor"), value: String(localized: "Por cuenta"),
+                            systemImage: "book.closed", color: Palette.teal, tool: .ledger) { LedgerAccountPickerView() }
+                    MoreRow(title: String(localized: "Cierre de periodo"), value: closeSubtitle,
+                            systemImage: "lock", color: Palette.gray, tool: .periodClose) { PeriodCloseView() }
+                    MoreRow(title: String(localized: "Bitácora de cambios"), systemImage: "clock.arrow.circlepath", color: Palette.orange, tool: .auditLog) { AuditLogView() }
+                }
+
+                Section(title: "Ajustes") {
+                    if let company = companies.first {
+                        MoreRow(title: String(localized: "Perfil de la empresa"), systemImage: "building.2", color: Palette.gray) {
+                            CompanyProfileView(company: company)
+                        }
+                        .recorridoObjetivo("more.settings").id("more.settings")
+                        // Canvas `AjustesPlantilla` (se abre desde «Más»).
+                        MoreRow(title: String(localized: "Plantilla de factura"), value: company.invoiceAccent?.title,
+                                systemImage: "doc.richtext", color: Palette.indigo) { InvoiceTemplateView(company: company) }
+                        MoreRow(title: String(localized: "Moneda y formatos"), value: company.currencyCode,
+                                systemImage: "dollarsign", color: Palette.green) { FormatsView(company: company) }
+                    }
+                    MoreRow(title: String(localized: "iCloud y copias"),
+                            value: iCloudSyncEnabled ? String(localized: "Activado") : String(localized: "Desactivado"),
+                            systemImage: "icloud", color: Palette.teal) { ICloudAndBackupsView() }
+                    MoreRow(title: String(localized: "Seguridad"),
+                            value: appLockEnabled ? String(localized: "Face ID") : String(localized: "Desactivado"),
+                            systemImage: "faceid", color: Palette.red) { SecurityView() }
+                        .recorridoObjetivo("more.security").id("more.security")
+                }
+
+                #if os(iOS)
+                // Pestañas y favoritos a elección (decisión del usuario del 12-nov), guardados en este aparato.
+                Section {
+                    MoreRow(title: String(localized: "Pestañas"), value: tabsSummary,
+                            systemImage: "dock.rectangle", color: Palette.brand) { CustomizeTabsView() }
+                        .recorridoObjetivo("more.tabs")
+                        .id("more.tabs")
+                    MoreRow(title: String(localized: "Favoritos"),
+                            value: favoritesCount == 0 ? String(localized: "Ninguno") : "\(favoritesCount)",
+                            systemImage: "star.fill", color: Palette.yellow) { CustomizeFavoritesView() }
+                } header: {
+                    SectionLabel(text: String(localized: "Personalizar"))
+                } footer: {
+                    Text("Elige qué herramientas van en la barra de abajo y cuáles salen arriba en Más.")
+                }
+                #endif
+
+                Section {
+                    GuideLinkRow()
+                    if let recorrido {
+                        // Vuelve a Inicio con su recorrido; las demás pestañas lo enseñan otra vez al abrirlas.
+                        Button { recorrido.repetirTodo() } label: {
+                            HStack(spacing: 12) {
+                                IconTile(systemImage: "hand.point.up.left", foreground: Palette.brand)
+                                Text("Ver el recorrido otra vez").foregroundStyle(Palette.ink)
+                                Spacer(minLength: 8)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // 1.4: el tutorial de seguir (cliente, factura, gasto e impuestos haciéndolos de verdad).
+                        Button { recorrido.repetirGuiado() } label: {
+                            HStack(spacing: 12) {
+                                IconTile(systemImage: "hand.tap", foreground: Palette.brand)
+                                Text("Aprende haciendo").foregroundStyle(Palette.ink)
+                                Spacer(minLength: 8)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // «Tutorial completo»: al encenderlo va a Inicio y empieza; después, cada pantalla al abrirla.
+                        Toggle(isOn: Binding(get: { recorrido.aFondo },
+                                             set: { $0 ? recorrido.activarAFondo() : recorrido.apagarAFondo() })) {
+                            HStack(spacing: 12) {
+                                IconTile(systemImage: "graduationcap", foreground: Palette.brand)
+                                Text("Tutorial completo").foregroundStyle(Palette.ink)
+                            }
+                        }
+                        .tint(Palette.green)
+                        .recorridoObjetivo("more.help").id("more.help")
+                    }
+                } header: {
+                    SectionLabel(text: String(localized: "Ayuda"))
+                } footer: {
+                    if recorrido != nil {
+                        Text("Con el tutorial completo, cada pantalla te explica todos sus botones la primera vez que la abres.")
+                    }
+                }
+            }
+            .listRowBackground(Palette.surface)
+            .siguiendoRecorrido(proxy)
         }
-        .listRowBackground(Palette.surface)
         .screenBackground()
         .navigationTitle("Más")
         .headerTitle()
         .stableDestination(isPresented: $showingTaxes) { TaxesView() }
-        #if os(iOS)
-        .stableDestination(isPresented: $showingCustomizeTabs) { CustomizeTabsView() }
-        #endif
         .stableDestination(isPresented: $showingClose) { PeriodCloseView() }
         .stableDestination(isPresented: Binding(get: { routedTool != nil }, set: { if !$0 { routedTool = nil } })) {
             routedTool?.destination

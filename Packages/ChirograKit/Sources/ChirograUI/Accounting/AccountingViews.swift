@@ -98,6 +98,12 @@ struct ChartOfAccountsView: View {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
         let text = query.trimmingCharacters(in: .whitespaces)
         List {
+            // La búsqueda sin coincidencias, como en las demás listas (repaso visual, build 56).
+            if !text.isEmpty, !accounts.contains(where: { (showArchived || !$0.isArchived)
+                && ($0.code.localizedStandardContains(text) || $0.name.localizedStandardContains(text)) }) {
+                NoResultsView(message: String(localized: "Ninguna cuenta coincide con la búsqueda.")) { query = "" }
+                    .listRowBackground(Color.clear)
+            }
             ForEach(AccountType.allCases, id: \.self) { type in
                 let rows = accounts.filter {
                     $0.type == type && (showArchived || !$0.isArchived)
@@ -133,11 +139,14 @@ struct ChartOfAccountsView: View {
                                 .accessibilityElement(children: .combine)
                                 }
                             }
+                            // Ícono y texto, como el menú contextual; «Editar» en índigo, la secundaria (repaso visual, build 56).
                             .swipeActions {
                                 if !account.isSystem {
-                                    Button(account.isArchived ? "Restaurar" : "Archivar") { account.isArchived.toggle() }
+                                    Button(account.isArchived ? "Restaurar" : "Archivar",
+                                           systemImage: account.isArchived ? "arrow.uturn.backward" : "archivebox") { account.isArchived.toggle() }
+                                        .tint(Palette.gray)
                                 }
-                                Button("Editar") { editing = account }.tint(Palette.blue)
+                                Button("Editar", systemImage: "pencil") { editing = account }.tint(Palette.indigo)
                             }
                             .contextMenu {
                                 Button("Editar…", systemImage: "pencil") { editing = account }
@@ -224,7 +233,7 @@ struct JournalListView: View {
             if entries.isEmpty {
                 EmptyStateView(guide: .journal) { showingEditor = true }
             } else if shown.isEmpty {
-                Text("Ningún asiento coincide").foregroundStyle(Palette.ink2).frame(maxWidth: .infinity)
+                NoResultsView(message: String(localized: "Ningún asiento coincide con el filtro.")) { filter = .all }
                     .listRowBackground(Color.clear)
             }
             Section {
@@ -269,7 +278,7 @@ struct JournalEntryRow: View {
             VStack(alignment: dynamicTypeSize.amountAlignment, spacing: 3) {
                 Text(entry.totalDebits.money).monospacedDigit().foregroundStyle(Palette.ink)
                 if entry.source == .accountantAdjustment {
-                    StatusChip(text: String(localized: "Del contador"), foreground: Palette.info, compact: true, dot: Palette.info)
+                    StatusChip(text: String(localized: "Del contador"), foreground: Palette.info, compact: true, dot: Palette.blue)
                 }
                 if entry.isReversed || entry.reversesEntryID != nil {
                     StatusChip(text: entry.isReversed ? String(localized: "Revertido") : String(localized: "Reversión"),
@@ -297,6 +306,7 @@ extension EntrySource {
         case .bankDeposit: String(localized: "Depósito")
         case .transfer: String(localized: "Transferencia")
         case .accountantAdjustment: String(localized: "Ajuste del contador")
+        case .estimatedTax: String(localized: "Impuesto estimado")
         }
     }
 }
@@ -793,8 +803,8 @@ struct JournalEntryEditorView: View {
             Text("#").frame(width: 22, alignment: .leading)
             Text("Cuenta").frame(maxWidth: .infinity, alignment: .leading)
             Text("Descripción").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Débito").frame(width: amountWidth, alignment: .trailing)
-            Text("Crédito").frame(width: amountWidth, alignment: .trailing)
+            Text("Débito").amountColumn(amountWidth)
+            Text("Crédito").amountColumn(amountWidth)
             Color.clear.frame(width: Metrics.target, height: 1)
         } rows: {
             ForEach(Array($lines.enumerated()), id: \.element.id) { index, $line in
@@ -828,8 +838,8 @@ struct JournalEntryEditorView: View {
                     .frame(minHeight: Metrics.target)
                 Spacer()
                 Text("Totales").fontWeight(.semibold).foregroundStyle(Palette.ink2)
-                Text(typedDebits.money).fontWeight(.bold).frame(width: amountWidth, alignment: .trailing)
-                Text(typedCredits.money).fontWeight(.bold).frame(width: amountWidth, alignment: .trailing)
+                Text(typedDebits.money).fontWeight(.bold).amountColumn(amountWidth)
+                Text(typedCredits.money).fontWeight(.bold).amountColumn(amountWidth)
                 Color.clear.frame(width: Metrics.target, height: 1)
             }
             .background(Palette.surface)
@@ -968,13 +978,10 @@ struct JournalEntryDetailView: View {
             .monospacedDigit()
         } else {
             HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).fontWeight(bold ? .semibold : .regular)
-                    if !memo.isEmpty { Text(memo).font(.footnote).foregroundStyle(Palette.ink2) }
-                }
+                TituloConDetalle(title: title, detail: memo, titleWeight: bold ? .semibold : .regular)
                 Spacer()
-                Text(debit > 0 ? debit.money : "").frame(width: columnWidth, alignment: .trailing)
-                Text(credit > 0 ? credit.money : "").frame(width: columnWidth, alignment: .trailing)
+                Text(debit > 0 ? debit.money : "").amountColumn(columnWidth)
+                Text(credit > 0 ? credit.money : "").amountColumn(columnWidth)
             }
             .fontWeight(bold ? .semibold : .regular)
             .monospacedDigit()
@@ -1025,8 +1032,8 @@ struct JournalEntryDetailView: View {
                     Text("Cuenta")
                     Spacer()
                     if !dynamicTypeSize.isAccessibilitySize {
-                        Text("Debe").frame(width: columnWidth, alignment: .trailing)
-                        Text("Haber").frame(width: columnWidth, alignment: .trailing)
+                        Text("Debe").amountColumn(columnWidth)
+                        Text("Haber").amountColumn(columnWidth)
                     }
                 }
                 .font(.label).foregroundStyle(Palette.ink2).textCase(nil)
@@ -1042,6 +1049,7 @@ struct JournalEntryDetailView: View {
         }
         .formStyle(.grouped)
         .screenBackground()
+        .readableDetailWidth()
         .navigationTitle("Asiento #\(entry.number)")
         .inlineTitle()
         .confirmationDialog("¿Revertir este asiento?", isPresented: $confirming, titleVisibility: .visible) {
@@ -1388,9 +1396,9 @@ struct LedgerTable: View {
             Text("Fecha").frame(width: dateWidth, alignment: .leading)
             Text("Tipo").frame(width: kindWidth, alignment: .leading)
             Text("Detalle").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Débito").frame(width: amountWidth, alignment: .trailing)
-            Text("Crédito").frame(width: amountWidth, alignment: .trailing)
-            Text("Saldo").frame(width: amountWidth, alignment: .trailing)
+            Text("Débito").amountColumn(amountWidth)
+            Text("Crédito").amountColumn(amountWidth)
+            Text("Saldo").amountColumn(amountWidth)
         } rows: {
             row(date: from?.dayMonth ?? "—", kind: "—", detail: String(localized: "Saldo inicial"), debit: "", credit: "",
                 balance: ledger.openingBalance.money)
@@ -1420,9 +1428,9 @@ struct LedgerTable: View {
             Text(date).foregroundStyle(Palette.ink2).frame(width: dateWidth, alignment: .leading)
             Text(kind).foregroundStyle(Palette.ink2).lineLimit(1).frame(width: kindWidth, alignment: .leading)
             Text(detail).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Text(debit).frame(width: amountWidth, alignment: .trailing)
-            Text(credit).frame(width: amountWidth, alignment: .trailing)
-            Text(balance).frame(width: amountWidth, alignment: .trailing)
+            Text(debit).amountColumn(amountWidth)
+            Text(credit).amountColumn(amountWidth)
+            Text(balance).amountColumn(amountWidth)
         }
     }
 }

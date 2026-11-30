@@ -4,12 +4,13 @@ import SwiftData
 import SwiftUI
 
 /// Impuestos.
-/// - iPhone (y la columna estrecha del iPad): tablero `Impuestos`. Subtítulo con el trimestre (menú), segmentado
+/// - iPhone (y la columna estrecha del iPad): tablero `Impuestos`. Subtítulo con el periodo (menú), segmentado
 ///   Resumen · Tasas; en Resumen, la tarjeta «Impuesto sobre ventas por pagar» con la hoja de calendario «Declarar y
 ///   pagar» y «Registrar pago de impuesto», y el desglose como grupo de filas; en Tasas, la lista con «Nueva tasa» en
 ///   Tinta, su pie gris y el periodo de declaración de cada agencia.
 /// - iPad y Mac: `MacImpuestos`: cuatro cajas de cifras, la tabla de tasas con cebra y los pagos a la agencia. En el
-///   Mac, además, el inspector de la derecha con la tasa elegida en la tabla y la declaración del trimestre.
+///   Mac, además, el inspector de la derecha con la tasa elegida en la tabla y la declaración del periodo.
+/// El periodo (mes, trimestre o año) es el de declaración de la agencia (`SalesTaxShownPeriod`).
 /// En Tasas (iPhone) y en la caja «Facturas nuevas» (iPad y Mac): el impuesto predeterminado de la empresa, «Precios con
 /// impuesto incluido» y el origen de las ventas. Cada tasa se edita («Editar tasa…»; las facturas emitidas no cambian).
 /// Fase 2 (1.3): «Deducibles» como tercera pestaña en el iPhone (`DeductionsView` dentro) y, en iPad y Mac, la tarjeta
@@ -23,6 +24,8 @@ struct TaxesView: View {
     @Environment(\.modelContext) private var context
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var journalLines: [JournalLine]
+    /// Saldo a favor aplicado: no crea asiento, pero cambia lo reconocido en base caja (clave de la caché).
+    @CompanyQuery private var creditApplications: [CreditApplication]
     @CompanyQuery(sort: \TaxAgency.name) private var agencies: [TaxAgency]
     @CompanyQuery(sort: \TaxGroup.name) private var groups: [TaxGroup]
     @CompanyQuery private var taxLines: [InvoiceTaxLine]
@@ -30,8 +33,8 @@ struct TaxesView: View {
     @CompanyQuery(sort: \JournalEntry.date, order: .reverse) private var entries: [JournalEntry]
 
     @State var tab: Tab = .summary
-    /// Trimestre mostrado: 0 el actual, −1 el anterior…
-    @State private var quarterOffset = 0
+    /// Periodo mostrado: 0 el actual, −1 el anterior…
+    @State private var periodOffset = 0
     @State private var showingRate = false
     @State private var showingPayment = false
     @State private var showingGroup = false
@@ -101,14 +104,17 @@ struct TaxesView: View {
     private var taxesBody: some View {
         let _ = taxLines.count   // se observa para recalcular el resumen al emitir facturas
         return ScrollView {
-            if isWide { wideBody } else { compactBody }
+            if isWide { wideBody.padReadingColumn() } else { compactBody }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Palette.background)
+        .recorridoPantalla(.taxes)
         .navigationTitle("Impuestos")
         #if os(macOS)
-        .navigationSubtitle(String(localized: "\(quarterTitle(quarter(quarterOffset))) · declaración trimestral"))
+        .navigationSubtitle(shownPeriod.subtitle)
         #endif
+        // Otra frecuencia en Tasas: se vuelve al periodo actual (−2 meses no es −2 trimestres).
+        .onChange(of: frequency) { periodOffset = 0 }
         .headerTitle()
         #if os(macOS)
         .macInspectorToggle()
@@ -116,7 +122,7 @@ struct TaxesView: View {
         .toolbar {
             if isWide {
                 #if os(iOS)
-                ToolbarItem(placement: .primaryAction) { quarterMenu(compact: false) }
+                ToolbarItem(placement: .primaryAction) { periodMenu(compact: false) }
                 #endif
                 ToolbarItem(placement: .primaryAction) {
                     SectionLink(item: .report(.salesTax)) { ReportsView(fixedKind: .salesTax) } label: {
@@ -189,33 +195,16 @@ struct TaxesView: View {
         #endif
     }
 
-    // MARK: Trimestre
+    // MARK: Periodo
 
-    private func quarter(_ offset: Int) -> DateInterval {
-        let calendar = Calendar.current
-        let date = calendar.date(byAdding: .month, value: offset * 3, to: .now) ?? .now
-        return calendar.dateInterval(of: .quarter, for: date) ?? DateInterval(start: date, duration: 0)
-    }
+    /// Frecuencia de la pantalla: la de la agencia (`FilingFrequency.shownForSalesTax`, con varias manda la primera sin
+    /// archivar). Se lee en `body`: al cambiar «Periodo de declaración» en Tasas, todo se recalcula al momento (Eric,
+    /// Beta Family, build 55: antes era siempre el trimestre).
+    private var frequency: FilingFrequency { .shownForSalesTax(agencies) }
 
-    /// «T4 2026 · oct–dic».
-    private func quarterTitle(_ interval: DateInterval) -> String {
-        String(localized: "\(quarterName(interval)) · \(quarterMonths(interval))")
-    }
+    private func period(_ offset: Int) -> SalesTaxShownPeriod { SalesTaxShownPeriod(frequency, offset: offset) }
 
-    private func quarterName(_ interval: DateInterval) -> String {
-        let number = (Calendar.current.component(.month, from: interval.start) - 1) / 3 + 1
-        return String(localized: "T\(number) \(interval.start.formatted(.appDateTime.year()))")
-    }
-
-    /// «oct–dic».
-    private func quarterMonths(_ interval: DateInterval) -> String {
-        (interval.start..<interval.end.addingTimeInterval(-1)).formatted(.interval.month(.abbreviated).locale(.appText))
-    }
-
-    /// Fecha habitual de declaración: el día 20 del mes siguiente al trimestre (Texas y muchos estados).
-    private func dueDate(_ interval: DateInterval) -> Date {
-        Calendar.current.date(byAdding: .day, value: 19, to: interval.end) ?? interval.end
-    }
+    private var shownPeriod: SalesTaxShownPeriod { period(periodOffset) }
 
     private func paid(in interval: DateInterval) -> Int64 {
         entries.filter { $0.source == .salesTaxPayment && $0.reversesEntryID == nil && interval.contains($0.date) }
@@ -226,40 +215,44 @@ struct TaxesView: View {
         try? Bookkeeper(context: context).salesTaxSummary(from: interval.start, to: interval.end.addingTimeInterval(-1))
     }
 
-    /// «T4 2026 · oct–dic ▾» (iPhone: subtítulo gris bajo el título; iPad: botón de la barra).
-    private func quarterMenu(compact: Bool) -> some View {
-        Menu {
-            Picker("Trimestre", selection: $quarterOffset) {
-                ForEach(0..<4) { index in Text(quarterTitle(quarter(-index))).tag(-index) }
+    /// «T4 2026 · oct–dic ▾», «Noviembre de 2026 ▾» o «2026 ▾» con los tres anteriores (iPhone: subtítulo gris bajo el
+    /// título; iPad: botón de la barra).
+    private func periodMenu(compact: Bool) -> some View {
+        let shown = shownPeriod
+        return Menu {
+            Picker(shown.pickerLabel, selection: $periodOffset) {
+                ForEach(0..<4) { index in Text(period(-index).title).tag(-index) }
             }
             .pickerStyle(.inline)
         } label: {
             if compact {
                 HStack(spacing: 4) {
-                    Text(quarterTitle(quarter(quarterOffset)))
+                    Text(shown.title)
                     Image(systemName: "chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.subheadline).foregroundStyle(Palette.ink2)
                 .frame(minHeight: Metrics.target)
                 .contentShape(Rectangle())
             } else {
-                HStack(spacing: 6) { Image(systemName: "calendar"); Text(quarterTitle(quarter(quarterOffset))) }
+                HStack(spacing: 6) { Image(systemName: "calendar"); Text(shown.title) }
             }
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .headerButton()
-        .accessibilityLabel("Trimestre")
-        .accessibilityValue(quarterTitle(quarter(quarterOffset)))
+        .accessibilityLabel(shown.pickerLabel)
+        .accessibilityValue(shown.title)
     }
 
     // MARK: - iPhone (`Impuestos`)
 
     private var compactBody: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Los deducibles llevan su propio periodo (el año): el trimestre del sales tax no les aplica.
-            if tab != .deductions { quarterMenu(compact: true) }
+            // Los deducibles llevan su propio periodo (el año): el del sales tax no les aplica. El objetivo del
+            // recorrido conserva su nombre «taxes.quarter» aunque el periodo sea un mes o un año.
+            if tab != .deductions { periodMenu(compact: true).recorridoObjetivo("taxes.quarter") }
             FilterPicker(title: String(localized: "Sección"), options: Tab.allCases, selection: $tab) { $0.localizedTitle }
+                .recorridoObjetivo("taxes.tabs")
                 .padding(.top, 8)
             switch tab {
             case .summary: summaryTab
@@ -276,9 +269,10 @@ struct TaxesView: View {
     /// «Sales tax por pagar»: cifra grande, la fecha de la declaración y el pago.
     @ViewBuilder
     private var summaryTab: some View {
-        let interval = quarter(quarterOffset)
+        let shown = shownPeriod
+        let interval = shown.interval
         let position = SalesTaxPosition(liabilityBalance: payable)
-        let due = dueDate(interval)
+        let due = shown.deadline
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(position.title).font(.subheadline).foregroundStyle(Palette.ink2)
@@ -292,6 +286,7 @@ struct TaxesView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 14)
             .accessibilityElement(children: .combine)
+            .recorridoObjetivo("taxes.owed")
             if payable > 0 {
                 Divider().padding(.leading, 16 + 38 + 12)
                 TaxRow(title: String(localized: "Declarar y pagar"),
@@ -311,12 +306,13 @@ struct TaxesView: View {
             }
             .buttonStyle(.plain)
             .disabled(payable <= 0)
+            .recorridoObjetivo("taxes.pay")
         }
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .padding(.top, 16)
 
         if let summary = summary(interval) {
-            groupLabel(String(localized: "Desglose · \(quarterMonths(interval)) \(interval.start.formatted(.appDateTime.year()))"))
+            groupLabel(String(localized: "Desglose · \(shown.range)"))
             RowGroup {
                 valueRow(String(localized: "Ventas gravables"), summary.taxableSales.money)
                 valueRow(String(localized: "Ventas no gravables y exentas"), (summary.nonTaxableSales + summary.exemptSales).money)
@@ -421,7 +417,7 @@ struct TaxesView: View {
                         Text(agency.name).foregroundStyle(Palette.ink)
                     } trailing: {
                         Picker(agency.name, selection: Binding(
-                            get: { FilingFrequency(rawValue: agency.filingFrequencyRaw) ?? .quarterly },
+                            get: { agency.filingFrequency },
                             set: { agency.filingFrequencyRaw = $0.rawValue; try? context.save() })) {
                             ForEach(FilingFrequency.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
@@ -474,25 +470,26 @@ struct TaxesView: View {
 
     // MARK: - iPad y Mac (`MacImpuestos`)
 
-    /// Cuatro cifras (cobrado, pagado, saldo y fecha límite), las tasas con lo cobrado en el trimestre y los pagos a la
+    /// Cuatro cifras (cobrado, pagado, saldo y fecha límite), las tasas con lo cobrado en el periodo y los pagos a la
     /// agencia; a la derecha, «Gastos deducibles» del año (fase 2) encima de «Facturas nuevas» y los pagos.
     private var wideBody: some View {
-        let interval = quarter(quarterOffset)
+        let shown = shownPeriod
+        let interval = shown.interval
         let summary = summary(interval)
         let paid = paid(in: interval)
-        let due = dueDate(interval)
+        let due = shown.deadline
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: due).day ?? 0
         let settled = payable <= 0
         return VStack(alignment: .leading, spacing: 16) {
             #if os(iOS)
-            Text(String(localized: "\(quarterTitle(interval)) · declaración trimestral")).font(.subheadline).foregroundStyle(Palette.ink2)
+            Text(shown.subtitle).font(.subheadline).foregroundStyle(Palette.ink2)
                 .padding(.horizontal, 8)
             #endif
             KPIGrid(items: [
                 KPIItem(title: String(localized: "Impuesto cobrado"), value: (summary?.totalTax ?? 0).money,
                         foot: String(localized: "Sobre \((summary?.taxableSales ?? 0).money) gravables")),
                 KPIItem(title: String(localized: "Pagado"), value: paid.money,
-                        foot: paid > 0 ? String(localized: "Pagos del trimestre") : String(localized: "Sin pagos en el trimestre")),
+                        foot: shown.paymentsFoot(hasPayments: paid > 0)),
                 KPIItem(title: String(localized: "Saldo por pagar"), value: max(payable, 0).money,
                         foot: settled ? String(localized: "Al día") : String(localized: "Pendiente"),
                         footColor: settled ? Palette.positive : Palette.warning),
@@ -502,11 +499,17 @@ struct TaxesView: View {
             ], large: true)
             // Con letra de accesibilidad, uno debajo del otro: lado a lado, la columna de 320 pt partía las cifras en dos
             // líneas («$2,645.» / «44», QA del 10-nov).
+            // En el iPad, la página va a 820 pt (`padReadingColumn`): la tabla de tasas encima y las tarjetas debajo;
+            // al lado no caben las columnas de la tabla.
+            #if os(iOS)
+            let sideBySide = false
+            #else
             let sideBySide = width - 40 >= 820 && !dynamicTypeSize.isAccessibilitySize
+            #endif
             let layout = sideBySide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
             if let errorMessage { ErrorBanner(message: errorMessage) }
             layout {
-                ratesTable(summary, interval: interval).frame(maxWidth: .infinity)
+                ratesTable(summary, period: shown).frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 16) {
                     deductionsCard
                     defaultsCard
@@ -521,10 +524,9 @@ struct TaxesView: View {
         .padding(.top, 8).padding(.bottom, 28)
     }
 
-    /// Grupos («Combinada») y tasas de cada agencia con lo cobrado en el trimestre; «+» para añadir.
-    private func ratesTable(_ summary: SalesTaxSummary?, interval: DateInterval) -> some View {
+    /// Grupos («Combinada») y tasas de cada agencia con lo cobrado en el periodo; «+» para añadir.
+    private func ratesTable(_ summary: SalesTaxSummary?, period: SalesTaxShownPeriod) -> some View {
         let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: +)
-        let number = (Calendar.current.component(.month, from: interval.start) - 1) / 3 + 1
         let activeGroups = groups.filter { !$0.isArchived }
         let rates = agencies.flatMap { agency in agency.sortedRates.filter { !$0.isArchived }.map { (agency, $0) } }
         #if os(macOS)
@@ -544,7 +546,7 @@ struct TaxesView: View {
                 Text("Nombre").frame(maxWidth: .infinity, alignment: .leading)
                 Text("Tipo").frame(width: 150, alignment: .leading)
                 Text("Tasa").frame(width: 64, alignment: .trailing)
-                Text("T\(number) cobrado").frame(width: 110, alignment: .trailing)
+                Text("\(period.columnName) cobrado").frame(width: 110, alignment: .trailing)
             } rows: {
                 ForEach(Array(activeGroups.enumerated()), id: \.element.id) { index, group in
                     rateTableRow(group.name, kind: String(localized: "Combinada"), percent: group.percent,
@@ -619,7 +621,7 @@ struct TaxesView: View {
         ReportCellText(text: kind).lineLimit(1).frame(width: 150, alignment: .leading)
         // En una línea: con letra grande «8.25» y «%» se separaban (QA del 10-nov).
         Text("\(percent.formatted())%").lineLimit(1).minimumScaleFactor(0.6).frame(width: 64, alignment: .trailing)
-        Text(collected.money).lineLimit(1).minimumScaleFactor(0.6).frame(width: 110, alignment: .trailing)
+        Text(collected.money).amountColumn(110)
     }
 
     // MARK: Inspector del Mac
@@ -643,7 +645,7 @@ struct TaxesView: View {
 
     /// En el orden de la tabla: los grupos y después las tasas de cada agencia.
     private var macRateItems: [MacRateItem] {
-        let summary = summary(quarter(quarterOffset))
+        let summary = summary(shownPeriod.interval)
         let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: +)
         let groupItems = groups.filter { !$0.isArchived }.map { group in
             MacRateItem(key: "group:\(group.id)", name: group.name, percent: group.percent, agency: nil, components: group.sortedRates,
@@ -664,12 +666,13 @@ struct TaxesView: View {
         return items.first { $0.key == macPick } ?? items.first
     }
 
-    /// La tasa con su porcentaje y su tipo, lo cobrado en el trimestre y la declaración del trimestre.
+    /// La tasa con su porcentaje y su tipo, lo cobrado en el periodo y la declaración del periodo.
     @ViewBuilder
     private func rateInspector(_ item: MacRateItem) -> some View {
-        let interval = quarter(quarterOffset)
+        let shown = shownPeriod
+        let interval = shown.interval
         let summary = summary(interval)
-        let due = dueDate(interval)
+        let due = shown.deadline
         let isGroup = item.agency == nil
         MacReportFigure(caption: String(localized: "Tasa de impuesto sobre ventas"), amount: "\(item.percent.formatted())%") {
             Text(isGroup ? String(localized: "Combinada · \(item.components.count) tasas") : String(localized: "Componente · \(item.agency ?? "")"))
@@ -680,7 +683,7 @@ struct TaxesView: View {
             MacInspectorRow(String(localized: "Tipo"), value: isGroup ? String(localized: "Combinada") : String(localized: "Componente"))
             if let agency = item.agency { MacInspectorRow(String(localized: "Agencia"), value: agency) }
             MacInspectorRow(String(localized: "Predeterminada"), value: item.id == defaultTaxID ? String(localized: "Sí") : String(localized: "No"))
-            MacInspectorRow(String(localized: "Cobrado en \(quarterName(interval))"), value: item.collected.money)
+            MacInspectorRow(String(localized: "Cobrado en \(shown.name)"), value: item.collected.money)
         }
         if isGroup && !item.components.isEmpty {
             MacInspectorSection(title: String(localized: "Tasas incluidas")) {
@@ -689,7 +692,7 @@ struct TaxesView: View {
                 }
             }
         }
-        MacInspectorSection(title: String(localized: "Declaración \(quarterName(interval))")) {
+        MacInspectorSection(title: String(localized: "Declaración \(shown.name)")) {
             MacInspectorRow(String(localized: "Cobrado"), value: (summary?.totalTax ?? 0).money)
             MacInspectorRow(String(localized: "Pagado"), value: paid(in: interval).money)
             MacInspectorRow(String(localized: "Saldo por pagar"), value: max(payable, 0).money, bold: true)
@@ -718,7 +721,7 @@ struct TaxesView: View {
     private var deductionsSummary: TaxFormSummary? {
         guard let form = company.flatMap({ TaxForm.forEntity($0.entityType) }) else { return nil }
         let range = DeductionsPeriod.yearToDate.range()
-        let key = "\(basis.rawValue)|\(journalLines.count)|\(accounts.map(\.taxFormLineRaw).joined().hashValue)"
+        let key = "\(basis.rawValue)|\(journalLines.count)|\(creditApplications.cacheKey)|\(accounts.map(\.taxFormLineRaw).joined().hashValue)"
         return deductionsMemo.value(for: key) {
             try? Bookkeeper(context: context).taxSummary(from: range.from, to: range.to, basis: basis, form: form)
         }
@@ -730,7 +733,9 @@ struct TaxesView: View {
         let top = max(1, rows.first?.deductibleAmount ?? 1)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
+                // En dos líneas antes que «Deductible expe…» cuando la columna aprieta.
                 Text("Gastos deducibles \(Date.now.formatted(.appDateTime.year()))").font(.cardTitle).accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Text((summary?.totalDeductions ?? 0).money).font(.cardTitle).monospacedDigit().fixedSize()
             }
@@ -741,7 +746,9 @@ struct TaxesView: View {
             }
             ForEach(rows.prefix(6)) { row in
                 Divider()
-                VStack(alignment: .leading, spacing: 4) {
+                // Con aire entre el nombre, su barra y la fila siguiente (pedido del usuario, 21-nov: con 6 pt y la barra
+                // pegada al texto, la tarjeta ancha del iPad se veía apretada).
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(row.line.name(for: .appText)).lineLimit(1)
                         Spacer(minLength: 8)
@@ -755,7 +762,8 @@ struct TaxesView: View {
                         }
                         .accessibilityHidden(true)
                 }
-                .padding(.vertical, 6)
+                // Más abajo que arriba: el texto ya trae su aire encima y la barra quedaba pegada a la línea siguiente.
+                .padding(.top, 10).padding(.bottom, 14)
                 .accessibilityElement(children: .combine)
             }
             // Lado a lado si caben enteros en una línea; si no (columna estrecha del iPad o del Mac, inglés, letra
@@ -894,6 +902,9 @@ private struct TaxDefaultsRows: View {
                 menu
                 #endif
             }
+            // En dos líneas, con aire arriba: en la caja del iPad «Origen de ventas» quedaba pegado a la línea de
+            // «Precios con impuesto incluido» (captura del usuario, 21-nov).
+            .padding(.vertical, 6)
         }
         .padding(.horizontal, dividers ? 0 : 16).padding(.vertical, 4)
         .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading)

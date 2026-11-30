@@ -35,10 +35,15 @@ struct InvoiceEditorView: View {
     /// Borrador existente que se edita; `nil` para una factura nueva.
     var editing: Invoice?
     var mode: Mode = .invoice
+    /// 1.4: la cita desde la que se crea (Agenda › «Crear factura» o «Crear estimado»): cliente, fecha y servicio puestos;
+    /// al guardar se enlaza con la cita.
+    var appointment: AppointmentOccurrence?
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Tutorial de seguir (1.4): elegir el cliente, escribir el precio y emitir lo hacen avanzar.
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
     #if os(iOS)
     @LayoutSizeClass private var sizeClass
     #endif
@@ -157,9 +162,11 @@ struct InvoiceEditorView: View {
             : String(localized: "Al emitirla se registra el asiento contable: débito a cuentas por cobrar, crédito a ingresos y sales tax.")
     }
 
-    /// Aviso de arriba al corregir una emitida (como el de los gastos contabilizados).
+    /// Aviso de arriba al corregir una emitida (como el de los gastos contabilizados). Eric (Beta Family, build 55)
+    /// temía el fraude con tanta libertad para editar: el aviso dice dónde queda el rastro (`updateIssuedInvoice` anota
+    /// «edit» o «editText» en la bitácora) y que el asiento solo se revierte si cambia la contabilidad.
     private var issuedNoticeText: String {
-        String(localized: "Esta factura ya está en tus libros. Al guardar, Chirogra revierte su asiento y registra uno nuevo con los cambios; conserva el número \(editing?.number ?? "") y la edición queda en su actividad.")
+        String(localized: "Esta factura ya se emitió: el cambio queda en su actividad y en la bitácora de cambios, y conserva el número \(editing?.number ?? ""). Si cambian importes, cuentas, cliente o fecha, Chirogra revierte su asiento y registra uno nuevo.")
     }
 
     private var issuedNotice: some View {
@@ -182,6 +189,9 @@ struct InvoiceEditorView: View {
         #if os(iOS)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         #endif
+        .recorridoPantalla(.invoiceEditor)
+        .recorridoCumple("factura.precio", linesSubtotal > 0)
+        .onChange(of: customerID, initial: true) { if customerID != nil { recorrido?.ocurrio("factura.cliente") } }
         .sheet(item: $previewing) { invoice in
             NavigationStack { InvoicePreviewView(invoice: invoice, company: companies.first) }.editorSheetSizing()
         }
@@ -270,6 +280,7 @@ struct InvoiceEditorView: View {
             if let editingEstimate, !loadedDraft { load(editingEstimate) }
             if !loadedDraft, baseline == nil { applyNewDocumentDefaults() }
             if customerID == nil { customerID = preselectedCustomer?.id }
+            if let appointment, baseline == nil { applyAppointment(appointment) }
             if lines.first?.incomeAccountID == nil { lines[0].incomeAccountID = incomeAccounts.first?.id }
             if baseline == nil { baseline = signature }
             if discount > 0 { showingDiscount = true }
@@ -470,6 +481,7 @@ struct InvoiceEditorView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cliente")
                 .accessibilityValue(customer?.name ?? String(localized: "Sin elegir"))
+                .recorridoObjetivo("editor.customer").id("editor.customer")
                 if let customer, customer.isTaxExempt {
                     Label("Cliente exento de sales tax", systemImage: "checkmark.seal").foregroundStyle(Palette.positive)
                 }
@@ -477,7 +489,7 @@ struct InvoiceEditorView: View {
 
             // Número · Fecha · Términos como filas del formulario; el vencimiento, en el pie.
             Section {
-                LabeledContent("Número", value: documentNumber)
+                LabeledContent("Número", value: documentNumber).recorridoObjetivo("editor.dates").id("editor.dates")
                 if isEstimate {
                     TextField("Concepto", text: $estimateTitle, prompt: Text("Concepto (opcional)"))
                 }
@@ -496,6 +508,8 @@ struct InvoiceEditorView: View {
             Section(title: "Productos y servicios") {
                 ForEach($lines) { $line in
                     lineRow($line)
+                        // Tutorial de seguir: la primera línea es la que se ilumina para escribir qué vendió.
+                        .recorridoObjetivo("factura.linea", si: line.id == lines.first?.id)
                 }
                 .onDelete { lines.remove(atOffsets: $0) }
                 Button { addLine() } label: {
@@ -505,11 +519,12 @@ struct InvoiceEditorView: View {
                         Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, Palette.green)
                     }
                 }
+                .recorridoObjetivo("editor.addLine").id("editor.addLine")
             }
 
             Section {
                 LabeledContent("Subtotal", value: linesSubtotal.money)
-                taxPicker
+                taxPicker.recorridoObjetivo("editor.tax").id("editor.tax")
                 LabeledContent(taxRowTitle, value: (preview?.totalTax ?? 0).money)
                 if showingDiscount || discount > 0 {
                     LabeledContent("Descuento") {
@@ -549,6 +564,7 @@ struct InvoiceEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .recorridoDesplazable()
         .screenBackground()
         // El teclado lleva «Listo» y se cierra al desplazar.
         .keyboardDoneButton()
@@ -569,7 +585,12 @@ struct InvoiceEditorView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
         #endif
-        .modifier(HiddenWhile(hidden: keyboardShown) { bottomBar })
+        .modifier(HiddenWhile(hidden: keyboardShown) { bottomBar.recorridoObjetivo("editor.bar") })
+        #if os(iOS)
+        // Sin teclado, la barra va abajo aunque el sistema deje reservado su sitio (flotaba a media pantalla y tapaba
+        // «Condiciones»; tester de Beta Family, 18-nov). `ignoringStaleKeyboardSpace`, con el `keyboardShown` de aquí.
+        .ignoresSafeArea(keyboardShown ? [] : .keyboard, edges: .bottom)
+        #endif
     }
 
     /// Canvas `FacturaNueva`: barra de vidrio con el total, «Vista previa» y la acción principal.
@@ -597,6 +618,7 @@ struct InvoiceEditorView: View {
                 Button(action: attemptPrimary) { Text(isEstimate || isEditingIssued ? "Guardar" : "Emitir") }
                     .buttonStyle(.primaryCompact)
                     .accessibilityLabel(primaryTitle)
+                    .recorridoObjetivo("editor.emitir")
             }
         }
     }
@@ -843,6 +865,7 @@ struct InvoiceEditorView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cliente")
                 .accessibilityValue(customer?.name ?? String(localized: "Sin elegir"))
+                .recorridoObjetivo("editor.customer")
             }
             boxRow(String(localized: "Número")) {
                 Text(documentNumber).foregroundStyle(Palette.ink2).monospacedDigit()
@@ -897,16 +920,21 @@ struct InvoiceEditorView: View {
             Text("\(lines.count) líneas")
         } content: {
             TableCard {
+                // Cada título va sobre el texto de su control, no sobre el borde de la columna: el campo lleva 10 pt de
+                // margen dentro y el menú de iOS 26, 12 pt; la cantidad, centrada sobre su selector (captura del
+                // usuario en el iPad, 21-nov: los títulos quedaban corridos).
                 Text(verbatim: "#").frame(width: 20, alignment: .trailing)
-                Text("Producto o servicio").frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                Text("Cant.").frame(width: Self.quantityColumn, alignment: .trailing)
-                Text("Precio").frame(width: amountColumn, alignment: .trailing)
+                Text("Producto o servicio").padding(.leading, Self.fieldInset)
+                    .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                Text("Cant.").frame(width: Self.quantityColumn, alignment: .center)
+                Text("Precio").padding(.trailing, Self.fieldInset).amountColumn(amountColumn)
                 HStack(spacing: 0) {
                     Text("Impuesto")
                     TermHelp(.taxable).font(.footnote)
                 }
+                .padding(.leading, Self.menuInset)
                 .frame(width: Self.taxColumn, alignment: .leading)
-                Text("Importe").frame(width: amountColumn, alignment: .trailing)
+                Text("Importe").amountColumn(amountColumn)
                 Color.clear.frame(width: 24, height: 1)
             } rows: {
                 ForEach(Array($lines.enumerated()), id: \.element.id) { index, $line in
@@ -918,10 +946,14 @@ struct InvoiceEditorView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             TextField("Producto o servicio", text: $line.details).fieldBox()
                                 .accessibilityLabel("Producto o servicio, línea \(index + 1)")
-                            incomeAccountMenu($line.incomeAccountID).font(.footnote)
+                                // El resto de la fila se centra en este campo, no en la celda con la cuenta debajo:
+                                // si no, cantidad, precio e impuesto quedaban más abajo (captura del usuario, 21-nov).
+                                .alignmentGuide(.lineField) { $0[VerticalAlignment.center] }
+                            // Con el texto del campo, no con su borde.
+                            incomeAccountMenu($line.incomeAccountID).font(.footnote).padding(.leading, Self.fieldInset)
                         }
                         .frame(minWidth: 140, maxWidth: .infinity)
-                        QuantityStepper(quantity: $line.quantity, valueInside: true).frame(width: Self.quantityColumn, alignment: .trailing)
+                        QuantityStepper(quantity: $line.quantity, valueInside: true).frame(width: Self.quantityColumn, alignment: .center)
                         MoneyField(title: String(localized: "Precio, línea \(index + 1)"), minorUnits: $line.unitPrice)
                             .multilineTextAlignment(.trailing).fieldBox().frame(width: amountColumn)
                         // Sin título: con él, VoiceOver lo anteponía a la etiqueta («Impuesto, Impuesto, línea 1») y no
@@ -938,7 +970,7 @@ struct InvoiceEditorView: View {
                         .frame(width: Self.taxColumn, alignment: .leading)
                         .accessibilityLabel("Impuesto, línea \(index + 1)")
                         .accessibilityValue(line.isTaxable ? Text("Gravable") : Text("No gravable"))
-                        Text(line.amount.money).fontWeight(.semibold).frame(width: amountColumn, alignment: .trailing)
+                        Text(line.amount.money).fontWeight(.semibold).amountColumn(amountColumn)
                         Button { lines.remove(at: index) } label: {
                             Image(systemName: "xmark.circle.fill").frame(width: 24, height: Metrics.target)
                         }
@@ -948,6 +980,7 @@ struct InvoiceEditorView: View {
                         .accessibilityLabel("Quitar la línea \(index + 1)")
                     }
                     .zebra(index)
+                    .recorridoObjetivo("factura.linea", si: index == 0)
                 }
                 Divider()
                 Button("Añadir línea", systemImage: "plus", action: addLine)
@@ -963,9 +996,14 @@ struct InvoiceEditorView: View {
     #if os(macOS)
     private static let quantityColumn: CGFloat = 76
     private static let taxColumn: CGFloat = 96
+    private static let fieldInset: CGFloat = 0
+    private static let menuInset: CGFloat = 0
     #else
     private static let quantityColumn: CGFloat = 104
     private static let taxColumn: CGFloat = 116
+    /// Margen de `fieldBox()` y del menú de iOS 26 por dentro: los títulos de la tabla se alinean con su texto.
+    private static let fieldInset: CGFloat = 10
+    private static let menuInset: CGFloat = 12
     #endif
 
     private var messageBox: some View {
@@ -987,7 +1025,7 @@ struct InvoiceEditorView: View {
                 Text(linesSubtotal.money).monospacedDigit()
             }
             boxRow(String(localized: "Impuesto")) {
-                taxPicker.labelsHidden().fixedSize()
+                taxPicker.labelsHidden().fixedSize().recorridoObjetivo("editor.tax")
             }
             boxRow(String(localized: "Descuento")) {
                 MoneyField(title: String(localized: "Descuento"), minorUnits: $discount)
@@ -1152,10 +1190,24 @@ struct InvoiceEditorView: View {
         close()
     }
 
+    /// Cliente, fecha y servicio de la cita (la primera línea lleva el servicio; el precio lo pone el usuario).
+    private func applyAppointment(_ appointment: AppointmentOccurrence) {
+        if customerID == nil { customerID = appointment.appointment.customerID }
+        issueDate = Calendar.current.startOfDay(for: appointment.start)
+        if lines.count == 1, lines[0].details.isEmpty { lines[0].details = appointment.appointment.title }
+    }
+
+    /// Enlaza la factura o el estimado guardado con la cita de la que salió.
+    private func linkAppointment() {
+        guard let appointment else { return }
+        try? books.link(appointment, invoiceID: isEstimate ? nil : savedInvoice?.id, estimateID: isEstimate ? savedEstimate?.id : nil)
+    }
+
     private func saveDraft() {
         if isEditingIssued { saveIssuedChanges(); return }
         do {
             if isEstimate { try persistEstimate() } else { try persistDraft() }
+            linkAppointment()
             close()
         } catch {
             errorMessage = error.localizedDescription
@@ -1181,10 +1233,12 @@ struct InvoiceEditorView: View {
                 return
             }
             try books.issue(invoice)
+            linkAppointment()
             errorMessage = nil
             // Ya no hay nada sin guardar; el editor se cierra al responder «Factura … emitida».
             unsavedChanges?.remove(editorToken)
             justIssued = invoice
+            recorrido?.ocurrio("factura.emitida")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1236,7 +1290,7 @@ private struct LineEditRow<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Divider()
-            HStack(spacing: TableCard<EmptyView, EmptyView>.columnSpacing) { content }
+            HStack(alignment: .lineField, spacing: TableCard<EmptyView, EmptyView>.columnSpacing) { content }
                 #if os(macOS)
                 .font(.body)
                 #else
@@ -1249,6 +1303,16 @@ private struct LineEditRow<Content: View>: View {
                 .frame(minHeight: Metrics.target)
         }
     }
+}
+
+extension VerticalAlignment {
+    /// Centro del campo «Producto o servicio» de una línea (`LineEditRow`): los demás controles se alinean con él.
+    /// Las vistas que no lo marcan usan su propio centro.
+    private enum LineField: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    static let lineField = VerticalAlignment(LineField.self)
 }
 
 /// «Notas y términos» de la factura (canvas `FacturaNueva`): el mensaje que va al pie del PDF.

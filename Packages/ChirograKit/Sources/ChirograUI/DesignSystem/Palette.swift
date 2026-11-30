@@ -31,10 +31,13 @@ public enum Palette {
 
     // MARK: Significados (Main · «Color de acento y colores del sistema»)
 
-    /// Ingresos en gráficas: el acento.
-    public static let income = brand
-    /// Barras de gastos de las gráficas.
-    public static let expenseBar = orange
+    /// Ingresos en las gráficas de Inicio y de Reportes: verde, como «entradas de dinero» (decidido el 16-nov; repaso
+    /// visual, build 56).
+    public static let income = positive
+    /// Gastos y costos en las gráficas de Inicio y de Reportes: rojo.
+    public static let expense = negative
+    /// La barra del periodo anterior en las comparaciones: el mismo color que la del periodo, más claro.
+    public static func previousPeriod(_ color: Color) -> Color { color.opacity(0.4) }
     /// Icono de cuenta bancaria: systemBlue.
     public static let bankAccount = blue
     /// Icono de tarjeta de crédito: systemIndigo.
@@ -54,9 +57,12 @@ public enum Palette {
     public static let separator = Color(uiColor: .separator)
     /// Barra lateral del iPad: panel blanco del canvas (`Sidebar`, device=ipad).
     public static let sidebar = Color(uiColor: .secondarySystemGroupedBackground)
-    /// Columna maestro del iPad (la lista entre la barra lateral y el detalle): un punto menos blanca que la barra
-    /// lateral y más clara que el suelo del detalle, para que las tres columnas se distingan (pedido del 8-nov).
-    public static let masterColumn = Color(light: 0xF7F7F9, dark: 0x111113)
+    /// Tarjeta de la lista del iPad (Inicio y las páginas de lista, `MasterCardPage`): gris más oscuro que el suelo
+    /// (`background`) para que se note (pedido del 21-nov; antes 0xF7F7F9, más clara que el suelo, y casi no se veía).
+    public static let masterColumn = Color(light: 0xE8E8ED, dark: 0x1C1C1E)
+    /// Panel del asistente en el iPad: gris más claro que el suelo (`background`) para que se distinga de la pantalla
+    /// (pedido del 26-nov).
+    public static let assistantPanel = Color(light: 0xFAFAFC, dark: 0x101012)
     public static let ink = Color(uiColor: .label)
     #else
     /// Suelo del contenido del Mac, ENTRE las tarjetas (decisión del usuario del 8-nov, «como Tamio»: tres niveles,
@@ -66,6 +72,8 @@ public enum Palette {
     public static let background = Color(light: 0xF6F6F8, dark: 0x1E1E20)
     /// Tarjetas del Mac ENCIMA del suelo (cifras, gráficas, tablas): blancas, con filo y sombra corta (`card()`).
     public static let surface = Color(light: 0xFFFFFF, dark: 0x262629)
+    /// Panel del asistente: gris más claro que el suelo (pedido del 26-nov).
+    public static let assistantPanel = Color(light: 0xFCFCFD, dark: 0x232326)
     public static let surface2 = Color(nsColor: .tertiarySystemFill)
     public static let fill2 = Color(nsColor: .systemFill)
     public static let separator = Color(nsColor: .separatorColor)
@@ -116,11 +124,15 @@ public enum Palette {
     public static let monogram = LinearGradient(colors: [Color(light: 0xA3A3A8, dark: 0xA3A3A8), Color(light: 0x86868B, dark: 0x86868B)],
                                                 startPoint: .top, endPoint: .bottom)
 
-    /// Logotipo (el icono χρ de la app, 14-nov): degradado de índigo, χ blanca y ρ azafrán, igual en claro y oscuro.
-    public static let logoFill = LinearGradient(colors: [Color(light: 0x5A60F0, dark: 0x5A60F0), Color(light: 0x3A3FD1, dark: 0x3A3FD1)],
+    /// Logotipo (el icono «Ecuación» de la app, 27-nov): el azul marino del `automatic-gradient` de su `icon.json`, sacado
+    /// del icono que exporta Icon Composer (Display P3, arriba y abajo), y los bloques con los colores de sus SVG, igual en
+    /// claro y oscuro.
+    public static let logoFill = LinearGradient(colors: [Color(.displayP3, red: 0.1686, green: 0.2825, blue: 0.5635),
+                                                         Color(.displayP3, red: 0.1536, green: 0.2481, blue: 0.4961)],
                                                 startPoint: .top, endPoint: .bottom)
-    public static let logoMark = Color.white
-    public static let logoRho = Color(light: 0xF2B33D, dark: 0xF2B33D)
+    public static let logoAssets = Color(light: 0xFFB84D, dark: 0xFFB84D)
+    public static let logoLiabilities = Color.white
+    public static let logoEquity = Color(light: 0x6B7686, dark: 0x6B7686)
 }
 
 /// Medidas del canvas: márgenes, separaciones y radios.
@@ -137,10 +149,15 @@ public enum Metrics {
     /// Cajas del Mac: radio 12 (tablas: 8).
     public static let cardRadius: CGFloat = 12
     public static let tableRadius: CGFloat = 8
+    /// Baldosa de acción (Editar · PDF · Recordatorio): más baja que una tarjeta, con menos radio (repaso visual, build 56).
+    public static let tileRadius: CGFloat = 10
     #else
     /// Grupos y tarjetas de iPhone e iPad: radio 24, como las listas agrupadas de iOS 26.
     public static let cardRadius: CGFloat = 24
     public static let tableRadius: CGFloat = 24
+    /// Baldosa de acción (Editar · PDF · Recordatorio, 60 pt de alto): con 24 casi era una cápsula (repaso visual,
+    /// build 56).
+    public static let tileRadius: CGFloat = 16
     #endif
     #if os(macOS)
     /// En el Mac, botones, filas y chips con la densidad de sus controles (canvas: botones de 28, filas de 28,
@@ -170,6 +187,9 @@ public enum Metrics {
     #else
     public static let rowHeight: CGFloat = 60
     #endif
+    /// Icono grande de un estado (todo al día, listo, primera vez): 44 pt de peso normal en todas las pantallas; antes
+    /// iba de 40 a 50 según la vista (repaso visual, build 56).
+    public static let stateIcon: CGFloat = 44
 }
 
 extension Color {

@@ -64,7 +64,7 @@ struct AudiencePage: View {
                     .fill(Palette.brandWash)
                     .frame(width: 120, height: 120)
                     .overlay {
-                        Image(systemName: "building.2").font(.system(size: 50, weight: .regular)).foregroundStyle(Palette.brand)
+                        Image(systemName: "building.2").font(.system(size: Metrics.stateIcon)).foregroundStyle(Palette.brand)
                     }
                     .accessibilityHidden(true)
                 VStack(spacing: 10) {
@@ -83,6 +83,14 @@ struct AudiencePage: View {
                     ForEach(WelcomeAudience.allCases) { option in card(option) }
                 }
                 .padding(.top, 24)
+                // Aquí cae todo el que toca «Saltar»: un tester de Beta Family (18-nov) pedía «entrar con Apple o Google»
+                // creyendo que habría que registrarse para la suscripción.
+                Label("Sin cuenta ni contraseña: tus libros se quedan en tus aparatos y en tu iCloud.", systemImage: "lock.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.ink2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
                 if let otherDevice {
                     Button(action: otherDevice) {
                         Label("¿Ya usas Chirogra en otro aparato?", systemImage: "icloud")
@@ -127,9 +135,10 @@ struct AudiencePage: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            // Radio de tarjeta, antes 22 (repaso visual, build 56).
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                     .strokeBorder(isOn ? Palette.brand : .clear, lineWidth: 2)
             }
             .contentShape(Rectangle())
@@ -163,6 +172,7 @@ struct AccountantIntroView: View {
     #endif
     @State private var importing = false
     @State private var errorMessage: String?
+    @State private var lockedBackup: LockedBackup?
 
     private struct Feature: Identifiable {
         let id: String
@@ -224,7 +234,7 @@ struct AccountantIntroView: View {
                     }
                 }
                 .padding(.vertical, 4)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
                 .padding(.top, 22)
                 if let errorMessage { ErrorBanner(message: errorMessage).padding(.top, 12) }
             }
@@ -256,6 +266,7 @@ struct AccountantIntroView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.chirograBackup]) { result in
             if case .success(let url) = result { importCopy(url) }
         }
+        .backupUnlockAlert($lockedBackup)
     }
 
     #if os(macOS)
@@ -312,6 +323,19 @@ struct AccountantIntroView: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
+            // Con contraseña: se pide antes (`BackupPassword.swift`).
+            guard !BackupArchive.isEncrypted(data) else {
+                lockedBackup = LockedBackup(data: data) { opened in importData(opened) }
+                return
+            }
+            importData(data)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func importData(_ data: Data) {
+        do {
             let result = try BackupArchive.restoreCompany(data, into: context, mode: .newCompany)
             BooksReplacement.shared.didRestore(result.info)
             errorMessage = nil

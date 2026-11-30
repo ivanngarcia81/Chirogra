@@ -88,6 +88,8 @@ struct ReportsView: View {
     @ScaledMetric(relativeTo: .body) private var bucketColumn: CGFloat = Self.bucketColumnBase
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var journalLines: [JournalLine]
+    /// Saldo a favor aplicado: no crea asiento, pero cambia lo reconocido en base caja (clave de la caché).
+    @CompanyQuery private var creditApplications: [CreditApplication]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
     @ActiveCompanyQuery private var companies: [Company]
@@ -162,7 +164,7 @@ struct ReportsView: View {
     private var basisLines: [LedgerLine] {
         let effective = kind.usesBasis ? basis : .accrual
         guard effective == .cash || kind == .cashFlow else { return ledger.lines }
-        let key = "\(effective.rawValue)|\(journalLines.count)|\(entries.count)|\(CompanySession.key(CompanySession.scope))"
+        let key = "\(effective.rawValue)|\(journalLines.count)|\(entries.count)|\(creditApplications.cacheKey)|\(CompanySession.key(CompanySession.scope))"
         return linesMemo.value(for: key) { (try? Bookkeeper(context: context).ledgerLines(basis: effective)) ?? [] }
     }
 
@@ -205,7 +207,14 @@ struct ReportsView: View {
     }
 
     private var margin: CGFloat { isPhone ? Metrics.gutter : 20 }
-    private var contentWidth: CGFloat { max(0, width - 2 * margin) }
+    /// iPad: los reportes a ancho de lectura y centrados, con el mismo margen a cada lado (todos menos Presupuesto, que es
+    /// su propia página). A todo el ancho del iPad en horizontal las cifras quedaban a media pantalla del nombre (pedido
+    /// del usuario, 21-nov). En el Mac no hace falta: el inspector ya estrecha el reporte.
+    private var readableWidth: CGFloat? {
+        // 820: las cuatro tarjetas grandes de Flujo de efectivo caben en una fila (`KPIGrid`, 192 pt cada una).
+        !isPhone && !isMac && [.income, .balance, .trial, .cashFlow, .receivables, .payables, .salesTax].contains(kind) ? 820 : nil
+    }
+    private var contentWidth: CGFloat { min(max(0, width - 2 * margin), readableWidth ?? .infinity) }
     private var companyName: String {
         companies.first?.name ?? ""
     }
@@ -225,13 +234,18 @@ struct ReportsView: View {
             .padding(.horizontal, margin)
             .padding(.top, isPhone ? 0 : 8)
             .padding(.bottom, 28)
-            .frame(maxWidth: isPhone ? 720 : .infinity, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: isPhone ? .center : .leading)
+            .frame(maxWidth: isPhone ? 720 : readableWidth.map { $0 + 2 * margin } ?? .infinity, alignment: .leading)
+            // Los estrechos, centrados: el mismo margen a cada lado (pedido del usuario, 21-nov).
+            .frame(maxWidth: .infinity, alignment: isPhone || readableWidth != nil ? .center : .leading)
         }
+        .recorridoDesplazable()
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Palette.background)
+        .recorridoPantalla(.reports)
         // En el iPhone con letra de accesibilidad, el nombre corto: el largo se cortaba («Antigüedad por cobr…», QA del 10-nov).
-        .navigationTitle(isPhone && (kind == .income || dynamicTypeSize.isAccessibilitySize)
+        // Si no, el nombre completo, el mismo de la fila de «Más» y de la barra lateral; Resultados llevaba el corto y en
+        // inglés no casaban («Profit & loss» frente a «Profit and loss»; repaso visual, build 56).
+        .navigationTitle(isPhone && dynamicTypeSize.isAccessibilitySize
                          ? String(localized: String.LocalizationValue(kind.rawValue)) : kind.fullTitle)
         #if os(macOS)
         .navigationSubtitle(subtitle)
@@ -297,7 +311,7 @@ struct ReportsView: View {
             case .salesTax:
                 ToolbarItem(placement: .primaryAction) { quarterPicker }
                 ToolbarItem(placement: .primaryAction) {
-                    SectionLink(item: .section(.taxes)) { TaxesView() } label: {
+                    SectionLink(item: .taxes(.salesTax)) { TaxesView() } label: {
                         HStack(spacing: 6) { Image(systemName: "checkmark.circle"); Text("Registrar pago") }
                     }
                     .headerButton()
@@ -330,7 +344,8 @@ struct ReportsView: View {
             }
             Divider()
             Button { exportingPackage = true } label: {
-                Label("Exportar para mi contador…", systemImage: "archivebox")
+                // El de exportar y no la caja, que es «Archivar» (repaso visual, build 56).
+                Label("Exportar para mi contador…", systemImage: "square.and.arrow.up")
             }
         } label: {
             if isPhone { Label("Exportar", systemImage: "square.and.arrow.up").labelStyle(.iconOnly) }
@@ -410,13 +425,15 @@ struct ReportsView: View {
 
     // MARK: Textos del periodo
 
+    /// Un solo patrón en iPhone y Mac: «Empresa · base» («Rios Design & Build · base devengado»), sin repetir el nombre
+    /// del reporte, que ya es el título; la antigüedad lleva lo vencido y Sales tax solo la empresa (repaso visual,
+    /// build 56). La fecha de corte está en su selector.
     private var subtitle: String {
         switch kind {
-        case .income, .balance, .cashFlow: String(localized: "\(companyName) · \(basisText) · \(currencyCode)")
-        case .trial: String(localized: "Saldos al \(asOf.shortDate) · \(trialBalanceReport.rows.count) cuentas con movimiento · \(basisText)")
-        case .receivables: String(localized: "Facturas de clientes abiertas · \(lateTotal(receivablesReport).money) vencido")
-        case .payables: String(localized: "Facturas de proveedores abiertas · \(lateTotal(payablesReport).money) vencido")
-        case .salesTax: String(localized: "Sales tax por jurisdicción · declaración trimestral")
+        case .income, .balance, .trial, .cashFlow: String(localized: "\(companyName) · \(basisText)")
+        case .receivables: String(localized: "\(companyName) · \(lateTotal(receivablesReport).money) vencido")
+        case .payables: String(localized: "\(companyName) · \(lateTotal(payablesReport).money) vencido")
+        case .salesTax: companyName
         case .budget: ""
         }
     }
@@ -592,8 +609,10 @@ struct ReportsView: View {
 
     @ViewBuilder
     private var phoneContent: some View {
-        Text(phoneSubtitle).font(.subheadline).foregroundStyle(Palette.ink2)
+        Text(subtitle).font(.subheadline).foregroundStyle(Palette.ink2)
             .padding(.bottom, 8)
+        // 1.4: apartado para impuestos (canvas «Chirogra 1.4», `Reportes`), arriba de Reportes del iPhone.
+        if fixedKind == nil { EstimatedTaxCard(showsTitle: true).padding(.bottom, 16) }
         switch kind {
         case .income: phoneIncome
         case .balance: phoneBalance
@@ -607,29 +626,20 @@ struct ReportsView: View {
         if fixedKind == nil { otherReports }
     }
 
-    private var phoneSubtitle: String {
-        switch kind {
-        case .income: String(localized: "Estado de resultados · \(companyName)")
-        case .cashFlow: String(localized: "Método indirecto · \(companyName)")
-        case .salesTax: companyName
-        default: subtitle
-        }
-    }
-
     /// `ReportePyG`: segmentado, comparar, «Ganancia neta» con su gráfica y los grupos de cuentas.
     @ViewBuilder
     private var phoneIncome: some View {
         let current = incomeStatement(interval())
         let previous = incomeStatement(interval(offset: -1))
         phoneStatementControls
-        netIncomeCard(current, previous).padding(.top, 16)
+        netIncomeCard(current, previous).recorridoObjetivo("reports.result").id("reports.result").padding(.top, 16)
         ForEach(incomeBlocks) { block in phoneBlock(block) }
     }
 
     /// Mes · Trimestre · Año, el periodo, la base y «Comparar con septiembre» de Resultados y Flujo de efectivo.
     @ViewBuilder
     private var phoneStatementControls: some View {
-        periodPicker.padding(.top, 4)
+        periodPicker.recorridoObjetivo("reports.period").id("reports.period").padding(.top, 4)
         phonePeriodNavigator
         phoneBasis
         RowGroup(macBorder: true) {
@@ -643,11 +653,13 @@ struct ReportsView: View {
         let change = compare ? percentChange(current.netIncome, previous.netIncome) : nil
         let margin = current.totalIncome > 0 ? String(localized: "Margen \(current.netIncome * 100 / current.totalIncome)%") : nil
         let note = change.map { String(localized: "\($0) vs. \(previousName)") } ?? margin
-        let bars: [(String, Int64, Int64)] = [
-            (String(localized: "Ingresos"), current.totalIncome, previous.totalIncome),
-            (String(localized: "Costos"), current.totalCostOfGoodsSold, previous.totalCostOfGoodsSold),
-            (String(localized: "Gastos"), current.totalExpenses, previous.totalExpenses),
-            (String(localized: "Ganancia"), current.netIncome, previous.netIncome),
+        // Como Inicio: ingresos en verde, costos y gastos en rojo, la ganancia en Tinta (repaso visual, build 56).
+        let bars: [ComparisonBars.Bar] = [
+            .init(title: String(localized: "Ingresos"), current: current.totalIncome, previous: previous.totalIncome, color: Palette.income),
+            .init(title: String(localized: "Costos"), current: current.totalCostOfGoodsSold, previous: previous.totalCostOfGoodsSold,
+                  color: Palette.expense),
+            .init(title: String(localized: "Gastos"), current: current.totalExpenses, previous: previous.totalExpenses, color: Palette.expense),
+            .init(title: String(localized: "Ganancia"), current: current.netIncome, previous: previous.netIncome, color: Palette.brand),
         ]
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
@@ -664,16 +676,20 @@ struct ReportsView: View {
                 .frame(height: dynamicTypeSize.isAccessibilitySize ? 200 : 150)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(String(localized: "\(periodName(offset: 0)) frente a \(previousName)"))
-                .accessibilityValue(bars.map { "\($0.0): \($0.1.money)" + (compare ? ", \(previousName) \($0.2.money)" : "") }
+                .accessibilityValue(bars.map { "\($0.title): \($0.current.money)" + (compare ? ", \(previousName) \($0.previous.money)" : "") }
                     .joined(separator: ". "))
-            HStack(spacing: 16) {
-                legendDot(periodName(offset: 0), Palette.income)
-                if compare { legendDot(periodName(offset: -1).sentenceCased, Palette.gray) }
+            // El color dice el concepto; la leyenda, el periodo: oscuro el actual, claro el anterior.
+            if compare {
+                HStack(spacing: 16) {
+                    legendDot(periodName(offset: 0), Palette.ink2)
+                    legendDot(periodName(offset: -1).sentenceCased, Palette.previousPeriod(Palette.ink2))
+                }
+                .font(.footnote).foregroundStyle(Palette.ink2)
+                .accessibilityHidden(true)
             }
-            .font(.footnote).foregroundStyle(Palette.ink2)
-            .accessibilityHidden(true)
         }
-        .padding(18)
+        // Relleno de tarjeta, antes 18 (repaso visual, build 56).
+        .padding(Metrics.cardPadding)
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
     }
 
@@ -796,7 +812,7 @@ struct ReportsView: View {
 
     /// «Devengado | Caja» con su ⓘ, debajo del periodo o de la fecha de corte.
     private var phoneBasis: some View {
-        BasisPicker(basis: $basis).padding(.top, 10)
+        BasisPicker(basis: $basis).recorridoObjetivo("reports.basis").id("reports.basis").padding(.top, 10)
     }
 
     // MARK: Flujo de efectivo (iPhone)
@@ -831,7 +847,7 @@ struct ReportsView: View {
     private func phoneFigureCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
+            .padding(Metrics.cardPadding) // antes 18 (repaso visual, build 56)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             .accessibilityElement(children: .combine)
     }
@@ -1179,9 +1195,11 @@ struct ReportsView: View {
             .accessibilityHidden(true)
             ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                 if let title = block.title {
-                    SectionLabel(text: title).padding(.horizontal, 16).padding(.top, index == 0 ? 10 : 22).padding(.bottom, 7)
+                    // Más aire antes de cada sección que dentro de ella: el título iba casi pegado a la tarjeta de arriba
+                    // (pedido del usuario, 21-nov).
+                    SectionLabel(text: title).padding(.horizontal, 16).padding(.top, index == 0 ? 10 : 30).padding(.bottom, 8)
                 } else {
-                    Color.clear.frame(height: 12)
+                    Color.clear.frame(height: 18)
                 }
                 RowGroup(macBorder: true) {
                     ForEach(block.lines) { line in
@@ -1341,16 +1359,16 @@ struct ReportsView: View {
             Text("Número").frame(width: 60, alignment: .leading)
             Text("Cuenta").frame(maxWidth: .infinity, alignment: .leading)
             Text("Tipo").frame(width: 150, alignment: .leading)
-            Text("Débito").frame(width: amountColumn, alignment: .trailing)
-            Text("Crédito").frame(width: amountColumn, alignment: .trailing)
+            Text("Débito").amountColumn(amountColumn)
+            Text("Crédito").amountColumn(amountColumn)
         } rows: {
             ForEach(Array(report.rows.enumerated()), id: \.element.id) { index, row in
                 pickableRow(row.account.id.uuidString, index: index, picked: picked) {
                     ReportCellText(text: row.account.code).frame(width: 60, alignment: .leading)
                     Text(row.account.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     ReportCellText(text: row.account.subtype.title).lineLimit(1).frame(width: 150, alignment: .leading)
-                    Text(row.debit == 0 ? "" : row.debit.money).frame(width: amountColumn, alignment: .trailing)
-                    Text(row.credit == 0 ? "" : row.credit.money).frame(width: amountColumn, alignment: .trailing)
+                    Text(row.debit == 0 ? "" : row.debit.money).amountColumn(amountColumn)
+                    Text(row.credit == 0 ? "" : row.credit.money).amountColumn(amountColumn)
                 }
             }
             TableRow {
@@ -1358,8 +1376,8 @@ struct ReportsView: View {
                 Text("Totales").frame(maxWidth: .infinity, alignment: .leading)
                 balanceStatus(report.isBalanced, text: report.isBalanced ? String(localized: "Cuadra") : String(localized: "Diferencia \(difference.money)"))
                     .frame(width: 150, alignment: .leading)
-                doubleRuled(report.totalDebit.money).frame(width: amountColumn, alignment: .trailing)
-                doubleRuled(report.totalCredit.money).frame(width: amountColumn, alignment: .trailing)
+                doubleRuled(report.totalDebit.money).amountColumn(amountColumn)
+                doubleRuled(report.totalCredit.money).amountColumn(amountColumn)
             }
             .fontWeight(.semibold)
         }
@@ -1402,8 +1420,13 @@ struct ReportsView: View {
     private func wideAging(_ report: AgingReport, party: String, empty: String) -> some View {
         let grand = report.total
         let picked = macPickedKey
+        // En la columna de lectura del iPad (820 pt): tramos más estrechos, para que el nombre del cliente no se corte
+        // («Mirador H…»), y las seis cajas en una fila (con `adaptive` quedaban cinco y una sola debajo).
+        let bucketColumn = readableWidth == nil ? bucketColumn : bucketColumn * 0.8
+        let boxes = readableWidth == nil ? [GridItem(.adaptive(minimum: isMac ? 130 : 150), spacing: 12)]
+            : Array(repeating: GridItem(.flexible(), spacing: 12), count: contentWidth >= 6 * 118 + 60 ? 6 : 3)
         wideSubtitle
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: isMac ? 130 : 150), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: boxes, spacing: 12) {
             bucketBox(String(localized: "Total abierto"), grand, share: grand == 0 ? 0 : 1, bar: Palette.gray, late: false,
                       foot: kind == .receivables ? String(localized: "\(report.rows.count) clientes") : String(localized: "\(report.rows.count) proveedores"))
             ForEach(AgingReport.Bucket.allCases, id: \.self) { bucket in
@@ -1417,9 +1440,9 @@ struct ReportsView: View {
         TableCard {
             Text(party).frame(maxWidth: .infinity, alignment: .leading)
             ForEach(AgingReport.Bucket.allCases, id: \.self) { bucket in
-                Text(Self.bucketTitles[bucket]!).frame(width: bucketColumn, alignment: .trailing)
+                Text(Self.bucketTitles[bucket]!).amountColumn(bucketColumn)
             }
-            Text("Total").frame(width: bucketColumn + 8, alignment: .trailing)
+            Text("Total").amountColumn(bucketColumn + 8)
         } rows: {
             ForEach(Array(report.rows.enumerated()), id: \.element.id) { index, row in
                 pickableRow("party:\(row.party)", index: index, picked: picked) {
@@ -1433,9 +1456,9 @@ struct ReportsView: View {
                         let amount = row.amounts[bucket] ?? 0
                         ReportCellText(text: amount == 0 ? "—" : amount.money,
                                        color: amount == 0 ? Palette.ink2 : bucket == .current ? Palette.ink : Palette.negative)
-                            .frame(width: bucketColumn, alignment: .trailing)
+                            .amountColumn(bucketColumn)
                     }
-                    Text(row.total.money).fontWeight(.semibold).frame(width: bucketColumn + 8, alignment: .trailing)
+                    Text(row.total.money).fontWeight(.semibold).amountColumn(bucketColumn + 8)
                 }
             }
             if report.rows.isEmpty {
@@ -1447,9 +1470,9 @@ struct ReportsView: View {
                     let amount = report.total(for: bucket)
                     Text(amount == 0 ? "—" : amount.money)
                         .foregroundStyle(amount == 0 ? Palette.ink2 : bucket == .current ? Palette.ink : Palette.negative)
-                        .frame(width: bucketColumn, alignment: .trailing)
+                        .amountColumn(bucketColumn)
                 }
-                doubleRuled(grand.money).frame(width: bucketColumn + 8, alignment: .trailing)
+                doubleRuled(grand.money).amountColumn(bucketColumn + 8)
             }
             .fontWeight(.semibold)
         }
@@ -1590,23 +1613,26 @@ struct ReportsView: View {
             Text(quarterTitle(taxQuarter)).font(.subheadline).foregroundStyle(Palette.ink2)
         }
         .padding(.horizontal, 2).padding(.bottom, 6)
+        // En la columna de lectura del iPad, cifras más juntas: «Texas Comptroller · combined rate» se cortaba.
+        let wideAmount = readableWidth == nil ? amountColumn + 20 : amountColumn
+        let narrowAmount = readableWidth == nil ? amountColumn - 10 : amountColumn - 24
         TableCard {
             Text("Jurisdicción").frame(maxWidth: .infinity, alignment: .leading)
             Text("Tasa").frame(width: 64, alignment: .trailing)
-            Text("Ventas gravables").frame(width: amountColumn + 20, alignment: .trailing)
-            Text("Cobrado").frame(width: amountColumn - 10, alignment: .trailing)
-            Text("Pagado").frame(width: amountColumn - 10, alignment: .trailing)
-            Text("Saldo").frame(width: amountColumn - 10, alignment: .trailing)
+            Text("Ventas gravables").amountColumn(wideAmount)
+            Text("Cobrado").amountColumn(narrowAmount)
+            Text("Pagado").amountColumn(narrowAmount)
+            Text("Saldo").amountColumn(narrowAmount)
         } rows: {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 pickableRow(row.key, index: index, picked: picked) {
                     Text(row.components.count > 1 ? String(localized: "\(row.name) · tasa combinada") : [row.name, row.rates].filter { !$0.isEmpty }.joined(separator: " · "))
                         .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     Text(percent(row.rateMillionths)).frame(width: 64, alignment: .trailing)
-                    Text(row.taxableSales.money).frame(width: amountColumn + 20, alignment: .trailing)
-                    Text(row.collected.money).frame(width: amountColumn - 10, alignment: .trailing)
-                    Text(row.paid.money).frame(width: amountColumn - 10, alignment: .trailing)
-                    Text(row.balance.money).fontWeight(.semibold).frame(width: amountColumn - 10, alignment: .trailing)
+                    Text(row.taxableSales.money).amountColumn(wideAmount)
+                    Text(row.collected.money).amountColumn(narrowAmount)
+                    Text(row.paid.money).amountColumn(narrowAmount)
+                    Text(row.balance.money).fontWeight(.semibold).amountColumn(narrowAmount)
                 }
                 // Desglose por jurisdicción de la tasa combinada; lo pagado se registra por agencia.
                 if row.components.count > 1 {
@@ -1615,10 +1641,10 @@ struct ReportsView: View {
                             Text(component.name).foregroundStyle(Palette.ink2).lineLimit(1).padding(.leading, 16)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text(percent(component.rateMillionths)).foregroundStyle(Palette.ink2).frame(width: 64, alignment: .trailing)
-                            Text(component.taxableSales.money).foregroundStyle(Palette.ink2).frame(width: amountColumn + 20, alignment: .trailing)
-                            Text(component.tax.money).foregroundStyle(Palette.ink2).frame(width: amountColumn - 10, alignment: .trailing)
-                            Text("—").foregroundStyle(Palette.ink2).frame(width: amountColumn - 10, alignment: .trailing)
-                            Text("—").foregroundStyle(Palette.ink2).frame(width: amountColumn - 10, alignment: .trailing)
+                            Text(component.taxableSales.money).foregroundStyle(Palette.ink2).amountColumn(wideAmount)
+                            Text(component.tax.money).foregroundStyle(Palette.ink2).amountColumn(narrowAmount)
+                            Text("—").foregroundStyle(Palette.ink2).amountColumn(narrowAmount)
+                            Text("—").foregroundStyle(Palette.ink2).amountColumn(narrowAmount)
                         }
                     }
                 }
@@ -1630,10 +1656,10 @@ struct ReportsView: View {
             TableRow {
                 Text("Total · tasa combinada").frame(maxWidth: .infinity, alignment: .leading)
                 Text(percent(combined)).frame(width: 64, alignment: .trailing)
-                Text(summary.taxableSales.money).frame(width: amountColumn + 20, alignment: .trailing)
-                Text(summary.totalTax.money).frame(width: amountColumn - 10, alignment: .trailing)
-                Text(paid.money).frame(width: amountColumn - 10, alignment: .trailing)
-                doubleRuled(balance.money).frame(width: amountColumn - 10, alignment: .trailing)
+                Text(summary.taxableSales.money).amountColumn(wideAmount)
+                Text(summary.totalTax.money).amountColumn(narrowAmount)
+                Text(paid.money).amountColumn(narrowAmount)
+                doubleRuled(balance.money).amountColumn(narrowAmount)
             }
             .fontWeight(.semibold)
         }
@@ -1769,7 +1795,7 @@ struct ReportsView: View {
                         .buttonStyle(.primary)
                         .disabled(row.balance <= 0)
                 }
-                SectionLink(item: .section(.taxes)) { TaxesView() } label: { Text("Ver tasas") }
+                SectionLink(item: .taxes(.salesTax)) { TaxesView() } label: { Text("Ver tasas") }
                     .buttonStyle(.secondary)
             }
         }
@@ -1798,7 +1824,8 @@ struct ReportsView: View {
                     .foregroundStyle(color(for: delta, line.trend))
             }
             MacInspectorSection(title: String(localized: "Comparación")) {
-                comparisonRows(line)
+                comparisonRows(line, barColor: line.style == .result || line.style == .grand ? Palette.brand
+                               : line.trend == .downIsGood ? Palette.expense : Palette.income)
                 MacInspectorRow(String(localized: "Porcentaje"), value: percent ?? "—", color: color(for: delta, line.trend))
             }
             MacInspectorSection(title: String(localized: "Proporción")) {
@@ -1811,10 +1838,10 @@ struct ReportsView: View {
 
     /// Barras, periodo, anterior y variación de una fila de resultados o del flujo (en el flujo todas suben bien).
     @ViewBuilder
-    private func comparisonRows(_ line: Line) -> some View {
+    private func comparisonRows(_ line: Line, barColor: Color = Palette.brand) -> some View {
         let previous = line.previous ?? 0
         let delta = line.amount - previous
-        MacCompareBars(current: (columnTitle(offset: 0), line.amount), previous: (columnTitle(offset: -1), previous))
+        MacCompareBars(current: (columnTitle(offset: 0), line.amount), previous: (columnTitle(offset: -1), previous), color: barColor)
             .padding(.vertical, 6)
         MacInspectorRow(columnTitle(offset: 0), value: line.amount.money)
         MacInspectorRow(columnTitle(offset: -1), value: previous.money)
@@ -2097,24 +2124,32 @@ private extension View {
     }
 }
 
-/// Barras del periodo (Tinta) frente al anterior (gris) por concepto (`ReportePyG`), con guías y escala a la derecha.
+/// Barras por concepto (`ReportePyG`), con guías: cada concepto en su color (ingresos verde, costos y gastos rojo, como
+/// Inicio) y el periodo anterior al lado, en el mismo color más claro (repaso visual, build 56).
 private struct ComparisonBars: View {
-    let bars: [(String, Int64, Int64)]
+    struct Bar {
+        let title: String
+        let current: Int64
+        let previous: Int64
+        let color: Color
+    }
+
+    let bars: [Bar]
     let showsPrevious: Bool
 
     var body: some View {
-        let top = max(1, bars.map { max($0.1, showsPrevious ? $0.2 : 0) }.max() ?? 1)
+        let top = max(1, bars.map { max($0.current, showsPrevious ? $0.previous : 0) }.max() ?? 1)
         GeometryReader { proxy in
             let chartHeight = proxy.size.height - 20
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
                     VStack(spacing: 6) {
                         HStack(alignment: .bottom, spacing: 3) {
-                            column(bar.1, top: top, height: chartHeight, color: Palette.income)
-                            if showsPrevious { column(bar.2, top: top, height: chartHeight, color: Palette.gray) }
+                            column(bar.current, top: top, height: chartHeight, color: bar.color)
+                            if showsPrevious { column(bar.previous, top: top, height: chartHeight, color: Palette.previousPeriod(bar.color)) }
                         }
                         .frame(height: chartHeight, alignment: .bottom)
-                        Text(bar.0).font(.caption2).foregroundStyle(Palette.ink2).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(bar.title).font(.caption2).foregroundStyle(Palette.ink2).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -2211,7 +2246,7 @@ private struct MacReportInspector<Inspector: View, Actions: View>: ViewModifier 
     @ViewBuilder
     private func withInspector(_ content: Content) -> some View {
         if enabled {
-            content.inspector(isPresented: isAvailable ? $shown : .constant(false)) {
+            content.assistantBubbleArea().inspector(isPresented: isAvailable ? $shown : .constant(false)) {
                 column.inspectorColumnWidth(min: 260, ideal: 300, max: 420)
             }
         } else {
@@ -2357,16 +2392,19 @@ struct MacReportRow<Content: View>: View {
     }
 }
 
-/// Dos barras horizontales, el periodo (Tinta) frente al anterior (gris), del inspector de `MacPyG`.
+/// Dos barras horizontales del inspector de `MacPyG` y del flujo: el periodo frente al anterior, en el mismo color (el
+/// anterior más claro; repaso visual, build 56).
 private struct MacCompareBars: View {
     let current: (title: String, amount: Int64)
     let previous: (title: String, amount: Int64)
+    /// Ingresos verde, costos y gastos rojo (como Inicio); totales mixtos y flujo, Tinta.
+    var color: Color = Palette.brand
 
     var body: some View {
         let top = max(1, abs(current.amount), abs(previous.amount))
         VStack(alignment: .leading, spacing: 6) {
-            bar(current.title, current.amount, top: top, color: Palette.income)
-            bar(previous.title, previous.amount, top: top, color: Palette.gray)
+            bar(current.title, current.amount, top: top, color: color)
+            bar(previous.title, previous.amount, top: top, color: Palette.previousPeriod(color))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(current.title): \(current.amount.money), \(previous.title): \(previous.amount.money)")

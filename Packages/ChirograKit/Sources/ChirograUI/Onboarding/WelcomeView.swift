@@ -7,7 +7,7 @@ import SwiftUI
 /// pasan deslizando o con «Continuar»; «Saltar» va a la última, con «Crear mi empresa» o «Continuar como contador» según
 /// la elección (canvas «Chirogra — Contadores», opción A; `AccountantWelcome.swift`), «Probar con datos de ejemplo» y
 /// «¿Ya usas Chirogra en otro aparato?» (hoja con el aviso de iCloud, que antes estaba en el paso 1 del alta).
-/// Cada ilustración se anima al llegar a su página (la χρ se dibuja, la factura se marca como pagada, el recibo cae en su
+/// Cada ilustración se anima al llegar a su página (el logo se dibuja, la factura se marca como pagada, el recibo cae en su
 /// gasto, las barras crecen, el candado se cierra). Con «Reducir movimiento» todo aparece quieto.
 /// Los botones siguen la decisión del usuario (vidrio en Tinta, sin relleno morado) y no los del canvas.
 struct WelcomeView: View {
@@ -163,27 +163,11 @@ struct WelcomeView: View {
         }
     }
 
-    /// Puntos de página: la actual alargada y en Tinta; las demás al 25 % (canvas).
+    /// «2 de 6», como los recorridos y el alta (antes, puntos con el actual alargado; repaso visual, build 56).
+    /// Con VoiceOver, «Página 2 de 6». Deslizar sigue igual: el indicador no es el carrusel.
     private var dots: some View {
-        HStack(spacing: Self.dotSpacing) {
-            ForEach(0..<Self.pageCount, id: \.self) { index in
-                Capsule()
-                    .fill(Palette.ink)
-                    .frame(width: index == page ? Self.dotSide * 2.75 : Self.dotSide, height: Self.dotSide)
-                    .opacity(index == page ? 1 : 0.25)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Página \(page + 1) de \(Self.pageCount)"))
+        PasoIndicador(actual: page + 1, total: Self.pageCount, unidad: .pagina)
     }
-
-    #if os(macOS)
-    private static let dotSide: CGFloat = 7
-    private static let dotSpacing: CGFloat = 6
-    #else
-    private static let dotSide: CGFloat = 8
-    private static let dotSpacing: CGFloat = 7
-    #endif
 
     // MARK: iPhone e iPad
 
@@ -516,7 +500,7 @@ private struct Bar: View {
     }
 }
 
-// MARK: Página 1: la χρ se dibuja
+// MARK: Página 1: el logo se dibuja
 
 private struct LogoDrawing: View {
     let shown: Bool
@@ -526,14 +510,32 @@ private struct LogoDrawing: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.225, style: .continuous).fill(Palette.logoFill)
-            // El contorno de la χ y después el de la ρ se dibujan y luego se rellenan, como el icono (`LogoMark`).
-            letter(ChiGlyph(), color: Palette.logoMark, drawDelay: 0.15, fillDelay: 1.0)
-            letter(RhoGlyph(), color: Palette.logoRho, drawDelay: 0.6, fillDelay: 1.45)
+            // Se dibuja el contorno de los activos, luego el de los pasivos, luego el del capital, y cada bloque se
+            // rellena después, como el icono (`LogoMark`): la ecuación se va armando.
+            ZStack {
+                ForEach(LogoGlyph.Part.allCases, id: \.self) { part in
+                    letter(LogoGlyph(part: part), color: part.color, drawDelay: Self.drawDelay(part), fillDelay: Self.drawDelay(part) + 0.85)
+                }
+            }
+            .compositingGroup()
+            // La sombra llega con el relleno del último bloque; solo ella se anima aquí, no el dibujo de los bloques.
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.5).delay(1.45)) { blocks in
+                blocks.shadow(color: .black.opacity(shown ? 0.4 : 0), radius: LogoMark.shadowRadius(size: size), y: size * 36 / 1024)
+            }
         }
         .frame(width: size, height: size)
         .pop(shown, delay: 0, reduceMotion: reduceMotion)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: "Chirogra"))
+    }
+
+    /// Cuándo empieza a dibujarse cada bloque: activos, pasivos y capital, como antes el lapicero, el lápiz y la ρ.
+    private static func drawDelay(_ part: LogoGlyph.Part) -> Double {
+        switch part {
+        case .assets: 0.15
+        case .liabilities: 0.4
+        case .equity: 0.6
+        }
     }
 
     private func letter<S: Shape>(_ shape: S, color: Color, drawDelay: Double, fillDelay: Double) -> some View {
@@ -785,7 +787,7 @@ struct OtherDeviceSheet: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Image(systemName: "icloud.fill")
-                        .font(.system(size: 44))
+                        .font(.system(size: Metrics.stateIcon))
                         .foregroundStyle(Palette.blue)
                         .accessibilityHidden(true)
                     Text("¿Ya usas Chirogra en otro aparato?")

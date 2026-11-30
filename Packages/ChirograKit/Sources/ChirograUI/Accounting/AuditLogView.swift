@@ -52,6 +52,8 @@ extension AuditSubject {
         case .reconciliation: String(localized: "Conciliación")
         case .budget: String(localized: "Presupuesto")
         case .backup: String(localized: "Copia de seguridad")
+        case .appointment: String(localized: "Cita")
+        case .estimatedTax: String(localized: "Impuesto estimado")
         }
     }
 
@@ -72,6 +74,8 @@ extension AuditSubject {
         case .bankTransaction, .bankRule, .reconciliation: "building.columns"
         case .budget: "chart.bar"
         case .backup: "externaldrive"
+        case .appointment: "calendar"
+        case .estimatedTax: "building.columns.circle"
         }
     }
 
@@ -87,10 +91,10 @@ extension AuditSubject {
 
     var area: AuditLogFilter {
         switch self {
-        case .customer, .item, .invoice, .estimate: .sales
+        case .customer, .item, .invoice, .estimate, .appointment: .sales
         case .vendor, .bill, .billPayment, .expense, .attachment, .recurringTemplate: .expenses
         case .bankTransaction, .bankRule, .reconciliation: .banking
-        case .account, .journalEntry, .budget: .accounting
+        case .account, .journalEntry, .budget, .estimatedTax: .accounting
         case .company, .taxRate, .taxGroup, .backup: .company
         }
     }
@@ -113,16 +117,19 @@ extension AuditEvent {
         case "archive": String(localized: "Archivado")
         case "unarchive": String(localized: "Restaurado")
         case "restore": String(localized: "Restauración")
+        case "renumber": String(localized: "Cambio de número")
         default: String(localized: "Cambio")
         }
     }
 
-    var subjectTitle: String { subject?.title ?? subjectEntity }
+    var subjectTitle: String {
+        subject?.title ?? (subjectEntity == Bookkeeper.creditNoteSubject ? String(localized: "Nota de crédito") : subjectEntity)
+    }
     var deviceTitle: String { device.isEmpty ? "—" : device }
     var timeTitle: String { date.formatted(.appDateTime.hour().minute()) }
     /// Para la tabla del Mac: «10 nov, 7:49 p.m.» (el año, en el inspector).
     var shortDateTimeTitle: String { date.formatted(.appDateTime.day().month(.abbreviated).hour().minute()) }
-    var dateTimeTitle: String { date.formatted(.appDateTime.day().month(.abbreviated).year().hour().minute()) }
+    var dateTimeTitle: String { date.shortDateTime }
 
     func matches(_ text: String) -> Bool {
         text.isEmpty || summary.localizedStandardContains(text) || changeDetails.localizedStandardContains(text)
@@ -183,8 +190,15 @@ struct AuditLogView: View {
                 Text("Cada cambio de tus libros, con la fecha y el aparato en que se hizo. La bitácora no se puede editar ni borrar.")
             }
             if shown.isEmpty {
-                Text(events.isEmpty ? String(localized: "Aún no hay cambios.") : String(localized: "Ningún cambio coincide con la búsqueda o el filtro."))
-                    .foregroundStyle(Palette.ink2)
+                if events.isEmpty {
+                    Text("Aún no hay cambios.").foregroundStyle(Palette.ink2)
+                } else {
+                    NoResultsView(message: String(localized: "Ningún cambio coincide con la búsqueda o el filtro.")) {
+                        query = ""
+                        filter = .all
+                    }
+                    .listRowBackground(Color.clear)
+                }
             }
             ForEach(days.keys.sorted(by: >), id: \.self) { day in
                 Section {
@@ -198,9 +212,11 @@ struct AuditLogView: View {
         }
         .groupedList()
         .screenBackground()
+        .padReadingList()
         .searchable(text: $query, prompt: Text("Buscar en la bitácora"))
         .navigationTitle("Bitácora de cambios")
-        .inlineTitle()
+        // Grande, como las demás listas y reportes de Más (repaso visual, build 56); en línea solo los formularios.
+        .headerTitle()
     }
     #endif
 
@@ -281,6 +297,63 @@ struct AuditEventRow: View {
     }
 }
 
+#if os(iOS)
+/// iPad: la bitácora en la tarjeta de la columna maestro y el cambio elegido a la derecha, como Asientos de diario.
+struct AuditLogMasterList: View {
+    @Binding var selection: UUID?
+    @CompanyQuery(sort: [SortDescriptor(\AuditEvent.date, order: .reverse)]) private var events: [AuditEvent]
+    @State private var filter: AuditLogFilter = .all
+    @State private var query = ""
+    #if DEBUG
+    @Environment(\.modelContext) private var context
+    #endif
+
+    private var shown: [AuditEvent] {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        return events.filter { filter.matches($0) && $0.matches(text) }
+    }
+
+    var body: some View {
+        List(selection: $selection) {
+            ForEach(shown) { event in
+                MasterRow(title: event.summary.isEmpty ? event.actionTitle : event.summary, amount: "",
+                          subtitle: [event.subjectTitle, event.date.shortDate, event.timeTitle].joined(separator: " · ")) {
+                    if event.isDeletion {
+                        MasterStatus(chip: StatusChip(text: String(localized: "Borrado"), foreground: Palette.negative,
+                                                      compact: true, dot: Palette.red))
+                    }
+                }
+                .masterRow(event.id, selection: selection)
+            }
+            if shown.isEmpty {
+                Text(events.isEmpty ? String(localized: "Aún no hay cambios.") : String(localized: "Ningún cambio coincide con la búsqueda o el filtro."))
+                    .font(.subheadline).foregroundStyle(Palette.ink2).frame(maxWidth: .infinity)
+                    .selectionDisabled().listRowSeparator(.hidden).listRowBackground(Palette.masterColumn)
+            } else {
+                Text("Cada cambio de tus libros, con la fecha y el aparato en que se hizo. La bitácora no se puede editar ni borrar.")
+                    .font(.footnote).foregroundStyle(Palette.ink2)
+                    .selectionDisabled().listRowSeparator(.hidden).listRowBackground(Palette.masterColumn)
+            }
+        }
+        .masterList(String(localized: "Bitácora de cambios"), query: $query, prompt: "Buscar en la bitácora")
+        .masterFilter {
+            HStack(spacing: 8) {
+                Text("Mostrar").foregroundStyle(Palette.ink2)
+                Spacer(minLength: 8)
+                FilterPicker(title: String(localized: "Filtrar"), options: AuditLogFilter.allCases, selection: $filter,
+                             label: \.localizedTitle) { option in events.filter(option.matches).count }
+            }
+            .frame(minHeight: Metrics.target)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+        #if DEBUG
+        .task { QAAuditLog.makeSampleChanges(in: context) }
+        #endif
+    }
+}
+#endif
+
 /// Un cambio de la bitácora: qué, cuándo, en qué aparato y el antes y el después de cada campo.
 struct AuditEventDetailView: View {
     let event: AuditEvent
@@ -310,6 +383,8 @@ struct AuditEventDetailView: View {
         }
         .formStyle(.grouped)
         .screenBackground()
+        // iPad: centrado a 720 pt, como los demás detalles (pedido del usuario, 21-nov: «faltó esta página»).
+        .padReadingList(PadReading.detail)
         .navigationTitle(event.actionTitle)
         .inlineTitle()
     }

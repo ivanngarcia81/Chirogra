@@ -36,7 +36,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     // `payments` (Cobro en línea, `Sales/PayNow/PaymentSettingsView.swift`): agente de recibos y cobro, 1.1.
     // `security` (Face ID o Touch ID) se separó de `data` en el build 40: antes las dos filas de «Más» abrían la misma
     // pantalla (pedido del usuario del 12-nov: «separarlas de verdad»).
-    case profile, template, payments, formats, companies, data, security
+    // `notices` (1.4): el resumen diario de avisos y los avisos de las citas (`NoticeDigestSettings`).
+    case profile, template, payments, formats, notices, companies, data, security
     var id: String { rawValue }
 
     var title: String {
@@ -45,6 +46,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .template: String(localized: "Plantilla de factura")
         case .payments: String(localized: "Cobro en línea")
         case .formats: String(localized: "Moneda y formatos")
+        case .notices: String(localized: "Avisos")
         case .companies: String(localized: "Empresas")
         case .data: String(localized: "iCloud y copias")
         case .security: String(localized: "Seguridad")
@@ -57,6 +59,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .template: "doc.richtext.fill"
         case .payments: "creditcard.fill"
         case .formats: "dollarsign"
+        case .notices: "bell.badge.fill"
         case .companies: "building.2.fill"
         case .data: "icloud.fill"
         case .security: "faceid"
@@ -69,6 +72,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .template: Palette.indigo
         case .payments: Palette.pink
         case .formats: Palette.green
+        case .notices: Palette.red
         case .companies: Palette.orange
         case .data: Palette.teal
         case .security: Palette.red
@@ -80,6 +84,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 /// blanco, y su formulario a la derecha, de 640 pt como máximo.
 struct SettingsWideView: View {
     @Environment(\.modelContext) private var context
+    /// Solo en el iPad a pantalla completa (en el Mac no hay recorrido): «Ver el recorrido otra vez».
+    @Environment(Recorrido.self) private var recorrido: Recorrido?
     @ActiveCompanyQuery private var companies: [Company]
     #if DEBUG
     /// `-qa.ajustes data` (solo Debug): la página con la que arranca.
@@ -96,16 +102,34 @@ struct SettingsWideView: View {
                     ForEach(SettingsPage.allCases) { option in pageRow(option) }
                     Divider().padding(.vertical, 6)
                     guideRow
+                    if let recorrido, recorrido.esIPad {
+                        tourRow(recorrido)
+                        learnByDoingRow(recorrido)
+                    }
+                    #if os(macOS)
+                    if let recorrido { learnByDoingRow(recorrido) }
+                    #endif
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
             }
             .frame(width: Self.navWidth)
             .scrollIndicators(.never)
-            // La columna maestra (pedido el 8-nov): en el Mac, blanca sobre el suelo gris de los formularios; en el
-            // iPad, el tono de las listas maestro, entre el blanco de la barra lateral y el gris de la derecha.
+            // La columna maestra (pedido el 8-nov): en el Mac, blanca sobre el suelo gris de los formularios. En el
+            // iPad, la tarjeta gris de las demás listas e Inicio (`MasterCardPage`; pedido del usuario, 21-nov: «el
+            // maestro detalle debe parecerse a los otros»).
+            #if os(iOS)
+            .frame(maxHeight: .infinity, alignment: .top)
             .background(Palette.masterColumn)
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .padding(.leading, 8)
+            .padding(.bottom, 8)
+            #else
+            .background(Palette.masterColumn)
+            #endif
+            #if os(macOS)
             Divider()
+            #endif
             Group {
                 if let company = companies.first {
                     switch page {
@@ -113,6 +137,7 @@ struct SettingsWideView: View {
                     case .template: InvoiceTemplateView(company: company, embedded: true)
                     case .payments: PaymentSettingsView(company: company, embedded: true)
                     case .formats: FormatsView(company: company, embedded: true)
+                    case .notices: NoticeDigestSettings(embedded: true)
                     case .companies: CompaniesView(embedded: true)
                     case .data: ICloudAndBackupsView(embedded: true)
                     case .security: SecurityView(embedded: true)
@@ -174,6 +199,43 @@ struct SettingsWideView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// iPad: vuelve a Inicio con su recorrido; las demás secciones lo enseñan otra vez al abrirlas (en el iPhone está en
+    /// «Más › Ayuda»).
+    private func tourRow(_ recorrido: Recorrido) -> some View {
+        Button { recorrido.repetirTodo() } label: {
+            HStack(spacing: 8) {
+                IconTile(systemImage: "hand.point.up.left", foreground: Palette.brand)
+                Text("Ver el recorrido otra vez")
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(minHeight: Self.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 1.4: el tutorial de seguir otra vez (cliente, factura, gasto e impuestos haciéndolos de verdad), desde Inicio.
+    private func learnByDoingRow(_ recorrido: Recorrido) -> some View {
+        Button { recorrido.repetirGuiado() } label: {
+            HStack(spacing: 8) {
+                IconTile(systemImage: "hand.tap", foreground: Palette.brand)
+                Text("Aprende haciendo")
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(minHeight: Self.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     /// «Guía de uso» bajo las páginas: abre chirogra.com en el navegador (no es una página de Ajustes).
     private var guideRow: some View {
         Link(destination: ChirograLinks.guide) {
@@ -202,7 +264,8 @@ struct SettingsWideView: View {
     private static let rowHeight: CGFloat = 30
     private static let rowRadius: CGFloat = 7
     #else
-    private static let navWidth: CGFloat = 260
+    /// El ancho de la tarjeta de las listas maestro (`MasterCardPage`).
+    private static let navWidth: CGFloat = 340
     private static let rowHeight: CGFloat = 44
     private static let rowRadius: CGFloat = 12
     #endif
@@ -222,6 +285,7 @@ struct SettingsLinks: View {
             link(.template) { InvoiceTemplateView(company: company) }
             link(.payments) { PaymentSettingsView(company: company) }
             link(.formats) { FormatsView(company: company) }
+            link(.notices) { NoticeDigestSettings() }
             link(.companies) { CompaniesView() }
         }
         link(.data) { ICloudAndBackupsView() }
@@ -369,7 +433,7 @@ struct FormatsView: View {
                         .font(.footnote).foregroundStyle(Palette.ink2)
                     Text((sample?.total ?? 255_805).money).font(.amount(34)).foregroundStyle(Palette.ink)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text("Vence el \((sample?.dueDate ?? Date.now.addingTimeInterval(15 * 86_400)).formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: .app)))")
+                    Text("Vence el \((sample?.dueDate ?? Date.now.addingTimeInterval(15 * 86_400)).shortDate)")
                         .font(.subheadline).foregroundStyle(Palette.ink2)
                 }
                 .padding(.vertical, 6)
@@ -385,24 +449,24 @@ struct FormatsView: View {
                 SectionLabel(text: String(localized: "Moneda"))
             }
             SettingsSection {
-                LabeledContent("Formato de fecha", value: Date.now.formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: .app)))
-                LabeledContent("Idioma", value: languageName)
+                // La fecha como la escribe la app («20 nov 2026»), no en cifras: la app no muestra fechas en cifras
+                // (repaso visual, build 56).
+                LabeledContent("Formato de fecha", value: Date.now.shortDate)
+                AppLanguageRow(title: "Idioma", showsIcon: false)
                 LabeledContent("Inicio del año fiscal", value: Calendar.current.standaloneMonthSymbols[max(0, min(11, company.fiscalYearStartMonth - 1))].sentenceCased)
                 LabeledContent("Primer día de la semana", value: Calendar.current.standaloneWeekdaySymbols[Calendar.current.firstWeekday - 1].sentenceCased)
             } header: {
                 SectionLabel(text: String(localized: "Fechas e idioma"))
             } footer: {
-                Text("Los separadores, el formato de fecha y el idioma siguen la región y el idioma de tu dispositivo (Ajustes › General › Idioma y región).")
+                #if os(iOS)
+                Text("Los separadores y el formato de fecha siguen la región de tu dispositivo (Ajustes › General › Idioma y región). El idioma de Chirogra se cambia en Ajustes › Apps › Chirogra › Idioma: toca «Idioma» para ir allí.")
+                #else
+                Text("Los separadores y el formato de fecha siguen la región de tu Mac. Para el idioma de Chirogra, pulsa «Cambiar…»: en Ajustes del Sistema › General › Idioma y región, en «Aplicaciones» pulsa «+», elige Chirogra y el idioma, y vuelve a abrir Chirogra.")
+                #endif
             }
         }
         .screenBackground()
         .modifier(TitleUnlessEmbedded(title: "Moneda y formatos", embedded: embedded))
-    }
-
-    /// Idioma de la app («Español», «English»), en ese mismo idioma.
-    private var languageName: String {
-        let code = Locale.appText.language.languageCode?.identifier ?? "es"
-        return (Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).sentenceCased
     }
 }
 
@@ -469,6 +533,8 @@ struct SecurityView: View {
 
     var body: some View {
         SettingsForm {
+            // Eric (Beta Family, build 55) pedía saber qué protege la app: la explicación, arriba (`BooksProtectionView`).
+            SettingsSection { BooksProtectionLink() }
             SettingsSection {
                 HStack(spacing: 12) {
                     IconTile(systemImage: "faceid", foreground: Palette.green)

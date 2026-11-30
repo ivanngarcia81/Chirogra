@@ -25,6 +25,8 @@ struct BudgetsView: View {
     @CompanyQuery private var budgetLines: [BudgetLine]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var journalLines: [JournalLine]
+    /// Saldo a favor aplicado: no crea asiento, pero cambia lo reconocido en base caja (clave de la caché).
+    @CompanyQuery private var creditApplications: [CreditApplication]
     @ActiveCompanyQuery private var companies: [Company]
     @ReportBasisSetting private var basis
     @AppStorage("budgetSelection") private var storedSelection = ""
@@ -68,7 +70,7 @@ struct BudgetsView: View {
     private var report: BudgetReport? {
         guard let budget else { return nil }
         let planned = budgetLines.filter { $0.budget?.id == budget.id }
-        let key = "\(budget.id)|\(grouping.rawValue)|\(basis.rawValue)|\(journalLines.count)|\(planned.count)|\(planned.reduce(0) { $0 &+ $1.amount &* Int64($1.month) })"
+        let key = "\(budget.id)|\(grouping.rawValue)|\(basis.rawValue)|\(journalLines.count)|\(creditApplications.cacheKey)|\(planned.count)|\(planned.reduce(0) { $0 &+ $1.amount &* Int64($1.month) })"
         return memo.value(for: key) { try? Bookkeeper(context: context).budgetVsActual(budget, grouping: grouping, basis: basis) }
     }
 
@@ -77,6 +79,14 @@ struct BudgetsView: View {
         if let periodIndex, report.periods.indices.contains(periodIndex) { return periodIndex }
         return report.periods.firstIndex { $0.start <= .now && .now <= $0.end } ?? 0
     }
+
+    /// iPad: centrado a 820 pt más sus márgenes, como los demás reportes (`ReportsView.readableWidth`, pedido del usuario
+    /// del 21-nov). En el Mac, a todo el ancho: el inspector ya lo estrecha.
+    #if os(iOS)
+    private static let wideWidth: CGFloat = 820 + 2 * 20
+    #else
+    private static let wideWidth: CGFloat = .infinity
+    #endif
 
     private var isWide: Bool {
         #if os(iOS)
@@ -101,8 +111,8 @@ struct BudgetsView: View {
             .padding(.horizontal, isWide ? 20 : Metrics.gutter)
             .padding(.top, isWide ? 8 : 0)
             .padding(.bottom, 28)
-            .frame(maxWidth: isWide ? .infinity : 720, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: isWide ? .leading : .center)
+            .frame(maxWidth: isWide ? Self.wideWidth : 720, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: Self.wideWidth == .infinity && isWide ? .leading : .center)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(Palette.background)
@@ -532,8 +542,8 @@ struct BudgetsView: View {
                     let figures = figures(row, at: index)
                     tableRow(key: row.account.id.uuidString, picked: picked, zebra: !offset.isMultiple(of: 2), account: row.account.id) {
                         Text(row.account.name).lineLimit(1).padding(.leading, 14).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(figures.budget.money).frame(width: 120, alignment: .trailing)
-                        Text(figures.actual.money).frame(width: 120, alignment: .trailing)
+                        Text(figures.budget.money).amountColumn(120)
+                        Text(figures.actual.money).amountColumn(120)
                         ReportCellText(text: signed(figures.variance), color: varianceColor(figures)).frame(width: 120, alignment: .trailing)
                         ReportCellText(text: percentText(figures)).frame(width: 56, alignment: .trailing)
                     }
@@ -542,8 +552,8 @@ struct BudgetsView: View {
                 let sum = total(rows, at: index, isExpense: isExpense)
                 TableRow {
                     Text(isExpense ? String(localized: "Total gastos") : String(localized: "Total ingresos")).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(sum.budget.money).frame(width: 120, alignment: .trailing)
-                    Text(sum.actual.money).frame(width: 120, alignment: .trailing)
+                    Text(sum.budget.money).amountColumn(120)
+                    Text(sum.actual.money).amountColumn(120)
                     Text(signed(sum.variance)).foregroundStyle(varianceColor(sum)).frame(width: 120, alignment: .trailing)
                     Text(percentText(sum)).foregroundStyle(Palette.ink2).frame(width: 56, alignment: .trailing)
                 }
@@ -552,8 +562,8 @@ struct BudgetsView: View {
             let netFigures = net(report, at: index)
             TableRow {
                 Text("Utilidad neta").frame(maxWidth: .infinity, alignment: .leading)
-                Text(netFigures.budget.money).frame(width: 120, alignment: .trailing)
-                Text(netFigures.actual.money).frame(width: 120, alignment: .trailing)
+                Text(netFigures.budget.money).amountColumn(120)
+                Text(netFigures.actual.money).amountColumn(120)
                 Text(signed(netFigures.variance)).foregroundStyle(varianceColor(netFigures)).frame(width: 120, alignment: .trailing)
                 Text(percentText(netFigures)).foregroundStyle(Palette.ink2).frame(width: 56, alignment: .trailing)
             }
