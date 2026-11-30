@@ -4,8 +4,8 @@ import SwiftUI
 // redondeados sobre azul marino. A la izquierda, alto, el de los activos (azafrán); a la derecha, arriba, el de los
 // pasivos (blanco) y abajo el del capital (gris pizarra): activos = pasivos + capital. Lienzo de 1024 escalado al tamaño
 // pedido, `rect` con radio 56 como en los SVG. Si cambia el icono, volver a sacarlo de esos SVG en vez de retocarlo a mano.
-// Antes: los lápices en χ con la ρ (21-nov, ahora solo el asistente, `AssistantGlyph`), la χρ de letra (14-nov) y la
-// χ cursiva (12-nov).
+// También es el símbolo del asistente (`AssistantMark`, sin el fondo, desde el 30-nov). Antes: los lápices en χ con la ρ
+// (21-nov; en el asistente hasta el 30-nov), la χρ de letra (14-nov) y la χ cursiva (12-nov).
 
 /// Un bloque del logotipo, de izquierda a derecha y de arriba abajo.
 nonisolated struct LogoGlyph: Shape {

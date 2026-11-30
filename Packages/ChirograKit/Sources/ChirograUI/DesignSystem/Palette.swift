@@ -133,8 +133,6 @@ public enum Palette {
     public static let logoAssets = Color(light: 0xFFB84D, dark: 0xFFB84D)
     public static let logoLiabilities = Color.white
     public static let logoEquity = Color(light: 0x6B7686, dark: 0x6B7686)
-    /// La ρ azafrán del símbolo del asistente (`AssistantMark`, los lápices del icono anterior).
-    public static let logoRho = Color(light: 0xF2B33D, dark: 0xF2B33D)
 }
 
 /// Medidas del canvas: márgenes, separaciones y radios.

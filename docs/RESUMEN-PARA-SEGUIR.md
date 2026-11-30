@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (27-nov-2026, rama `version-1.4` con el build 71; 1.3.0 EN LA TIENDA con el 64)
+# Chirogra: resumen para empezar el siguiente chat (30-nov-2026, rama `version-1.4` = `main`; último build 71; 1.3.0 EN LA TIENDA con el 64)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
@@ -37,8 +37,8 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
      Privacy en APP-STORE.md («App Privacy desde la 1.4»), la marca el usuario.
   8. **Textos:** guía (es/en) con El asistente, Agenda (Schedule en inglés), Impuestos estimados, el resumen diario y
      ⌘F/⌘K; APP-STORE.md «Versión 1.4.0» (promocional, secciones de la descripción, What's New, notas para Apple).
-     Faltan las capturas nuevas de la tienda y de la guía. Cuando la guía nueva esté publicada, quitar del prompt del
-     servidor las «Novedades de la 1.4 que la guía todavía no explica».
+     Capturas de la tienda y de la guía HECHAS el 30-nov (ver «Último chat»); la guía nueva está publicada y las
+     «Novedades de la 1.4» provisionales ya no están en el prompt del servidor.
   9. **QA (iPhone, iPad, Mac, es/en):** **el Mac no tenía permiso de red saliente** (`ENABLE_OUTGOING_NETWORK_CONNECTIONS`,
      com.apple.security.network.client): en los builds 68 y 69 del Mac el asistente siempre dice «No hay conexión»;
      arreglado en project.yml y pbxproj, va en el 70 (duda abierta: el usuario dice que en el Mac «hay conexión»; ver «Último chat»). Además: un cobro sin factura que cuadre ya no enseña tarjeta
@@ -59,8 +59,9 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
 - **Icono «Ecuación» (27-nov, commit `a0574a4`, en el build 71):** la ecuación
   contable en tres bloques sobre azul marino (activos azafrán a la izquierda; pasivos blancos y capital gris a la
   derecha). Archivo del usuario copiado tal cual a `App/AppIcon.icon`; `LogoMark` y la bienvenida con `LogoGlyph` nuevo
-  (la bienvenida dibuja los tres bloques uno a uno); **el asistente sigue con los lápices** (`AssistantGlyph`): si el
-  usuario quiere que también cambie, se hace en `AssistantMark` y en la guía («burbuja de los lápices»). Detalle en
+  (la bienvenida dibuja los tres bloques uno a uno); **desde el 30-nov el asistente también lleva los bloques**
+  (`AssistantMark` con `LogoGlyph`, sin el fondo; pasivos en `Palette.brand` y capital en la marca al 50 %, porque el
+  bloque blanco no se ve sobre el vidrio claro; `AssistantGlyph` borrado; aún SIN BUILD, va en el 72). Detalle en
   CONTEXTO, «Ícono». **Web publicada:** `sitio/img/icono.png` y las capturas `bienvenida-es/en.jpg` de la guía, en
   `main` (`de19b72`, solo esas tres imágenes; el resto de la web de la 1.4 sigue esperando a la unión con `main`).
   Comprobado: compila iOS y Mac, el icono compilado del Mac sale bien y la bienvenida del Mac (copia
@@ -173,7 +174,30 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 70 | `4f77961` | 1.4.0: tutorial de seguir «Aprende haciendo»; avisos nuevos en la campana y resumen diario (Ajustes › Avisos); Mac con permiso de red, inspector «Registrar pago al IRS» y burbuja flotante; privacidad y guía de la web; textos de la tienda. |
 | 71 | «Build 71» | 1.4.0: icono «Ecuación» (tres bloques: activos, pasivos y capital), `LogoMark` y bienvenida; el asistente sigue con los lápices. |
 
-## Último chat (26 y 27-nov, en paralelo con el del asistente): Plaid, tutorial «Aprende haciendo», build 70 e icono «Ecuación»
+## Último chat (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
+
+- **Qué pidió el usuario:** quitar el worktree `Chirogra-tutorial` (hecho, y las ramas locales `icono-ecuacion` y
+  `tutorial-seguir`, ya unidas); que el asistente pase a los bloques del icono (hecho, sin build: va en el 72); las
+  capturas de la 1.4; y unir `version-1.4` con `main` (hecho y empujado: web publicada con la guía y la privacidad de
+  la 1.4).
+- **Capturas de la tienda** en el escritorio («Chirogra – capturas App Store», es/en × iPhone 6.9, iPad 13 y Mac):
+  `01-inicio` rehecha (las de la 1.3 en «Anteriores 1.3 (Inicio)») y tres nuevas: `07-asistente` (pregunta «¿Cuánto
+  gané este mes y en qué gasté más?» contestada por el servidor), `08-agenda` (Día en el iPhone, Semana en iPad y Mac)
+  y `09-impuestos-estimados`. Las 02–06 siguen siendo las de la 1.3. Las sube él en App Store Connect con la 1.4.
+- **Capturas de la guía** (Mac, 1280×820, es/en): `inicio` rehecha y nuevas `asistente`, `agenda` e
+  `impuestos-estimados` en `sitio/img/guia/`, con sus `<figure>` en la guía.
+- **Cómo se hicieron (para repetir):** simuladores propios «Chirogra Capturas iPhone» (17 Pro Max) e «iPad» (iPad Pro
+  13″ M5), `simctl launch` con `-qa.reiniciar 1 -qa.muestra 1 -qa.suscripcion activa -sampleBooksBannerHidden YES
+  -iCloudSyncEnabled NO -AppleLanguages (en)`; `-qa.reiniciar 1` hace falta para que los datos de ejemplo salgan en el
+  idioma (si no, se quedan en el de la primera carga). iPhone: `-phone.tabs sales,agenda,expenses -qa.pestana agenda`
+  y `-qa.pestana taxes.estimated`. Mac: copia `com.chirogra.qa.capturas` (ad hoc) con `defaultSize` leído de
+  `-qa.ancho/-qa.alto` solo en la copia, y borrar antes el «NSWindow Frame…» de sus defaults (si no, vuelve al tamaño
+  guardado). El asistente con `-qa.asistente 1 -qa.asistentePregunta … -qa.asistentePrueba <secreto>`.
+- **Visto al hacerlas, sin arreglar (a decidir por él):** las respuestas del asistente enseñan las listas con «- » y
+  «1.» tal cual, no como viñetas; la burbuja tapa a veces el importe de la derecha de una fila (Impuestos estimados del
+  iPhone, «Hoy» de Inicio); en el Mac, el inspector de Impuestos estimados se abre con el foco en la fecha.
+
+## Chat anterior (26 y 27-nov, en paralelo con el del asistente): Plaid, tutorial «Aprende haciendo», build 70 e icono «Ecuación»
 
 - **Qué pidió el usuario y en qué orden:** terminar lo de Plaid (lo guié paso a paso por el panel; página de vuelta y
   enlace universal empujados a `main` en `b0d14fe`); un **tutorial de seguir** («si dice presione aquí, va y presiona»)
@@ -477,9 +501,8 @@ en verde.
 00. **Probar el build 70** en el Mac (la burbuja abajo a la derecha, a la izquierda del inspector; que el asistente
    conteste; Ajustes › Avisos) y en el iPhone/iPad (avisos nuevos, «Pregúntale al asistente», el tutorial).
 00b. **Antes de enviar la 1.4 a revisión:** cambiar la etiqueta **App Privacy** en App Store Connect (ya no es «Data
-   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4»), capturas nuevas de la tienda y de la guía,
-   y unir `version-1.4` con `main` para publicar la guía y la privacidad nuevas. Después de publicar la guía, quitar del
-   prompt del servidor (`servidor/`, función `asistente`) las «Novedades de la 1.4 que la guía todavía no explica».
+   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4») y subir las capturas nuevas (07, 08, 09 y
+   la 01 rehecha) de la carpeta del escritorio. La guía y la privacidad de la 1.4 ya están publicadas (30-nov).
 
 0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
    con eso se arregla y se empieza la 1.4.

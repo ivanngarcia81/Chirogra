@@ -526,8 +526,8 @@ Chirogra 1.4 trae un asistente con IA, la agenda y los impuestos estimados.
 > sample data" on the last page to explore a sample company.
 >
 > New in 1.4:
-> - Assistant (AI, guideline 5.1.2(i)): tap the pencils bubble at the bottom right (Mac: Assistant button in the
->   toolbar, or ⌘K). The first time, a permission screen explains what is sent (the question and only the totals the
+> - Assistant (AI, guideline 5.1.2(i)): tap the round bubble with three blocks at the bottom right (on the Mac
+>   too, or ⌘K). The first time, a permission screen explains what is sent (the question and only the totals the
 >   assistant needs), to whom (Anthropic, through Chirogra's server) and that we don't store it; nothing is sent until
 >   the user taps "Accept and Start". Try "How much did I make this month?" or "I spent $85 on Adobe with the credit
 >   card": the second shows a draft card; nothing is saved until the user taps Save. Questions are counted per

@@ -12,6 +12,10 @@ El historial día a día (builds 2 a 21, pruebas, guiones) se quitó el 9-nov pa
 
 ## Dónde nos quedamos (empieza aquí)
 
+**Resumen al 30-nov:** `version-1.4` unida a `main` y la web de la 1.4 publicada (guía con capturas nuevas,
+privacidad con el asistente); el asistente con los bloques del icono, sin build todavía (va en el 72). Capturas de
+la tienda de la 1.4 en el escritorio. Detalle en RESUMEN, «Último chat».
+
 **Resumen al 25-nov:** **1.3.0 en la tienda** (build 64). Plaid aprobó producción para el equipo «Chirogra» (24-nov).
 Orden: 1.4 (agenda, asistente, impuestos estimados) → 1.5 (Plaid) → 2.0 (contador, Stripe, nómina). Esperando los
 informes de los testers del 65. Detalle en RESUMEN, «Último chat».
@@ -368,9 +372,9 @@ tabla del principio. Se programa cuando la 1.3 esté en la tienda.
   los tres `rect` de los SVG: si cambia el icono, volver a sacarlo de ahí, no retocarlo a mano) y `Palette.logoFill/
   logoAssets/logoLiabilities/logoEquity` (el azul sacado del PNG que exporta `ictool`, arriba y abajo); la bienvenida
   dibuja el contorno de los activos, luego el de los pasivos, luego el del capital, los rellena y al final llega la
-  sombra. **El asistente sigue con los lápices** (`AssistantMark` con `Assistant/AssistantGlyph.swift`, la forma del
-  icono anterior), porque el usuario los eligió para él el 26-nov y la guía habla de «la burbuja de los lápices»:
-  cambiarlo solo si él lo pide. El de
+  sombra. **Desde el 30-nov el asistente también lleva los bloques** (pedido suyo): `AssistantMark` dibuja `LogoGlyph`
+  sin el fondo, activos en azafrán, pasivos en `Palette.brand` y capital en la marca al 50 % (el blanco no se ve sobre
+  el vidrio claro de la burbuja); `AssistantGlyph.swift` (los lápices) borrado; la guía dice «burbuja de los tres bloques». El de
   la web (`sitio/img/icono.png`, 256 px) sale de `ictool` (el de `Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/`; el de
   `Developer/usr/bin` no sabe `--export-image`: `ictool App/AppIcon.icon
   --export-image --platform macOS --rendition Default --width 128 --height 128 --scale 2 --output-file …`). Capturas
