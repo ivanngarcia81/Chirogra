@@ -82,6 +82,9 @@ enum RecorridoID: String, CaseIterable {
         var final = false
         /// Tutorial de seguir: el paso pide escribir; en los demás el teclado se cierra (tapaba lo iluminado).
         var escribe = false
+        /// Recorrido corto: lo que enseña ya lo hizo la persona en «Aprende haciendo» (ese evento, `Recorrido.ocurrio`),
+        /// y entonces se salta (pedido del usuario del 30-nov: que no repita «Crea una factura» recién emitida la suya).
+        var hechoEnGuiado: String? = nil
     }
 
     var pasos: [Paso] {
@@ -113,7 +116,8 @@ enum RecorridoID: String, CaseIterable {
                  mensaje: String(localized: "Aquí le cobras a tus clientes y ves quién te debe.")),
             Paso(objetivo: "ax:" + String(localized: "Nueva factura"), icono: "plus",
                  titulo: String(localized: "Crea una factura"),
-                 mensaje: String(localized: "Toca + para cobrarle a un cliente. Se la mandas por correo o mensaje.")),
+                 mensaje: String(localized: "Toca + para cobrarle a un cliente. Se la mandas por correo o mensaje."),
+                 hechoEnGuiado: "factura.emitida"),
             Paso(objetivo: "sales.menu", icono: "list.clipboard",
                  titulo: String(localized: "Facturas, estimados y clientes"),
                  mensaje: String(localized: "Aquí cambias entre tus facturas, los presupuestos y tu lista de clientes.")),
@@ -130,7 +134,8 @@ enum RecorridoID: String, CaseIterable {
                  mensaje: String(localized: "Aquí anotas todo lo que pagas por el negocio.")),
             Paso(objetivo: "ax:" + String(localized: "Nuevo gasto"), icono: "plus",
                  titulo: String(localized: "Anota un gasto"),
-                 mensaje: String(localized: "Toca + cada vez que pagues algo. Puedes añadir la foto del recibo.")),
+                 mensaje: String(localized: "Toca + cada vez que pagues algo. Puedes añadir la foto del recibo."),
+                 hechoEnGuiado: "gasto.guardado"),
             Paso(objetivo: "expenses.segment", icono: "arrow.trianglehead.2.clockwise",
                  titulo: String(localized: "Por pagar y Recurrentes"),
                  mensaje: String(localized: "Facturas de proveedores que aún debes, y lo que se repite cada mes, como la renta.")),
@@ -190,7 +195,8 @@ enum RecorridoID: String, CaseIterable {
                  mensaje: String(localized: "Aquí le cobras a tus clientes y ves quién te debe.")),
             Paso(objetivo: "ax:" + String(localized: "Nueva factura"), icono: "plus",
                  titulo: String(localized: "Crea una factura"),
-                 mensaje: String(localized: "Toca + para cobrarle a un cliente. Se la mandas por correo o mensaje.")),
+                 mensaje: String(localized: "Toca + para cobrarle a un cliente. Se la mandas por correo o mensaje."),
+                 hechoEnGuiado: "factura.emitida"),
             Paso(objetivo: "pad.sales.filter", icono: "line.3.horizontal.decrease",
                  titulo: String(localized: "Abiertas, vencidas o todas"),
                  mensaje: String(localized: "Filtra la lista para ver primero lo que tienes que cobrar.")),
@@ -204,7 +210,8 @@ enum RecorridoID: String, CaseIterable {
                  mensaje: String(localized: "Aquí anotas todo lo que pagas por el negocio.")),
             Paso(objetivo: "ax:" + String(localized: "Nuevo gasto"), icono: "plus",
                  titulo: String(localized: "Anota un gasto"),
-                 mensaje: String(localized: "Toca + cada vez que pagues algo. Puedes añadir la foto del recibo.")),
+                 mensaje: String(localized: "Toca + cada vez que pagues algo. Puedes añadir la foto del recibo."),
+                 hechoEnGuiado: "gasto.guardado"),
             Paso(objetivo: "pad.expenses.firstRow", icono: "doc.text.magnifyingglass",
                  titulo: String(localized: "El detalle, al lado"),
                  mensaje: String(localized: "Toca un gasto para ver su recibo, su categoría y su historial.")),
@@ -371,6 +378,7 @@ final class Recorrido {
     func ocurrio(_ evento: String) {
         guard esGuiado else { return }
         ocurridos.insert(evento)
+        if Self.eventosQueSeRecuerdan.contains(evento) { Self.recordarHecho(evento) }
         revisarEspera()
     }
 
@@ -525,6 +533,25 @@ final class Recorrido {
         UserDefaults.standard.set(false, forKey: Self.aFondoKey)
     }
 
+    /// Lo hecho en «Aprende haciendo» que el recorrido corto ya no enseña (`Paso.hechoEnGuiado`).
+    static let eventosQueSeRecuerdan: Set<String> = ["factura.emitida", "gasto.guardado"]
+    private static func hechoKey(_ evento: String) -> String { "recorrido.hecho.\(evento)" }
+
+    private static func recordarHecho(_ evento: String) {
+        UserDefaults.standard.set(true, forKey: hechoKey(evento))
+        NSUbiquitousKeyValueStore.default.set(true, forKey: hechoKey(evento))
+    }
+
+    static func hechoEnGuiado(_ evento: String) -> Bool {
+        UserDefaults.standard.bool(forKey: hechoKey(evento))
+            || NSUbiquitousKeyValueStore.default.bool(forKey: hechoKey(evento))
+    }
+
+    /// El recorrido corto sin lo que la persona ya hizo en «Aprende haciendo».
+    static func sinLoHecho(_ pasos: [RecorridoID.Paso], hechos: Set<String>) -> [RecorridoID.Paso] {
+        pasos.filter { paso in paso.hechoEnGuiado.map { !hechos.contains($0) } ?? true }
+    }
+
     private static func visto(_ id: RecorridoID) -> Bool {
         UserDefaults.standard.bool(forKey: id.seenKey) || NSUbiquitousKeyValueStore.default.bool(forKey: id.seenKey)
     }
@@ -535,6 +562,11 @@ final class Recorrido {
         for id in RecorridoID.allCases {
             UserDefaults.standard.removeObject(forKey: id.seenKey)
             NSUbiquitousKeyValueStore.default.removeObject(forKey: id.seenKey)
+        }
+        // «Ver el recorrido otra vez» lo enseña entero.
+        for evento in eventosQueSeRecuerdan {
+            UserDefaults.standard.removeObject(forKey: hechoKey(evento))
+            NSUbiquitousKeyValueStore.default.removeObject(forKey: hechoKey(evento))
         }
     }
 
@@ -569,7 +601,10 @@ final class Recorrido {
         Task {
             try? await Task.sleep(for: .milliseconds(500))
             guard activo == nil else { return }
-            let todos = id.pasos(aFondo: fondo)
+            // El corto no repite lo que la persona acaba de hacer en «Aprende haciendo»; el completo lo enseña todo.
+            let todos = fondo ? id.pasos(aFondo: true)
+                : Self.sinLoHecho(id.pasos(aFondo: false),
+                                  hechos: Self.eventosQueSeRecuerdan.filter(Self.hechoEnGuiado))
             #if os(iOS)
             for objetivo in todos.compactMap(\.objetivo) where objetivo.hasPrefix("ax:") {
                 marcos[objetivo] = Self.marcoEnVentana(etiqueta: String(objetivo.dropFirst(3)))

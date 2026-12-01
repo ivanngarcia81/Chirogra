@@ -175,6 +175,7 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 70 | `4f77961` | 1.4.0: tutorial de seguir «Aprende haciendo»; avisos nuevos en la campana y resumen diario (Ajustes › Avisos); Mac con permiso de red, inspector «Registrar pago al IRS» y burbuja flotante; privacidad y guía de la web; textos de la tienda. |
 | 71 | «Build 71» | 1.4.0: icono «Ecuación» (tres bloques: activos, pasivos y capital), `LogoMark` y bienvenida; el asistente sigue con los lápices. |
 | 72 | «Build 72» | 1.4.0: el asistente con los tres bloques del icono (`AssistantMark` con `LogoGlyph`); guía y web de la 1.4 publicadas. |
+| 73 | «Build 73» | 1.4.0: el recorrido corto de Ventas y Gastos ya no repite «Crea una factura» ni «Anota un gasto» si la persona los hizo en «Aprende haciendo». |
 
 ## Último chat (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
 
@@ -198,6 +199,11 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 - **Visto al hacerlas, sin arreglar (a decidir por él):** las respuestas del asistente enseñan las listas con «- » y
   «1.» tal cual, no como viñetas; la burbuja tapa a veces el importe de la derecha de una fila (Impuestos estimados del
   iPhone, «Hoy» de Inicio); en el Mac, el inspector de Impuestos estimados se abre con el foco en la fecha.
+- **Tutorial y asistente (pregunta del usuario):** ¿hace falta el tutorial si está el asistente? Sí: el tutorial enseña
+  qué se puede hacer (el asistente solo contesta lo que se pregunta), no gasta las 20/100 preguntas y no necesita red.
+  Se propusieron tres cosas: (1) acortar «Aprende haciendo» y presentar en él al asistente, (2) que los recorridos
+  cortos no repitan lo hecho en él, (3) quitar el tutorial completo. Eligió **solo la 2** (build 73, ver
+  [TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)); la 1 y la 3 quedan sin hacer.
 
 ## Chat anterior (26 y 27-nov, en paralelo con el del asistente): Plaid, tutorial «Aprende haciendo», build 70 e icono «Ecuación»
 

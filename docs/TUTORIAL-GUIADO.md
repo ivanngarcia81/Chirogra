@@ -16,6 +16,10 @@ el otro chat que trabajaba en el asistente.
      apartar; si no sale (S/C-corp), el sales tax («Configura tu sales tax» → lo que le debes al estado).
   5. **Despedida:** «Terminar», la guía de chirogra.com y, en el iPhone, «Encender el tutorial completo».
 - Lo demás sigue igual: el recorrido corto de cada pestaña al abrirla, el tutorial completo en Más › Ayuda y la guía.
+- **El recorrido corto no repite lo hecho (30-nov):** si emitió su factura o guardó su gasto aquí, el corto de Ventas y
+  Gastos (iPhone e iPad) se salta «Crea una factura» y «Anota un gasto» (`Paso.hechoEnGuiado`; se recuerda en
+  `recorrido.hecho.<evento>`, también en iCloud, y se borra con «Ver el recorrido otra vez»). El tutorial completo lo
+  enseña todo. Lo comprueban `RecorridoSinLoHechoTests` y el final de `TutorialGuiadoTests`.
 - **Repetirlo:** «Aprende haciendo» en Más › Ayuda (iPhone) y en Ajustes (iPad y Mac). Lo ya hecho se toca con los
   botones rápidos de Inicio (Factura, Gasto, Cliente) si su fila de «Primeros pasos» ya no está.
 

@@ -298,5 +298,29 @@ final class TutorialGuiadoTests: XCTestCase {
         tarjeta("¡Ya sabes lo principal!")
         tocar(app.buttons["Terminar"])
         XCTAssertFalse(app.staticTexts["¡Ya sabes lo principal!"].waitForExistence(timeout: 2))
+
+        // El recorrido corto de Ventas y Gastos ya no repite lo que acaba de hacer (30-nov).
+        guard !esIPad else { return }
+        recorrerSin(pestana: "Ventas", presentacion: "Ventas: lo que te pagan", repetido: "Crea una factura")
+        recorrerSin(pestana: "Gastos", presentacion: "Gastos: lo que pagas", repetido: "Anota un gasto")
+    }
+
+    /// Abre la pestaña, recorre su recorrido corto hasta el final y comprueba que no enseña `repetido`.
+    func recorrerSin(pestana: String, presentacion: String, repetido: String,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        tocar(app.tabBars.buttons[pestana])
+        tarjeta(presentacion)
+        tocar(app.buttons["Empezar"])
+        var vistos = 0
+        while vistos < 8 {
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            XCTAssertFalse(app.staticTexts[repetido].exists, "«\(pestana)» enseña «\(repetido)» otra vez", file: file, line: line)
+            vistos += 1
+            if app.buttons["Siguiente"].exists { app.buttons["Siguiente"].tap() }
+            else if app.buttons["Entendido"].exists { app.buttons["Entendido"].tap(); break }
+            else { break }
+        }
+        foto("\(pestana) terminado")
+        XCTAssertFalse(app.staticTexts[presentacion].exists, "el recorrido de \(pestana) terminó", file: file, line: line)
     }
 }
