@@ -1,0 +1,204 @@
+# Plan de la 1.5: el banco con Plaid (5-dic-2026)
+
+Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
+§6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
+
+## Dónde va (5-dic, noche)
+
+- **Probado en sandbox (5-dic, noche):** el usuario puso los secretos `PLAID_CLIENT_ID`, `PLAID_SECRET_SANDBOX`,
+  `PLAID_SECRET_PRODUCTION` y `BANCO_PRUEBA`. Contra el servidor (curl): `enlace`, `conectar-prueba` (First Platypus,
+  2 cuentas, logo y color), `sincronizar` (145 altas, historial `completo`), `confirmar`, otra vez vacío, turno viejo →
+  `turno_vencido`, `saldo`, `desconectar` (fila y llave del Vault borradas), luego `no_existe`. En la app (simulador del
+  iPad, Debug sin firmar con `-iCloudSyncEnabled NO`): conecta, ata las dos cuentas, la primera vuelta llega vacía
+  (`fetching`) y la segunda trae 115 (30 saltadas por «Traer desde» = hace 90 días); en Por revisar llegan con el signo
+  bien (gastos −, intereses y nómina +). El servidor aún tiene esa conexión de prueba del simulador (sandbox, no cobra).
+  Después puso `https://chirogra.com/plaid-oauth` en Allowed redirect URIs de Plaid (estaba vacío) y el secreto
+  `PLAID_REDIRECT_URI`; `enlace` sigue dando 200. La vuelta de verdad se prueba en el iPhone con un banco OAuth del
+  sandbox (Platypus OAuth Bank).
+  Idea: Plaid trae `personal_finance_category`; podría sugerir categoría, hoy llegan «Sin categoría».
+- **Servidor HECHO y desplegado:** migración `banco` aplicada
+  (`20261205120000_banco.sql`), función `banco` versión 2 (`servidor/supabase/functions/banco/`, comprobado que lo
+  desplegado es igual al repo). `apple.ts` pasó a `functions/_shared/` con el plan con banco; **el asistente desplegado
+  sigue con su copia vieja** (v6): volver a desplegarlo con `_shared/apple.ts` cuando exista el producto
+  `com.chirogra.app.banco.mensual`, o quien lo compre se queda sin asistente.
+- **Datos HECHOS:** esquema 7 (`SchemaV7.swift`, [DATOS-V7.md](DATOS-V7.md)), `PlaidSync.swift` (ChirograCore) y
+  `Bookkeeper+BankFeeds.swift`, con `PlaidSyncTests` (10 pruebas). Todas las del paquete en verde.
+- **App, primera versión sin diseño** (para probar el camino; la forma final, con el canvas de
+  [DISEÑO-1.5.md](DISEÑO-1.5.md)): `ChirograAccount` (Iniciar sesión con Apple → Supabase, sesión en el llavero del
+  aparato), `BankServer`, `BankFeedSync`, `ConnectedBanksView` (Banca › «Bancos conectados» en las tres plataformas),
+  `BankConnectSheet`, `BankFeedMappingView`, `BankBrowserWaitView` (Mac) y `PlaidLinkPresenter` (LinkKit 7.5.0 por SPM,
+  solo iOS, en su propio archivo porque sus `Environment` y `Account` chocan). Plan «Chirogra + Bank» en
+  `SubscriptionStore` (`.bank`, `includesBank`) y en `App/Chirogra.storekit`. Permisos: Iniciar sesión con Apple (iOS y
+  Mac) y `applinks:chirogra.com` (iOS). Versión 1.5.0 en project.yml y pbxproj (build sin cambiar: 74).
+- **Pruebas en el simulador:** `-iCloudSyncEnabled NO -qa.muestra 1 -qa.seccion bankConnected -qa.bancoPrueba <secreto
+  de BANCO_PRUEBA> -qa.bancoConectar 1` conecta First Platypus (sandbox), ata las cuentas y sincroniza. Sin
+  `-iCloudSyncEnabled NO`, la app sin firmar se cae en CloudKit al abrir. `-qa.bancoConectar 1` vuelve a conectar otro
+  banco en cada arranque (el argumento manda sobre lo guardado): para volver a mirar, lanzar sin él.
+- **LinkKit y el sandbox:** `swift package`/`xcodebuild` no bajan binarios desde el sandbox de Claude. Se bajó el zip con
+  `curl` a la caché de SwiftPM (`~/Library/Caches/org.swift.swiftpm/artifacts/https___github_com_plaid_plaid_link_ios_releases_download_7_5_0_LinkKit_xcframework_zip`,
+  comprobando el checksum del Package.swift de LinkKit) y desde ahí resuelve solo.
+- **Falta:** probar en producción con un banco real y con Iniciar sesión con Apple (el proveedor Apple de Supabase Auth ya está encendido, Client ID `com.chirogra.app`: un token falso da «Bad ID token»), el diseño del canvas, textos en inglés en el catálogo,
+  borrar la cuenta en Ajustes (con la revocación del token de Apple), extractos, privacidad y tienda.
+
+## Decisiones del usuario (5-dic)
+
+| Tema | Decisión |
+|---|---|
+| Plan con banco | **«Chirogra + Bank» a $34.99 al mes** (el normal sigue a $24.99). Tope interno de **10 bancos conectados** (Items de Plaid) por persona. |
+| Plan de contadores ($99.99) | **Incluye el banco**, con tope de **25 bancos conectados** en total entre todas sus empresas. |
+| Quién es quién en el servidor | **Iniciar sesión con Apple**, solo para quien encienda el banco; los demás siguen sin cuenta. Es la verificación en dos pasos declarada a Plaid (el Apple ID la exige). |
+| Buzón | **Sin buzón** (cambia PLAN-2.0): el servidor no guarda movimientos. Guarda la llave del banco cifrada (Vault) y el cursor de Plaid; al sincronizar, pide a Plaid lo nuevo y se lo pasa directo a la app, que lo escribe en los libros. |
+
+Costo de Plaid con estos topes (PLAN-2.0 §8): $0.30 por banco conectado al mes; un negocio típico, ~$0.60–2.40. Con
+$34.99, tras el 15 % de Apple quedan ~$8.50 más que con el plan normal. Peor caso del contador: 25 × $0.30 = $7.50.
+
+## Cómo queda armado
+
+```
+ iPhone / iPad / Mac                                   Supabase «Chirogra» (us-west-2)
+ ┌──────────────────────────────┐   sesión de       ┌─────────────────────────────────────┐
+ │ Iniciar sesión con Apple ────┼── Supabase Auth ─►│ auth.users                          │
+ │                              │                   │ banco.conexiones (sin movimientos): │
+ │ Conectar: Link (iPhone/iPad) │ ◄── link_token ── │   item, banco, estado, cursor,      │
+ │   o navegador (Mac)          │                   │   llave → vault.secrets (cifrada)   │
+ │                              │ ── sincronizar ─► │ función `banco` ── Plaid ──►        │
+ │ Escribe BankTransaction en   │ ◄─ altas/cambios/ │   /transactions/sync                │
+ │ los libros (iCloud reparte)  │     bajas+cursor  │                                     │
+ │ y confirma el cursor ────────┼─── confirmar ───► │ cursor := nuevo                     │
+ └──────────────────────────────┘                   └─────────────────────────────────────┘
+```
+
+### Sincronizar sin buzón y sin duplicar
+
+El cursor de Plaid lo guarda el servidor, pero **solo avanza cuando la app confirma** que escribió lo recibido:
+
+1. `sincronizar(conexión)`: el servidor toma un **turno** de esa conexión (`turno` + `turno_hasta`, 2 minutos), llama a
+   `/transactions/sync` desde el cursor confirmado hasta `has_more = false` (con el reintento de
+   `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION` desde el cursor inicial, como Tamio) y devuelve las altas, cambios y
+   bajas, los saldos de las cuentas y el cursor nuevo. **No lo guarda todavía.**
+2. La app escribe en los libros (`BankTransaction` con `sourceRaw = plaid`, `externalID = transaction_id`) y guarda.
+3. `confirmar(conexión, turno, cursor)`: el servidor guarda el cursor nuevo y suelta el turno.
+
+Si la app se cae entre 2 y 3, el turno caduca y la siguiente sincronización repite desde el cursor viejo: la app ya
+salta lo que tiene (mismo `externalID` en la misma cuenta). Si otro aparato pide sincronizar con el turno tomado,
+recibe «otro aparato está trayendo los movimientos» y los verá llegar por iCloud. Después de confirmar, otro aparato
+pide desde el cursor nuevo: no recibe otra vez lo mismo aunque iCloud aún no le haya traído lo del primero. Por si
+acaso, al importar de iCloud se quitan los duplicados de Plaid (mismo `externalID` y cuenta; se queda el revisado o el
+más antiguo).
+
+**Solo movimientos asentados** (decisión técnica, como QuickBooks): los pendientes no entran; cuando el banco los
+asienta llegan como alta con otro id. Las bajas de Plaid quitan el movimiento solo si sigue «Por revisar»; si ya se
+registró, se queda y se apunta en la bitácora.
+
+Sin webhook en la primera entrega: la app sincroniza al abrir Banca, al tirar para actualizar y como mucho cada pocas
+horas en segundo plano. Recién conectado, Plaid tarda en traer el historial (`transactions_update_status` =
+`NOT_READY`): la app enseña «El banco está preparando tus movimientos» y vuelve a intentar.
+
+### Conectar
+
+- **iPhone y iPad:** LinkKit por SPM (`https://github.com/plaid/plaid-link-ios-spm`, como Tamio 7.2.0). OAuth con el
+  universal link `https://chirogra.com/plaid-oauth` (página y `apple-app-site-association` ya publicados en `main`,
+  `b0d14fe`): `applinks:chirogra.com` en los permisos de iOS y el secreto `PLAID_REDIRECT_URI`. LinkKit vuelve solo.
+- **Mac (nativa, sin LinkKit):** Hosted Link como Tamio para Mac: el servidor crea el `link_token` con `hosted_link`,
+  la Mac abre la URL en el navegador y una hoja «Termina de conectar en el navegador» pregunta cada 3 s con
+  `/link/token/get` hasta tener el `public_token`. **Mejora sobre Tamio:** el `link_token` pendiente se guarda con la
+  persona y solo esa persona puede terminarlo. Probar un banco OAuth de verdad desde la Mac antes de darla por buena
+  (Tamio solo lo probó en sandbox).
+- **Cuentas:** solo cheques, ahorro y tarjeta de crédito (`account_filters` al conectar, nunca en modo actualizar, y otra
+  vez al recibir). Al conectar, cada cuenta de Plaid se ata a una cuenta de los libros (una existente del mismo tipo o
+  una nueva con el nombre y los 4 últimos dígitos) o se deja fuera.
+- **Desde cuándo:** cada cuenta lleva una fecha «Traer desde». Por defecto, el día siguiente al último movimiento
+  importado (CSV/OFX) de esa cuenta, o el 1 de enero del año si no hay ninguno. Así no se duplica lo que ya se importó a
+  mano. Se piden a Plaid 730 días (no cuesta más) y la app descarta lo anterior a la fecha.
+- **Volver a entrar al banco** (`ITEM_LOGIN_REQUIRED`, `PENDING_EXPIRATION`, `PENDING_DISCONNECT`): modo actualizar de
+  Link con la llave, sin productos ni `account_filters`.
+- **Desconectar:** `/item/remove` (tolerante a `ITEM_NOT_FOUND`/`INVALID_ACCESS_TOKEN`), se borra la llave del Vault;
+  lo traído se queda en los libros. Si falla algo después de intercambiar el `public_token`, también `/item/remove`
+  (que Plaid no cobre un banco que Chirogra no tiene).
+
+### Saldos y extractos
+
+- **Saldo:** el que trae cada sincronización (`accounts[].balances`, sin costo). Se enseña en la cuenta y en la
+  conciliación («Saldo según el banco»). `/accounts/balance/get` ($0.10) solo si la persona lo pide al conciliar.
+- **Extractos (Statements):** segunda parte de la 1.5. Comprobar en la documentación de Plaid cómo se piden en Link sin
+  que deje fuera a los bancos que no los dan, y su costo ($0.50 por extracto). Se bajan solo cuando la persona los pide
+  desde la conciliación de ese mes, y se guardan en los libros (`BankStatementDocument`).
+
+### Quién puede
+
+Cada acción de la app lleva la sesión de Supabase (Iniciar sesión con Apple) y, para conectar y sincronizar, la compra
+firmada vigente (`apple.ts` del asistente): `com.chirogra.app.banco.mensual` (tope 10) o
+`com.chirogra.app.contador.mensual` (tope 25). Sin plan vigente no se conecta ni se sincroniza; lo ya traído se queda.
+**Pendiente de decidir:** qué pasa con los bancos conectados de quien deja de pagar (Plaid sigue cobrando $0.30 al mes
+por cada uno). Propuesta: a los 30 días sin plan, el servidor los desconecta y se avisa antes en la app.
+
+**El asistente también** tiene que aceptar `com.chirogra.app.banco.mensual` (`PRODUCTOS` de `asistente/apple.ts`): si
+no, quien compre el plan con banco se queda sin asistente.
+
+## Servidor (`servidor/supabase`)
+
+- **Migración `banco`** (esquema fuera de la API de datos, como `asistente`):
+  - `banco.conexiones`: `id`, `usuario` (id de `auth.users`), `empresa` (el `Company.id` de los libros, para el panel
+    del contador), `ambiente` (`sandbox`/`production`), `item_id`, `llave` (id del secreto en `vault.secrets`),
+    `institucion_id`, `institucion`, `estado` (`activa`, `pide_login`, `desconectada`), `error`, `cursor`,
+    `historial` (`trayendo`, `inicial`, `completo`), `turno`, `turno_hasta`, `creada`, `sincronizada`.
+  - `banco.enlaces`: `link_token` pendiente, `usuario`, `conexion` (en modo actualizar), `creado` (se borran a la hora).
+  - Sin movimientos ni cuentas de Plaid: las cuentas viajan en cada respuesta.
+- **Función `banco`** (`verify_jwt = false`; comprueba ella la sesión con las llaves públicas ES256 del proyecto,
+  `/auth/v1/.well-known/jwks.json`): acciones `enlace`, `conectar`, `terminar-navegador`, `sincronizar`, `confirmar`,
+  `saldo`, `desconectar`, `conexiones`, `borrar-cuenta`; y `conectar-prueba` solo en sandbox. Errores con `codigo`
+  estable que la app traduce.
+- **Dos juegos de llaves** (lección de Tamio): `PLAID_CLIENT_ID`, `PLAID_SECRET_PRODUCTION`, `PLAID_SECRET_SANDBOX`. Cada
+  conexión recuerda su ambiente. Las pruebas de la app Debug mandan `x-chirogra-prueba` (secreto `BANCO_PRUEBA`) y
+  trabajan en sandbox con un usuario de pruebas.
+- **Borrar la cuenta** (prometido a Plaid y exigido por Apple con Iniciar sesión con Apple): `/item/remove` de cada
+  banco, borrar llaves y filas, revocar el token de Apple (necesita una llave de «Sign in with Apple» del portal de
+  desarrollador) y borrar el usuario de Auth.
+
+## App
+
+- **Esquema 7 (solo añadir modelos, sin tocar los del 6):** `Account` tiene relaciones y cambiarla arrastraría otras
+  clases, así que la parte del banco va en modelos nuevos, sin relaciones (como la agenda):
+  - `BankConnection`: el banco conectado (id del servidor, institución, estado, última sincronización).
+  - `BankFeed`: cada cuenta de Plaid y la cuenta de los libros a la que va (`plaidAccountID`, nombre, máscara, tipo,
+    `accountID`, `importFrom`, saldo actual y disponible con su fecha).
+  - `BankStatementDocument`: el PDF de un extracto (cuenta, periodo, `@Attribute(.externalStorage) data`).
+  - `BankTransaction` no cambia: `sourceRaw = plaid` ya existe, el comercio va en `payee`.
+  - Pasan por la copia de seguridad (`scripts/gen-backup.py`), «Borrar todo», `FrozenSchemaTests` y `MigrationTests`;
+    `-qa.esquemaCloudKit 1` y el usuario despliega a Producción antes de subir el primer build con el 7.
+- **`PlaidBankSource`** (ChirograCore): de lo que devuelve el servidor a `BankStatementLine` (importe con el signo al
+  revés: en Plaid positivo = sale), con pruebas. Lo demás (reglas, coincidencias, «Por revisar», conciliación) no cambia.
+- **Pantallas** (diseño del usuario en Claude Design, encargo en `DISEÑO-1.5.md`): Banca › Conectar banco
+  (consentimiento, Iniciar sesión con Apple, Link), elegir cuentas y «Traer desde», estado de cada banco (al día,
+  trayendo, pide volver a entrar, sin plan), desconectar, plan «Chirogra + Bank» en la hoja de planes, Ajustes › Cuenta
+  de Chirogra (cerrar sesión, borrar la cuenta).
+
+## Orden de trabajo
+
+1. **Servidor en sandbox:** migración, función `banco`, probada con `conectar-prueba` (First Platypus) y `curl`.
+2. **Datos:** esquema 7, `PlaidBankSource`, escribir lo sincronizado y confirmar; pruebas.
+3. **Iniciar sesión con Apple** en la app (iPhone, iPad, Mac) contra Supabase Auth.
+4. **Conectar en el iPhone y el iPad** (LinkKit), luego **en el Mac** (navegador); sincronizar, volver a entrar,
+   desconectar. Con el diseño del usuario.
+5. **Plan «Chirogra + Bank»** en StoreKit (archivo local y App Store Connect) y en el asistente.
+6. **Extractos** y saldo al momento.
+7. **Antes de abrir Link a clientes reales** (prometido a Plaid): privacidad con el banco y Plaid publicada en
+   chirogra.com/privacy y /privacidad, borrar la cuenta desde la app, App Privacy de la tienda con los datos del banco
+   (información financiera y correo, ligados a la persona, sin rastreo), guía y textos de la tienda.
+8. QA completa, esquema 7 a Producción, build y envío.
+
+## Lo que le toca al usuario
+
+Los puntos 1, 2 y 3 los HIZO el 5-dic (noche).
+
+1. **Supabase › Edge Functions › Secrets:** `PLAID_CLIENT_ID`, `PLAID_SECRET_SANDBOX`, `PLAID_SECRET_PRODUCTION` (del
+   equipo «Chirogra» de Plaid, no del de Tamio) y `BANCO_PRUEBA` (lo genera Claude en un archivo). Más tarde
+   `PLAID_REDIRECT_URI` = `https://chirogra.com/plaid-oauth`.
+2. **Supabase › Authentication › Sign In / Providers › Apple:** encenderlo con Client IDs = `com.chirogra.app` (para
+   iniciar sesión desde la app no hacen falta el Secret Key ni los demás campos).
+3. **Plaid › Developers › API › Allowed redirect URIs:** que esté `https://chirogra.com/plaid-oauth` (antes de poner
+   `PLAID_REDIRECT_URI`; al revés, Plaid rechaza crear el `link_token`).
+4. **App Store Connect:** suscripción nueva `com.chirogra.app.banco.mensual`, «Chirogra + Bank», $34.99 al mes, en el
+   grupo «Chirogra» entre el de contadores (arriba) y el mensual.
+5. **Antes de publicar:** llave de «Sign in with Apple» (.p8) del portal de desarrollador para revocar al borrar la
+   cuenta, y desplegar el esquema 7 a Producción.

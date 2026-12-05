@@ -1,38 +1,64 @@
-# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74; **1.4.0 ENVIADA A REVISIÓN iOS y Mac el 5-dic con el 74**; 1.3.0 EN LA TIENDA con el 64; SIGUIENTE: 1.5 con Plaid, ver «Siguiente chat»)
+# Chirogra: resumen para empezar el siguiente chat (5-dic-2026 noche, rama **`version-1.5`** EMPUJADA; último build 74; **1.4.0 EN REVISIÓN iOS y Mac con el 74**; 1.3.0 EN LA TIENDA con el 64; **1.5 con Plaid EMPEZADA: sandbox probado de punta a punta**, ver «Siguiente chat»)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat: empezar la 1.5 con Plaid (escrito el 5-dic)
+## Siguiente chat: seguir la 1.5 con Plaid (escrito el 5-dic, noche)
 
-La **1.4 está terminada**: build 74 enviado a revisión iOS y Mac el 5-dic. El usuario abre un chat nuevo para empezar
-**Plaid (1.5)**. Hacer en este orden:
+La 1.5 está en **`version-1.5`** (sale de `version-1.4`, empujada). Leer primero [PLAN-1.5.md](PLAN-1.5.md) («Dónde va»,
+decisiones, cómo queda armado, orden de trabajo), [DATOS-V7.md](DATOS-V7.md) y [DISEÑO-1.5.md](DISEÑO-1.5.md). Si
+Apple pide algo de la 1.4, se arregla en `version-1.4` (build 75, misma 1.4.0) y se une a `version-1.5`.
 
-1. **Rama `version-1.5` desde `version-1.4`** (`git switch -c version-1.5 version-1.4`). Si Apple pide algo de la 1.4,
-   se arregla en `version-1.4` (build 75, misma versión 1.4.0) y luego se une a `version-1.5`. La 1.5 empieza en el
-   build siguiente al último subido, con versión **1.5.0** en project.yml y pbxproj.
-2. **Leer antes de escribir código:** [PLAN-2.0.md](PLAN-2.0.md) §1 (Plaid, flujo completo), §5 (privacidad y
-   compromisos del cuestionario de Plaid), §6 (esquema 7: solo añadir), §8 (costos) y «Preguntas abiertas»;
-   [PLAN-1.4.md](PLAN-1.4.md) para el servidor de Supabase «Chirogra» que ya existe (función `asistente`, cómo comprueba
-   la compra con la transacción firmada de la App Store). Lo que ya hay del banco: `BankTransaction`,
-   `BankTransactionSource`, reglas, coincidencias y conciliación (PLAN-FASE2); Plaid solo es otra fuente.
-3. **Decisiones que tiene que tomar el usuario al empezar** (preguntarlas, no suponer):
-   - Precio y nombre del plan con banco («Chirogra + Bank»), y si el plan de contadores lo incluye (PLAN-2.0, preguntas 1 y 2).
-   - Cómo se ata la conexión del banco a la persona en el servidor: con la compra de la App Store, como el asistente
-     (sin cuenta), o con Iniciar sesión con Apple (lo que dice el plan de la 2.0).
-   - Cuánto se guarda el buzón (PLAN-2.0, pregunta 6; a Plaid se le prometió borrar lo no recogido a los 30 días).
-4. **Antes de abrir Link a clientes reales** (prometido a Plaid): política de privacidad con el banco y Plaid publicada en
-   chirogra.com/privacy y /privacidad, buzón que se borra a los 30 días, y borrar la cuenta (y la conexión) desde la
-   app. App Privacy de la tienda tendrá que añadir los datos del banco.
-5. **Panel de Plaid** (equipo «Chirogra», ver «Estado»): producción aprobada y tareas del Home hechas el 26-nov. Solo
-   queda **comprobar con el usuario** que `https://chirogra.com/plaid-oauth` está en Developers › API › Allowed
-   redirect URIs. Las claves de Plaid (client_id y secret de producción y sandbox) las pone él en los secretos de
-   Supabase; no buscarlas ni pedirlas por el chat.
-6. **De Tamio se puede reutilizar** (otro repo: `~/Desktop/Tamio-iOS`, la app, y `~/Desktop/Tamio-app`, la web y el servidor; ver la memoria «Plaid en Tamio»): sincronización por
-   cursor, manejo de «volver a entrar al banco», Link en el Mac y textos de consentimiento. Mirarlo, no copiarlo a ciegas.
+**Hecho (5-dic):**
+- **Decisiones del usuario:** «Chirogra + Bank» a **$34.99 al mes** (tope interno de 10 bancos conectados), el plan de
+  contadores **lo incluye** (tope 25), **Iniciar sesión con Apple** ata la conexión a la persona y **sin buzón** (el
+  servidor guarda solo la llave cifrada en el Vault y el cursor, que avanza cuando la app confirma).
+- **Servidor (Supabase «Chirogra»):** migración `banco` y función `banco` desplegadas. El usuario puso los secretos
+  `PLAID_CLIENT_ID`, `PLAID_SECRET_SANDBOX`, `PLAID_SECRET_PRODUCTION`, `BANCO_PRUEBA` y `PLAID_REDIRECT_URI`; encendió
+  Apple en Authentication › Sign In / Providers (Client IDs `com.chirogra.app`) y añadió
+  `https://chirogra.com/plaid-oauth` en Plaid › Developers › API › Allowed redirect URIs (la página de vuelta y el
+  `apple-app-site-association` ya estaban publicados, commit `b0d14fe`).
+- **Datos:** esquema 7 (`BankConnection`, `BankFeed`, `BankStatementDocument`), `Bookkeeper+BankFeeds.swift` y
+  `PlaidSyncTests`.
+- **App sin diseño:** Banca › «Bancos conectados» (iPhone, iPad y Mac): conectar (Iniciar sesión con Apple y LinkKit
+  7.5.0 en iPhone/iPad; navegador en el Mac), atar cada cuenta del banco a una de los libros con «Traer desde»,
+  actualizar, volver a entrar y desconectar. Plan en el StoreKit local. Versión 1.5.0 (el build sigue en 74).
+- **Probado en sandbox:** el servidor con curl (conectar, 145 movimientos, confirmar, saldo, desconectar) y la app en el
+  simulador del iPad (115 movimientos en Por revisar con el signo bien). Detalle en PLAN-1.5 «Dónde va».
 
-Pendientes pequeños que pueden ir en la 1.5: precio del asistente (sin decidir), «Impuestos estimados» en la lista de
-Más del iPhone, y los de «Lo siguiente» 2 y 3.
+**Siguiente, en este orden salvo que el usuario diga otra cosa:**
+1. **Probar en su iPhone y en el Mac** un Debug firmado (`-allowProvisioningUpdates`: la app pide ahora Sign in with
+   Apple y Associated Domains): Iniciar sesión con Apple de verdad, la ventana de Plaid, «Platypus OAuth Bank» (vuelve
+   por chirogra.com/plaid-oauth) y, en el Mac, Plaid en el navegador. Todo en sandbox: la app Debug sin
+   `-qa.bancoPrueba` habla con producción, así que para el sandbox hace falta `-qa.bancoPrueba`.
+2. **El canvas** que haga el usuario con DISEÑO-1.5.md: pasar las pantallas provisionales a su diseño.
+3. **Ajustes › Cuenta de Chirogra:** cerrar sesión y «Borrar la cuenta» (el servidor ya tiene `borrar-cuenta`; falta
+   revocar el token de Apple, que necesita la llave .p8 de Sign in with Apple).
+4. **Extractos** (Statements) y **saldo al momento** al conciliar ($0.10 la llamada en producción).
+5. **Textos en inglés** en Localizable.xcstrings.
+6. **Antes de clientes reales** (prometido a Plaid): privacidad con el banco y Plaid en chirogra.com/privacy y
+   /privacidad, App Privacy de la tienda, guía y textos de la tienda.
+7. **App Store Connect:** el usuario crea `com.chirogra.app.banco.mensual`; después **volver a desplegar `asistente`**
+   con `_shared/apple.ts` (la v6 desplegada no conoce el plan con banco: quien lo compre se quedaría sin asistente).
+8. **Esquema 7 a Producción de CloudKit** (DATOS-V7.md), QA completa, build y envío.
+
+**Para probar:**
+- **Simulador:** `-iCloudSyncEnabled NO -qa.muestra 1 -qa.seccion bankConnected -qa.bancoPrueba <BANCO_PRUEBA>
+  -qa.bancoConectar 1` conecta First Platypus, ata las cuentas y sincroniza (la primera vuelta llega vacía mientras
+  Plaid prepara el historial). Para volver a mirar, sin `-qa.bancoConectar` (si no, conecta otro banco en cada arranque).
+  Sin `-iCloudSyncEnabled NO`, la app sin firmar se cae en CloudKit al abrir.
+- **El valor de `BANCO_PRUEBA`** no está en el repo ni en la memoria: lo tiene el usuario (se le dio en el chat del
+  5-dic). Si no lo encuentra, generar otro (`openssl rand -hex 24`), dárselo para que lo cambie en los secretos y usarlo.
+- **Servidor con curl:** cabecera `x-chirogra-prueba: <BANCO_PRUEBA>` y `{"accion": …}` (las acciones, en PLAN-1.5). En
+  el servidor queda una conexión sandbox del simulador (no cobra).
+- **Plaid:** el usuario tiene dos equipos llamados «Ivan Garcia»: `6a74b004369f32000ddc058b` (con el Link de Tamio del
+  8-oct) y `6b04d81ce1b977000ef535cc` (sin uso; seguramente Chirogra, sin confirmar). El conector de Plaid de Claude
+  solo lee (uso, analítica de Link, revisar un Item); las llamadas de verdad van por el servidor.
+- **LinkKit:** si SwiftPM no baja el binario, curl a su caché (PLAN-1.5 «Dónde va»).
+
+**Pendiente de decidir:** qué pasa con los bancos conectados de quien deja de pagar (PLAN-1.5; propuesta: desconectarlos
+a los 30 días). Pendientes pequeños que pueden ir en la 1.5: precio del asistente, «Impuestos estimados» en la lista de
+Más del iPhone y los de «Lo siguiente» 2 y 3.
 
 ## Estado
 
@@ -209,7 +235,17 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 73 | «Build 73» | 1.4.0: el recorrido corto de Ventas y Gastos ya no repite «Crea una factura» ni «Anota un gasto» si la persona los hizo en «Aprende haciendo». |
 | 74 | «Build 74» | 1.4.0, **el build para enviar la 1.4**: listas del asistente como listas (`AssistantMarkdown`), la burbuja del iPhone se esconde al bajar y vuelve al subir (`AssistantScrollWatcher`), el inspector «Registrar pago al IRS» del Mac ya no se abre con el cursor en la fecha. |
 
-## Último chat (5-dic): build 74, el que se envía con la 1.4
+## Último chat (5-dic, noche): empieza la 1.5 con Plaid
+
+- **Qué pidió el usuario:** «empieza la 1.5 con Plaid». Se creó `version-1.5`, se preguntaron las cuatro decisiones
+  (arriba, «Siguiente chat») y se hizo el servidor, el esquema 7 y la app sin diseño. Luego puso los secretos de Plaid,
+  el proveedor Apple y la redirect URI, y se probó todo en sandbox. Al final: «comitéalo y súbelo».
+- **Fallos del camino:** el primer despliegue de `banco` subió `_shared/apple.ts` como relleno (corregido en la v2,
+  comprobado igual al repo); `BankConnection.init` tiene que ir en una línea para `gen-backup.py`; LinkKit choca con
+  `Environment`/`Account` y vive solo en `PlaidLinkPresenter.swift`.
+- **Nuevo para QA:** `-qa.seccion bankConnected` abre Banca › Bancos conectados.
+
+## Chat anterior (5-dic, tarde): build 74, el que se envía con la 1.4
 
 - **Qué pidió el usuario:** «¿qué falta para terminar la 1.4?» y luego «sí» a los cuatro puntos: las tres cosas vistas
   en las capturas del 30-nov y rehacer `00-bienvenida` con el icono «Ecuación». Todo en el build 74.
@@ -575,8 +611,10 @@ en verde.
 
 0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
    con eso se arregla y se empieza la 1.4.
-0b. **Plaid:** las tareas del Home se hicieron el 26-nov; solo falta confirmar la redirect URI (ver arriba,
-   «Siguiente chat», punto 5) y poner las claves de Plaid en los secretos de Supabase cuando empiece la 1.5.
+0b. **1.5 (Plaid):** secretos, proveedor Apple y redirect URI HECHOS el 5-dic. Le toca: el **canvas** con
+   [DISEÑO-1.5.md](DISEÑO-1.5.md), probar en su iPhone y el Mac cuando se le instale, crear el producto
+   `com.chirogra.app.banco.mensual` en App Store Connect y, antes de publicar, la llave .p8 de Sign in with Apple y
+   desplegar el esquema 7 a Producción.
 1. **Asignar el 64 o el 65** al grupo de testers externos del enlace público y mandar más testers (Beta Family,
    Userbrain, UXtweak). Traer aquí sus informes.
 2. **Seguir revisando el iPad** (con el Debug o desde TestFlight, que no enseña la hoja de planes al abrir) y mandar
@@ -638,9 +676,9 @@ en verde.
    `version-1.4` aparte; Claude a través de Supabase «chirogra» en región de EE. UU.; 100 preguntas al mes, citas que se
    repiten, modelo tras medir; §3 apartado para impuestos). Lo primero: los
    trámites del usuario y el canvas de diseño.
-6. **1.5 con el banco (Plaid)** y **2.0** (contador, Stripe, nómina): plan en [PLAN-2.0.md](PLAN-2.0.md). Plaid ya
-   tiene producción (24-nov); faltan sus tareas del panel. Antes de abrir Link a clientes reales: política de privacidad
-   con el banco, buzón que se borra a los 30 días y borrar la cuenta en la app. Trámites de la 2.0 (cotizaciones de
+6. **1.5 con el banco (Plaid):** EMPEZADA en `version-1.5`, plan en [PLAN-1.5.md](PLAN-1.5.md) (lo siguiente, arriba en
+   «Siguiente chat»). **2.0** (contador, Stripe, nómina): plan en [PLAN-2.0.md](PLAN-2.0.md); la 1.5 cambió el buzón
+   (no hay). Trámites de la 2.0 (cotizaciones de
    Gusto Embedded y Check, Stripe Connect) cuando toque.
 
 ## Cómo se trabaja con este usuario
