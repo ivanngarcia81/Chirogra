@@ -464,6 +464,8 @@ enum QALaunch {
         case "bankInbox": .banking(.inbox)
         case "bankRules": .banking(.rules)
         case "reconcile": .banking(.reconcile)
+        // Banca 1.5: bancos conectados (Plaid).
+        case "bankConnected": .banking(.connected)
         case "journal": .accounting(.journal)
         case "chart": .accounting(.chart)
         case "ledger": .accounting(.ledger)

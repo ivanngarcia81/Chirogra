@@ -66,6 +66,9 @@ struct BankingView: View {
                     shortcut("Reglas", systemImage: "bolt", color: Palette.purple, value: String(localized: "\(rules.count) activas"))
                 }
                 .recorridoObjetivo("banking.rules").id("banking.rules")
+                NavigationLink { ConnectedBanksView() } label: {
+                    shortcut("Bancos conectados", systemImage: "link", color: Palette.blue, value: nil)
+                }
                 NavigationLink { BankInboxScreen(initialFilter: .reviewed) } label: {
                     shortcut("Movimientos revisados", systemImage: "tray.full", color: Palette.gray, value: nil)
                 }

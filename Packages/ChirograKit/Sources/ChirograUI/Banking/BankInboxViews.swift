@@ -10,9 +10,10 @@ import SwiftUI
 
 // MARK: - Subsecciones de Banca (barra lateral de iPad y Mac)
 
-/// Páginas de Banca en la barra lateral: Cuentas (la de siempre), Por revisar, Reglas y Conciliación.
+/// Páginas de Banca en la barra lateral: Cuentas (la de siempre), Por revisar, Reglas, Conciliación y, desde la 1.5,
+/// Bancos conectados (Plaid).
 enum BankingPage: String, CaseIterable, Identifiable, Hashable {
-    case accounts, inbox, rules, reconcile
+    case accounts, inbox, rules, reconcile, connected
     var id: String { rawValue }
 
     var title: String {
@@ -21,6 +22,7 @@ enum BankingPage: String, CaseIterable, Identifiable, Hashable {
         case .inbox: String(localized: "Por revisar")
         case .rules: String(localized: "Reglas")
         case .reconcile: String(localized: "Conciliación")
+        case .connected: String(localized: "Bancos conectados")
         }
     }
 
@@ -32,6 +34,7 @@ enum BankingPage: String, CaseIterable, Identifiable, Hashable {
         case .inbox: BankInboxScreen()
         case .rules: BankRulesView()
         case .reconcile: ReconciliationHubView()
+        case .connected: ConnectedBanksView()
         }
     }
 }
@@ -1028,6 +1031,9 @@ struct BankingShortcutsSection: View {
             }
             SectionLink(item: .banking(.rules)) { BankRulesView() } label: {
                 shortcut("Reglas", systemImage: "bolt", color: Palette.purple, value: String(localized: "\(rules.count) activas"))
+            }
+            SectionLink(item: .banking(.connected)) { ConnectedBanksView() } label: {
+                shortcut("Bancos conectados", systemImage: "link", color: Palette.blue, value: nil)
             }
             Button { importing = true } label: {
                 shortcut("Importar extracto", systemImage: "square.and.arrow.down", color: Palette.blue, value: nil)

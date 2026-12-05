@@ -97,6 +97,7 @@ enum SidebarItem: Hashable {
         case .banking(.inbox): "tray"
         case .banking(.rules): "wand.and.stars"
         case .banking(.reconcile): "checkmark.seal"
+        case .banking(.connected): "link"
         case .taxes(.salesTax): "percent"
         case .taxes(.estimated): "building.columns.circle"
         }
@@ -123,6 +124,7 @@ enum SidebarItem: Hashable {
         case .banking(.inbox): Palette.orange
         case .banking(.rules): Palette.indigo
         case .banking(.reconcile): Palette.green
+        case .banking(.connected): Palette.blue
         case .taxes(.salesTax): Palette.red
         case .taxes(.estimated): Palette.indigo
         }

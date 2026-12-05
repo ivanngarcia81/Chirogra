@@ -27,7 +27,10 @@ final class SubscriptionStore {
     static let productID = "com.chirogra.app.mensual"
     /// Plan para contadores: empresas sin límite. Nivel superior del mismo grupo de suscripciones.
     static let accountantProductID = "com.chirogra.app.contador.mensual"
-    static let productIDs = [productID, accountantProductID]
+    /// 1.5: «Chirogra + Bank», el normal con el banco conectado (Plaid). Entre el normal y el de contadores, que también
+    /// trae el banco (docs/PLAN-1.5.md).
+    static let bankProductID = "com.chirogra.app.banco.mensual"
+    static let productIDs = [productID, bankProductID, accountantProductID]
     /// Se encontró el producto alguna vez: desde entonces, sin conexión también se aplica la suscripción.
     private static let configuredKey = "subscriptionStoreConfigured"
     /// Igual para el plan para contadores.
@@ -35,8 +38,11 @@ final class SubscriptionStore {
 
     /// Plan de la suscripción vigente.
     enum Plan: Equatable {
-        case standard, accountant
+        case standard, bank, accountant
     }
+
+    /// El plan vigente trae el banco conectado (el de contadores también).
+    var includesBank: Bool { plan == .bank || plan == .accountant }
 
     /// Qué enseña la pantalla de suscripción: los dos planes, o solo el de contadores (al llegar al límite de empresas).
     enum PaywallFocus: Equatable {
@@ -59,6 +65,7 @@ final class SubscriptionStore {
     private(set) var canStartTrial = false
     private(set) var product: Product?
     private(set) var accountantProduct: Product?
+    private(set) var bankProduct: Product?
     /// Plan de la suscripción vigente (`.standard` sin suscripción).
     private(set) var plan: Plan = .standard
     /// Pantalla de suscripción a la vista (la abre la raíz).
@@ -159,6 +166,9 @@ final class SubscriptionStore {
         case "contador":
             qaStatus = .subscribed(isTrial: false, expires: Calendar.current.date(byAdding: .month, value: 1, to: .now))
             plan = .accountant
+        case "banco":
+            qaStatus = .subscribed(isTrial: false, expires: Calendar.current.date(byAdding: .month, value: 1, to: .now))
+            plan = .bank
         case "vencida": qaStatus = .lapsed
         case "nueva":
             // Nunca suscrito y con el uso libre ya pasado: solo lectura con «Probar gratis».
@@ -202,27 +212,42 @@ final class SubscriptionStore {
                 accountantProduct = accountant
                 UserDefaults.standard.set(true, forKey: Self.accountantConfiguredKey)
             }
+            bankProduct = found.first { $0.id == Self.bankProductID }
         }
         guard product != nil || UserDefaults.standard.bool(forKey: Self.configuredKey) else {
             status = .notConfigured
             return
         }
-        // La vigente de cualquiera de los dos planes; con las dos (al cambiar de plan), la de contadores.
+        // La vigente de cualquiera de los planes; con varias (al cambiar de plan), la del plan más alto: contadores,
+        // después con banco, después el normal.
         var current: StoreKit.Transaction?
         for await result in StoreKit.Transaction.currentEntitlements {
             if case .verified(let transaction) = result, Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil,
-               current?.productID != Self.accountantProductID {
+               Self.rank(transaction.productID) > (current.map { Self.rank($0.productID) } ?? -1) {
                 current = transaction
             }
         }
         if let current {
-            plan = current.productID == Self.accountantProductID ? .accountant : .standard
+            plan = switch current.productID {
+            case Self.accountantProductID: .accountant
+            case Self.bankProductID: .bank
+            default: .standard
+            }
             status = .subscribed(isTrial: current.offer?.type == .introductory && current.offer?.paymentMode == .freeTrial,
                                  expires: current.expirationDate)
         } else {
             plan = .standard
             canStartTrial = await product?.subscription?.isEligibleForIntroOffer ?? false
             status = .lapsed
+        }
+    }
+
+    /// Orden de los planes, del más bajo al más alto.
+    static func rank(_ productID: String) -> Int {
+        switch productID {
+        case accountantProductID: 2
+        case bankProductID: 1
+        default: 0
         }
     }
 
@@ -258,7 +283,7 @@ struct PaywallView: View {
     #endif
 
     private var hasStandardPlan: Bool {
-        if case .subscribed = store.status { return store.plan == .standard }
+        if case .subscribed = store.status { return store.plan != .accountant }
         return false
     }
 

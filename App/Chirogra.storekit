@@ -50,9 +50,41 @@
         {
           "adHocOffers" : [],
           "codeOffers" : [],
-          "displayPrice" : "24.99",
+          "displayPrice" : "34.99",
           "familyShareable" : false,
           "groupNumber" : 2,
+          "internalID" : "6740000005",
+          "introductoryOffer" : {
+            "internalID" : "6740000006",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P2W"
+          },
+          "localizations" : [
+            {
+              "description" : "Chirogra con tu banco conectado: los movimientos llegan solos.",
+              "displayName" : "Chirogra + Bank",
+              "locale" : "es_US"
+            },
+            {
+              "description" : "Chirogra with your bank connected: transactions arrive on their own.",
+              "displayName" : "Chirogra + Bank",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.chirogra.app.banco.mensual",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Chirogra + Bank mensual",
+          "subscriptionGroupID" : "21600001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "24.99",
+          "familyShareable" : false,
+          "groupNumber" : 3,
           "internalID" : "6740000002",
           "introductoryOffer" : {
             "internalID" : "6740000003",

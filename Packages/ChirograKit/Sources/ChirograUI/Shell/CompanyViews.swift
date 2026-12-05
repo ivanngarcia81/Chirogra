@@ -96,7 +96,7 @@ final class CompanyHub {
             } else if (try? SampleData.isSample(context)) == true {
                 sheet = nil
                 limitNotice = .sampleBooks
-            } else if store.plan == .standard && store.sellsAccountantPlan {
+            } else if store.plan != .accountant && store.sellsAccountantPlan {
                 sheet = .accountantPlan
             } else {
                 sheet = nil
