@@ -1,6 +1,10 @@
-# Proyecto de Supabase «chirogra» (organización Chirogra). Solo lo que usa el asistente de la 1.4.
+# Proyecto de Supabase «chirogra» (organización Chirogra): el asistente (1.4) y el banco (1.5).
 project_id = "chirogra"
 
 [functions.asistente]
 # La app no tiene sesión de Supabase: quién pregunta lo dice la compra firmada por la App Store (`apple.ts`).
+verify_jwt = false
+
+[functions.banco]
+# Comprueba ella la sesión de Supabase (Iniciar sesión con Apple) con las llaves públicas del proyecto (`banco/quien.ts`).
 verify_jwt = false

@@ -14,7 +14,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import postgres from "npm:postgres@3.4.9";
-import { permiso, type Permiso } from "./apple.ts";
+import { permiso, type Permiso } from "../_shared/apple.ts";
 import { BORRADORES, HERRAMIENTAS, PANTALLAS } from "./herramientas.ts";
 import { contexto, guia, instrucciones } from "./prompt.ts";
 

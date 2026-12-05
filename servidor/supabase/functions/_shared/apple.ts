@@ -56,7 +56,36 @@ export type Permiso =
   | { clase: "suscripcion"; clave: string }
   | { clase: "libre"; clave: string };
 
-const PRODUCTOS = new Set(["com.chirogra.app.mensual", "com.chirogra.app.contador.mensual"]);
+const PRODUCTOS = new Set([
+  "com.chirogra.app.mensual",
+  "com.chirogra.app.contador.mensual",
+  // 1.5: «Chirogra + Bank» (docs/PLAN-1.5.md); trae también el asistente.
+  "com.chirogra.app.banco.mensual",
+]);
+
+/// Los planes que traen el banco y cuántos bancos (Items de Plaid) puede tener conectados cada persona a la vez
+/// (decisión del usuario del 5-dic: 10 con «Chirogra + Bank» y 25 con el de contadores, entre todas sus empresas).
+const TOPES_DEL_BANCO: Record<string, number> = {
+  "com.chirogra.app.banco.mensual": 10,
+  "com.chirogra.app.contador.mensual": 25,
+};
+
+/// El plan con banco vigente de esta compra firmada, o `null`. `tope` = bancos conectados que admite.
+export async function planDelBanco(compra: unknown): Promise<{ producto: string; tope: number; clave: string } | null> {
+  if (typeof compra !== "string" || compra.length === 0) return null;
+  try {
+    const t = await verificarJWS(compra);
+    const producto = String(t.productId);
+    const tope = TOPES_DEL_BANCO[producto];
+    const vence = typeof t.expiresDate === "number" ? t.expiresDate : 0;
+    if (t.bundleId === BUNDLE_ID && tope && !t.revocationDate && vence > Date.now()) {
+      return { producto, tope, clave: `sub:${t.originalTransactionId}` };
+    }
+  } catch (_) {
+    // Una compra que no se puede comprobar no da el banco.
+  }
+  return null;
+}
 
 /// Con la suscripción vigente: 100 preguntas al mes por suscripción (`originalTransactionId`). Sin ella, con el
 /// `AppTransaction` de una app auténtica: las 20 preguntas del uso libre, una sola vez por instalación de la cuenta.
