@@ -1,7 +1,38 @@
-# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74; **1.4.0 ENVIADA A REVISIÓN iOS y Mac el 5-dic con el 74**; 1.3.0 EN LA TIENDA con el 64)
+# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74; **1.4.0 ENVIADA A REVISIÓN iOS y Mac el 5-dic con el 74**; 1.3.0 EN LA TIENDA con el 64; SIGUIENTE: 1.5 con Plaid, ver «Siguiente chat»)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
+
+## Siguiente chat: empezar la 1.5 con Plaid (escrito el 5-dic)
+
+La **1.4 está terminada**: build 74 enviado a revisión iOS y Mac el 5-dic. El usuario abre un chat nuevo para empezar
+**Plaid (1.5)**. Hacer en este orden:
+
+1. **Rama `version-1.5` desde `version-1.4`** (`git switch -c version-1.5 version-1.4`). Si Apple pide algo de la 1.4,
+   se arregla en `version-1.4` (build 75, misma versión 1.4.0) y luego se une a `version-1.5`. La 1.5 empieza en el
+   build siguiente al último subido, con versión **1.5.0** en project.yml y pbxproj.
+2. **Leer antes de escribir código:** [PLAN-2.0.md](PLAN-2.0.md) §1 (Plaid, flujo completo), §5 (privacidad y
+   compromisos del cuestionario de Plaid), §6 (esquema 7: solo añadir), §8 (costos) y «Preguntas abiertas»;
+   [PLAN-1.4.md](PLAN-1.4.md) para el servidor de Supabase «Chirogra» que ya existe (función `asistente`, cómo comprueba
+   la compra con la transacción firmada de la App Store). Lo que ya hay del banco: `BankTransaction`,
+   `BankTransactionSource`, reglas, coincidencias y conciliación (PLAN-FASE2); Plaid solo es otra fuente.
+3. **Decisiones que tiene que tomar el usuario al empezar** (preguntarlas, no suponer):
+   - Precio y nombre del plan con banco («Chirogra + Bank»), y si el plan de contadores lo incluye (PLAN-2.0, preguntas 1 y 2).
+   - Cómo se ata la conexión del banco a la persona en el servidor: con la compra de la App Store, como el asistente
+     (sin cuenta), o con Iniciar sesión con Apple (lo que dice el plan de la 2.0).
+   - Cuánto se guarda el buzón (PLAN-2.0, pregunta 6; a Plaid se le prometió borrar lo no recogido a los 30 días).
+4. **Antes de abrir Link a clientes reales** (prometido a Plaid): política de privacidad con el banco y Plaid publicada en
+   chirogra.com/privacy y /privacidad, buzón que se borra a los 30 días, y borrar la cuenta (y la conexión) desde la
+   app. App Privacy de la tienda tendrá que añadir los datos del banco.
+5. **Panel de Plaid** (equipo «Chirogra», ver «Estado»): producción aprobada y tareas del Home hechas el 26-nov. Solo
+   queda **comprobar con el usuario** que `https://chirogra.com/plaid-oauth` está en Developers › API › Allowed
+   redirect URIs. Las claves de Plaid (client_id y secret de producción y sandbox) las pone él en los secretos de
+   Supabase; no buscarlas ni pedirlas por el chat.
+6. **De Tamio se puede reutilizar** (otro repo: `~/Desktop/Tamio-iOS`, la app, y `~/Desktop/Tamio-app`, la web y el servidor; ver la memoria «Plaid en Tamio»): sincronización por
+   cursor, manejo de «volver a entrar al banco», Link en el Mac y textos de consentimiento. Mirarlo, no copiarlo a ciegas.
+
+Pendientes pequeños que pueden ir en la 1.5: precio del asistente (sin decidir), «Impuestos estimados» en la lista de
+Más del iPhone, y los de «Lo siguiente» 2 y 3.
 
 ## Estado
 
@@ -544,7 +575,8 @@ en verde.
 
 0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
    con eso se arregla y se empieza la 1.4.
-0b. **Plaid:** «Add use case descriptions» (Publish), luego las demás tareas del Home (Compliance Center, redirect URI).
+0b. **Plaid:** las tareas del Home se hicieron el 26-nov; solo falta confirmar la redirect URI (ver arriba,
+   «Siguiente chat», punto 5) y poner las claves de Plaid en los secretos de Supabase cuando empiece la 1.5.
 1. **Asignar el 64 o el 65** al grupo de testers externos del enlace público y mandar más testers (Beta Family,
    Userbrain, UXtweak). Traer aquí sus informes.
 2. **Seguir revisando el iPad** (con el Debug o desde TestFlight, que no enseña la hoja de planes al abrir) y mandar
