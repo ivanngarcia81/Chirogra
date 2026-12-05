@@ -1,0 +1,224 @@
+import ChirograCore
+import Foundation
+import SwiftData
+import Testing
+@testable import ChirograData
+
+/// 1.5: el banco con Plaid en los libros (docs/PLAN-1.5.md). El servidor solo pasa lo nuevo; aquí se prueba que entra
+/// como un extracto más, sin repetir, respetando «Traer desde», y que lo corregido o quitado por el banco solo cambia
+/// mientras sigue por revisar.
+@MainActor
+@Suite("Banco con Plaid")
+struct PlaidSyncTests {
+    let container: ModelContainer
+    let books: Bookkeeper
+    let calendar = Calendar.current
+    let today = Calendar.current.startOfDay(for: Date())
+
+    init() throws {
+        container = try ChirograStore.makeContainer(inMemory: true)
+        books = Bookkeeper(context: container.mainContext, actor: "Pruebas")
+        _ = try books.setUpCompany(legalName: "Sparkle Cleaning LLC", entityType: .llc, state: "TX",
+                                   locale: Locale(identifier: "es_US"))
+    }
+
+    func account(_ code: String) throws -> Account {
+        try #require(try books.accounts().first { $0.code == code })
+    }
+
+    func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today)! }
+
+    /// «AAAA-MM-DD» de `day(offset)`.
+    func plaidDate(_ offset: Int) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: day(offset))
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+
+    func connect() throws -> BankConnection {
+        try books.addBankConnection(PlaidConnectResult(
+            connection: PlaidConnectionInfo(id: "c-1", institution: "First Platypus Bank"),
+            accounts: [
+                PlaidAccount(id: "a-che", name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking", current: 11_000),
+                PlaidAccount(id: "a-tdc", name: "Plaid Credit Card", mask: "3333", type: "credit", subtype: "credit card", current: 41_000),
+            ]), now: today)
+    }
+
+    func feed(_ plaidID: String) throws -> BankFeed {
+        try #require(try books.bankFeeds().first { $0.plaidAccountID == plaidID })
+    }
+
+    func transaction(_ id: String, account: String = "a-che", _ offset: Int, _ amount: Int64, _ name: String = "Pago") -> PlaidTransaction {
+        PlaidTransaction(id: id, accountID: account, date: plaidDate(offset), amount: amount, name: name)
+    }
+
+    @Test("El movimiento de Plaid se normaliza: día local, nombre de Plaid, comercio y la descripción del banco en la nota")
+    func statementLine() throws {
+        let t = PlaidTransaction(id: "t1", accountID: "a", date: "2026-12-03", amount: -1_250, name: "Uber 063015 SF**POOL**",
+                                 originalDescription: "UBER *TRIP HELP.UBER.COM", merchant: "Uber")
+        let line = try #require(t.statementLine(calendar: calendar))
+        #expect(line.date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 3)))
+        #expect(line.amount == -1_250)
+        #expect(line.details == "Uber 063015 SF**POOL**")
+        #expect(line.payee == "Uber")
+        #expect(line.memo == "UBER *TRIP HELP.UBER.COM")
+        #expect(line.externalID == "t1")
+        #expect(PlaidTransaction(id: "x", accountID: "a", date: "3-dic", amount: 0, name: "").statementLine(calendar: calendar) == nil)
+    }
+
+    @Test("Lo que manda el servidor se lee con sus nombres en español")
+    func decodesServerPayload() throws {
+        let json = """
+        {"turno":"6f1c","altas":[{"id":"t1","cuenta":"a-che","fecha":"2026-12-01","monto":-525,"moneda":"USD",
+        "nombre":"Starbucks","original":"","comercio":"Starbucks","cheque":""}],"cambios":[],"bajas":["t0"],
+        "cuentas":[{"id":"a-che","nombre":"Plaid Checking","oficial":"","mascara":"0000","tipo":"depository",
+        "subtipo":"checking","moneda":"USD","saldo":11000,"disponible":10000,"limite":null}],"historial":"inicial"}
+        """
+        let page = try JSONDecoder().decode(PlaidSyncPage.self, from: Data(json.utf8))
+        #expect(page.turn == "6f1c")
+        #expect(page.added.first?.amount == -525)
+        #expect(page.added.first?.merchant == "Starbucks")
+        #expect(page.removed == ["t0"])
+        #expect(page.accounts.first?.current == 11_000)
+        #expect(page.accounts.first?.limit == nil)
+        #expect(BankHistoryStatus(server: page.history) == .initial)
+        #expect(BankConnectionStatus(server: "pide_login") == .needsLogin)
+    }
+
+    @Test("Al conectar se guardan el banco y sus cuentas sin atar, desde el 1 de enero; volver a guardarlo no lo repite")
+    func addConnection() throws {
+        let connection = try connect()
+        #expect(connection.institutionName == "First Platypus Bank")
+        #expect(connection.status == .active)
+        let feeds = try books.bankFeeds(of: connection)
+        #expect(feeds.count == 2)
+        #expect(feeds.allSatisfy { $0.accountID == nil })
+        let startOfYear = try #require(calendar.dateInterval(of: .year, for: today)?.start)
+        #expect(feeds.allSatisfy { $0.importFrom == startOfYear })
+        #expect(try feed("a-tdc").isCreditCard)
+        #expect(try feed("a-tdc").currentBalance == 41_000)
+
+        _ = try connect()
+        #expect(try books.bankConnections().count == 1)
+        #expect(try books.bankFeeds().count == 2)
+    }
+
+    @Test("Sugiere la cuenta de los libros por los últimos dígitos y trae desde el día siguiente al último importado a mano")
+    func suggestions() throws {
+        _ = try connect()
+        let checking = try account("1010")
+        try books.updateAccount(checking, with: AccountInput(code: "1010", name: checking.name, subtype: .bank, last4: "0000"))
+        #expect(try books.suggestedLedgerAccount(for: feed("a-che"))?.id == checking.id)
+        #expect(try books.suggestedLedgerAccount(for: feed("a-tdc")) == nil || books.suggestedLedgerAccount(for: feed("a-tdc"))?.subtype == .creditCard)
+
+        try books.importStatementLines([BankStatementLine(date: day(-10), amount: -100, details: "CSV", externalID: "csv1")],
+                                       source: .csv, into: checking)
+        #expect(try books.suggestedImportStart(for: checking, today: today) == day(-9))
+        #expect(try books.suggestedImportStart(for: account("1020"), today: today) == calendar.dateInterval(of: .year, for: today)?.start)
+    }
+
+    @Test("Una cuenta de los libros recibe de una sola cuenta del banco")
+    func oneFeedPerAccount() throws {
+        _ = try connect()
+        let checking = try account("1010")
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-30))
+        #expect(throws: BookkeepingError.self) { try books.setBankFeed(feed("a-tdc"), account: checking, importFrom: day(-30)) }
+        #expect(throws: BookkeepingError.self) { try books.setBankFeed(feed("a-tdc"), account: account("5000"), importFrom: day(-30)) }
+    }
+
+    @Test("Crear la cuenta de los libros para una del banco: tarjeta con sus últimos dígitos")
+    func createLedgerAccount() throws {
+        _ = try connect()
+        let card = try books.createLedgerAccount(for: feed("a-tdc"))
+        #expect(card.subtype == .creditCard)
+        #expect(card.name == "Plaid Credit Card")
+        #expect(card.last4 == "3333")
+    }
+
+    @Test("Sincronizar: entra lo de las cuentas atadas desde «Traer desde», sin repetir si llega otra vez")
+    func applyAdded() throws {
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: account("1010"), importFrom: day(-5))
+        let page = PlaidSyncPage(turn: "t", added: [
+            transaction("p1", -5, -2_500, "Starbucks"),
+            transaction("p2", -1, 150_000, "Depósito"),
+            transaction("p0", -6, -999, "Antes de traer desde"),
+            transaction("p3", account: "a-tdc", -1, -4_000, "Tarjeta sin atar"),
+        ], accounts: [PlaidAccount(id: "a-che", name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking",
+                                   current: 99_900)], history: "inicial")
+        let summary = try books.applyPlaidSync(page, to: connection, now: today)
+        #expect(summary.added == 2)
+        #expect(summary.skipped == 2)
+        let inbox = try books.bankInbox(account: account("1010"))
+        #expect(Set(inbox.map(\.externalID)) == ["p1", "p2"])
+        #expect(inbox.allSatisfy { $0.source == .plaid })
+        #expect(try feed("a-che").currentBalance == 99_900)
+        #expect(connection.history == .initial)
+        #expect(connection.lastSyncAt == today)
+
+        // La misma página otra vez (un aparato que no confirmó): no repite.
+        let again = try books.applyPlaidSync(page, to: connection, now: today)
+        #expect(again.added == 0)
+        #expect(again.duplicates == 2)
+        #expect(try books.bankInbox(account: account("1010")).count == 2)
+    }
+
+    @Test("Lo que el banco corrige o quita solo cambia si sigue por revisar")
+    func applyModifiedAndRemoved() throws {
+        let connection = try connect()
+        let checking = try account("1010")
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-30))
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [
+            transaction("p1", -3, -2_500, "Starbucks"), transaction("p2", -2, -7_000, "Home Depot"),
+            transaction("p3", -1, -1_000, "Duplicado"),
+        ]), to: connection, now: today)
+        let homeDepot = try #require(try books.bankInbox(account: checking).first { $0.externalID == "p2" })
+        try books.categorize(homeDepot, as: account("6100"))
+
+        let summary = try books.applyPlaidSync(PlaidSyncPage(turn: "t2",
+            modified: [transaction("p1", -3, -2_650, "Starbucks #12"), transaction("p2", -2, -7_500, "Home Depot")],
+            removed: ["p2", "p3"]), to: connection, now: today)
+        #expect(summary.updated == 1)
+        #expect(summary.removed == 1)
+        let all = try books.bankTransactions(account: checking)
+        #expect(Set(all.map(\.externalID)) == ["p1", "p2"])
+        let starbucks = try #require(all.first { $0.externalID == "p1" })
+        #expect(starbucks.amount == -2_650)
+        #expect(starbucks.details == "Starbucks #12")
+        // El registrado no cambia aunque el banco lo corrija o lo quite.
+        let registered = try #require(all.first { $0.externalID == "p2" })
+        #expect(registered.amount == -7_000)
+        #expect(registered.status == .categorized)
+    }
+
+    @Test("Los repetidos de dos aparatos se quitan y se queda el revisado")
+    func removeDuplicates() throws {
+        let connection = try connect()
+        let checking = try account("1010")
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-30))
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [transaction("p1", -3, -2_500, "Starbucks")]),
+                                 to: connection, now: today)
+        // Lo que dejaría iCloud al juntar lo de otro aparato: el mismo movimiento dos veces.
+        let twin = BankTransaction(accountID: checking.id, date: day(-3), amount: -2_500, details: "Starbucks",
+                                   externalID: "p1", source: .plaid)
+        books.insert(twin)
+        try books.context.save()
+        try books.categorize(twin, as: account("6100"))
+        #expect(try books.bankTransactions(account: checking).count == 2)
+        #expect(try books.removeDuplicatePlaidTransactions() == 1)
+        let left = try books.bankTransactions(account: checking)
+        #expect(left.count == 1)
+        #expect(left.first?.status == .categorized)
+    }
+
+    @Test("Desconectar deja lo traído y la conexión como desconectada")
+    func disconnect() throws {
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: account("1010"), importFrom: day(-30))
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [transaction("p1", -3, -2_500)]), to: connection, now: today)
+        try books.disconnectBankConnection(connection)
+        #expect(try books.bankConnections().isEmpty)
+        #expect(try books.bankConnections(includeDisconnected: true).count == 1)
+        #expect(try books.bankTransactions(account: account("1010")).count == 1)
+        #expect(try books.bankFeed(for: account("1010")) == nil)
+    }
+}

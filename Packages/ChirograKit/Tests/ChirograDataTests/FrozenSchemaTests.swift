@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import ChirograData
 
-/// Los esquemas 1, 2, 3, 4 y 5 están congelados: SwiftData reconoce los almacenes viejos por el hash de cada entidad, así que
+/// Los esquemas 1 a 6 están congelados: SwiftData reconoce los almacenes viejos por el hash de cada entidad, así que
 /// si cambian (un nombre, un tipo, una relación, un `@Attribute`…) los libros de quien venga de esa versión no se abren.
 /// Estos hashes son los de las versiones publicadas (1–3 calculados en `c214680`, 1.0.1 build 15, antes de congelar; los
 /// del 4, en `e56f45c`, 1.1 build 30, antes de pasar al esquema 5).
@@ -195,18 +195,27 @@ struct FrozenSchemaTests {
         "Vendor": "peat6IJQJEHoopLiAapDxgCg6dH7knMoSZnWEsD9QE8=",
     ]
 
+    /// Los tres modelos que añade el esquema 6 (1.4, build 74, desplegado a Producción en CloudKit el 25-nov); los demás
+    /// son los del 5. Calculados el 5-dic en `version-1.5`, antes de pasar al esquema 7.
+    static let hashesV6Added: [String: String] = [
+        "Appointment": "gsoDIs2SZEw6xlZAYcHvVlbTld/Fl4RlLvedIT5juE4=",
+        "EstimatedTaxSetting": "eu+oWHneUvvSVU5cx7BpdIRPrecPIlypir8tFkG9iZY=",
+        "EstimatedTaxPayment": "91Xnedr1qxTFf3EAyf6JUE5uQ7xJXqnTzi9FLGFnmEU=",
+    ]
+
     static func hashes(_ models: [any PersistentModel.Type]) throws -> [String: String] {
         let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: models))
         return model.entityVersionHashesByName.mapValues { $0.base64EncodedString() }
     }
 
-    @Test("Los esquemas 1, 2, 3, 4 y 5 tienen los mismos hashes que en las versiones publicadas")
+    @Test("Los esquemas 1, 2, 3, 4, 5 y 6 tienen los mismos hashes que en las versiones publicadas")
     func frozenHashes() throws {
         #expect(try Self.hashes(SchemaV1.models) == Self.hashesV1)
         #expect(try Self.hashes(SchemaV2.models) == Self.hashesV2)
         #expect(try Self.hashes(SchemaV3.models) == Self.hashesV3)
         #expect(try Self.hashes(SchemaV4.models) == Self.hashesV4)
         #expect(try Self.hashes(SchemaV5.models) == Self.hashesV5)
+        #expect(try Self.hashes(SchemaV6.models) == Self.hashesV5.merging(Self.hashesV6Added) { old, _ in old })
     }
 
     @Test("El esquema 4 cambia las entidades (si no, SwiftData no sabría que hay que migrar)")
@@ -231,5 +240,13 @@ struct FrozenSchemaTests {
         let v6 = try Self.hashes(SchemaV6.models)
         #expect(Set(v6.keys).subtracting(v5.keys) == ["Appointment", "EstimatedTaxSetting", "EstimatedTaxPayment"])
         for (entity, hash) in v5 { #expect(v6[entity] == hash, "\(entity)") }
+    }
+
+    @Test("El esquema 7 solo añade el banco con Plaid: los demás modelos quedan como en el 6")
+    func schema7OnlyAddsBankFeeds() throws {
+        let v6 = try Self.hashes(SchemaV6.models)
+        let v7 = try Self.hashes(SchemaV7.models)
+        #expect(Set(v7.keys).subtracting(v6.keys) == ["BankConnection", "BankFeed", "BankStatementDocument"])
+        for (entity, hash) in v6 { #expect(v7[entity] == hash, "\(entity)") }
     }
 }

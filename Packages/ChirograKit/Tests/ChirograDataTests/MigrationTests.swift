@@ -298,19 +298,20 @@ struct MigrationTests {
         #expect(try books.trialBalance(asOf: .distantFuture, basis: .cash).isBalanced)
     }
 
-    @Test("El plan de migración va de la versión 1 a la 6 y la app usa la 6")
+    @Test("El plan de migración va de la versión 1 a la 7 y la app usa la 7")
     func plan() {
         #expect(ChirograMigrationPlan.schemas.map { $0.versionIdentifier }
                 == [Schema.Version(1, 0, 0), Schema.Version(2, 0, 0), Schema.Version(3, 0, 0), Schema.Version(4, 0, 0), Schema.Version(5, 0, 0),
-                    Schema.Version(6, 0, 0)])
-        #expect(ChirograMigrationPlan.stages.count == 5)
+                    Schema.Version(6, 0, 0), Schema.Version(7, 0, 0)])
+        #expect(ChirograMigrationPlan.stages.count == 6)
         #expect(SchemaV2.models.count == SchemaV1.models.count + 8)
         #expect(SchemaV3.models.count == SchemaV2.models.count)
         #expect(SchemaV4.models.count == SchemaV3.models.count + 6)
         #expect(SchemaV5.models.count == SchemaV4.models.count)
         #expect(SchemaV6.models.count == SchemaV5.models.count + 3)
-        #expect(ChirograStore.schema.entities.count == SchemaV6.models.count)
-        #expect(CompanyOwnership.ownedTypes.count == SchemaV6.models.count - 1)
+        #expect(SchemaV7.models.count == SchemaV6.models.count + 3)
+        #expect(ChirograStore.schema.entities.count == SchemaV7.models.count)
+        #expect(CompanyOwnership.ownedTypes.count == SchemaV7.models.count - 1)
         #expect(CompanyOwnership.ownedTypesV4.count == SchemaV4.models.count - 1)
         #expect(ChirograStore.schema.entities.first { $0.name == "AuditEvent" }?.storedProperties.contains { $0.name == "device" } == true)
     }

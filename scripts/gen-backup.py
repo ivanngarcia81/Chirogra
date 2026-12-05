@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Genera Packages/ChirograKit/Sources/ChirograData/Backup+Generated.swift a partir de los modelos del esquema actual
 (los de SchemaV4: SchemaV4Models.swift, SchemaV4Models2.swift y SchemaV4Banking.swift, salvo los que SchemaV5.swift
-sustituye: AuditEvent y BankTransaction), más los que añade SchemaV6.swift (Appointment, EstimatedTaxSetting y EstimatedTaxPayment).
+sustituye: AuditEvent y BankTransaction), más los que añaden SchemaV6.swift (Appointment, EstimatedTaxSetting y
+EstimatedTaxPayment) y SchemaV7.swift (BankConnection, BankFeed y BankStatementDocument).
 
 La copia de seguridad (`BackupArchive`, DISEÑO §6.5) guarda cada modelo como un registro `Codable` con todas sus
 propiedades guardadas y sus relaciones a uno (por `id`); las relaciones a muchos se rehacen solas por su inversa,
@@ -19,7 +20,7 @@ SOURCES = ROOT / "Packages/ChirograKit/Sources"
 # En orden: un modelo definido en un archivo posterior sustituiría al del anterior.
 MODEL_FILES = [SOURCES / "ChirograData/SchemaV4Models.swift", SOURCES / "ChirograData/SchemaV4Models2.swift",
                SOURCES / "ChirograData/SchemaV4Banking.swift", SOURCES / "ChirograData/SchemaV5.swift",
-               SOURCES / "ChirograData/SchemaV6.swift"]
+               SOURCES / "ChirograData/SchemaV6.swift", SOURCES / "ChirograData/SchemaV7.swift"]
 # Clave en la copia de una propiedad que cambió de nombre en el esquema: así el formato de la copia no cambia y las
 # copias de antes se siguen restaurando (y las nuevas, en una versión anterior de la app).
 BACKUP_KEYS = {("AuditEvent", "subjectEntity"): "entityName"}
@@ -108,8 +109,8 @@ for path in MODEL_FILES:
         else:
             i += 1
 
-if len(models) != 42:
-    print(f"gen-backup: aviso, {len(models)} modelos (se esperaban 42)", file=sys.stderr)
+if len(models) != 45:
+    print(f"gen-backup: aviso, {len(models)} modelos (se esperaban 45)", file=sys.stderr)
 
 # --- Clasificación de propiedades ---
 for model in models.values():
@@ -198,7 +199,7 @@ def record_type(prop):
 
 out = []
 w = out.append
-w("// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV6). No editar a mano: cambia el modelo y vuelve a")
+w("// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV7). No editar a mano: cambia el modelo y vuelve a")
 w("// ejecutar el script (BackupTests comprueba que cubre todas las propiedades del esquema).")
 w("")
 w("import ChirograCore")

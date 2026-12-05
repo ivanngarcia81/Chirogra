@@ -1,4 +1,4 @@
-// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV6). No editar a mano: cambia el modelo y vuelve a
+// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV7). No editar a mano: cambia el modelo y vuelve a
 // ejecutar el script (BackupTests comprueba que cubre todas las propiedades del esquema).
 
 import ChirograCore
@@ -620,6 +620,55 @@ extension BackupPayload {
         var journalEntryID: UUID?
         var createdAt: Date?
     }
+
+    struct BankConnectionRecord: Codable {
+        var id: UUID?
+        var companyID: UUID?
+        var serverID: String?
+        var environment: String?
+        var ownerID: String?
+        var institutionName: String?
+        var logo: Data?
+        var colorHex: String?
+        var statusRaw: String?
+        var lastErrorCode: String?
+        var historyRaw: String?
+        var lastSyncAt: Date?
+        var connectedAt: Date?
+    }
+
+    struct BankFeedRecord: Codable {
+        var id: UUID?
+        var companyID: UUID?
+        var connectionID: UUID?
+        var plaidAccountID: String?
+        var name: String?
+        var officialName: String?
+        var mask: String?
+        var plaidType: String?
+        var plaidSubtype: String?
+        var currency: String?
+        var accountID: UUID?
+        var importFrom: Date?
+        var currentBalance: Int64?
+        var availableBalance: Int64?
+        var creditLimit: Int64?
+        var balanceAt: Date?
+        var createdAt: Date?
+    }
+
+    struct BankStatementDocumentRecord: Codable {
+        var id: UUID?
+        var companyID: UUID?
+        var accountID: UUID?
+        var feedID: UUID?
+        var plaidStatementID: String?
+        var periodStart: Date?
+        var periodEnd: Date?
+        var filename: String?
+        var data: Data?
+        var createdAt: Date?
+    }
 }
 
 struct BackupPayload: Codable {
@@ -665,6 +714,9 @@ struct BackupPayload: Codable {
     var appointment: [AppointmentRecord]?
     var estimatedTaxSetting: [EstimatedTaxSettingRecord]?
     var estimatedTaxPayment: [EstimatedTaxPaymentRecord]?
+    var bankConnection: [BankConnectionRecord]?
+    var bankFeed: [BankFeedRecord]?
+    var bankStatementDocument: [BankStatementDocumentRecord]?
 }
 
 // MARK: - Propiedades cubiertas (para BackupTests)
@@ -714,9 +766,12 @@ extension BackupArchive {
         "Appointment": ["id", "companyID", "customerID", "title", "start", "durationMinutes", "location", "notes", "statusRaw", "reminderMinutes", "recurrenceRaw", "recurrenceEnd", "seriesID", "occurrenceStart", "invoiceID", "estimateID", "createdAt"],
         "EstimatedTaxSetting": ["id", "companyID", "percent", "showsCard", "createdAt"],
         "EstimatedTaxPayment": ["id", "companyID", "taxYear", "period", "date", "amount", "accountID", "journalEntryID", "createdAt"],
+        "BankConnection": ["id", "companyID", "serverID", "environment", "ownerID", "institutionName", "logo", "colorHex", "statusRaw", "lastErrorCode", "historyRaw", "lastSyncAt", "connectedAt"],
+        "BankFeed": ["id", "companyID", "connectionID", "plaidAccountID", "name", "officialName", "mask", "plaidType", "plaidSubtype", "currency", "accountID", "importFrom", "currentBalance", "availableBalance", "creditLimit", "balanceAt", "createdAt"],
+        "BankStatementDocument": ["id", "companyID", "accountID", "feedID", "plaidStatementID", "periodStart", "periodEnd", "filename", "data", "createdAt"],
     ]
 
-    static let modelCount = 42
+    static let modelCount = 45
 }
 
 // MARK: - Exportar
@@ -1380,6 +1435,58 @@ extension BackupPayload {
                 createdAt: model.createdAt
             )
         }.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
+        bankConnection = try context.fetch(scope.descriptor(BankConnection.self)).map { model in
+            BankConnectionRecord(
+                id: model.id,
+                companyID: model.companyID,
+                serverID: model.serverID,
+                environment: model.environment,
+                ownerID: model.ownerID,
+                institutionName: model.institutionName,
+                logo: model.logo,
+                colorHex: model.colorHex,
+                statusRaw: model.statusRaw,
+                lastErrorCode: model.lastErrorCode,
+                historyRaw: model.historyRaw,
+                lastSyncAt: model.lastSyncAt,
+                connectedAt: model.connectedAt
+            )
+        }.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
+        bankFeed = try context.fetch(scope.descriptor(BankFeed.self)).map { model in
+            BankFeedRecord(
+                id: model.id,
+                companyID: model.companyID,
+                connectionID: model.connectionID,
+                plaidAccountID: model.plaidAccountID,
+                name: model.name,
+                officialName: model.officialName,
+                mask: model.mask,
+                plaidType: model.plaidType,
+                plaidSubtype: model.plaidSubtype,
+                currency: model.currency,
+                accountID: model.accountID,
+                importFrom: model.importFrom,
+                currentBalance: model.currentBalance,
+                availableBalance: model.availableBalance,
+                creditLimit: model.creditLimit,
+                balanceAt: model.balanceAt,
+                createdAt: model.createdAt
+            )
+        }.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
+        bankStatementDocument = try context.fetch(scope.descriptor(BankStatementDocument.self)).map { model in
+            BankStatementDocumentRecord(
+                id: model.id,
+                companyID: model.companyID,
+                accountID: model.accountID,
+                feedID: model.feedID,
+                plaidStatementID: model.plaidStatementID,
+                periodStart: model.periodStart,
+                periodEnd: model.periodEnd,
+                filename: model.filename,
+                data: model.data,
+                createdAt: model.createdAt
+            )
+        }.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
     }
 
     /// Número de registros por entidad.
@@ -1427,6 +1534,9 @@ extension BackupPayload {
             "Appointment": appointment?.count ?? 0,
             "EstimatedTaxSetting": estimatedTaxSetting?.count ?? 0,
             "EstimatedTaxPayment": estimatedTaxPayment?.count ?? 0,
+            "BankConnection": bankConnection?.count ?? 0,
+            "BankFeed": bankFeed?.count ?? 0,
+            "BankStatementDocument": bankStatementDocument?.count ?? 0,
         ]
     }
 }
@@ -1477,6 +1587,9 @@ struct BackupRegistry {
     var appointment: [UUID: Appointment] = [:]
     var estimatedTaxSetting: [UUID: EstimatedTaxSetting] = [:]
     var estimatedTaxPayment: [UUID: EstimatedTaxPayment] = [:]
+    var bankConnection: [UUID: BankConnection] = [:]
+    var bankFeed: [UUID: BankFeed] = [:]
+    var bankStatementDocument: [UUID: BankStatementDocument] = [:]
 
     func require<M>(_ table: [UUID: M], _ id: UUID?, _ field: String) throws -> M {
         guard let id, let model = table[id] else { throw BackupError.brokenReference(field) }
@@ -1535,6 +1648,9 @@ extension BackupPayload {
         Appointment.self,
         EstimatedTaxSetting.self,
         EstimatedTaxPayment.self,
+        BankConnection.self,
+        BankFeed.self,
+        BankStatementDocument.self,
     ]
 
     /// Crea los modelos en `context` (primero los que otros piden en su inicializador) y después sus relaciones.
@@ -2203,6 +2319,61 @@ extension BackupPayload {
             model.createdAt = record.createdAt ?? Date()
             context.insert(model)
             registry.estimatedTaxPayment[model.id] = model
+        }
+        for record in bankConnection ?? [] {
+            let model = BankConnection(serverID: "", institutionName: "")
+            model.id = record.id ?? UUID()
+            model.companyID = record.companyID
+            model.serverID = record.serverID ?? ""
+            model.environment = record.environment ?? BankConnectionEnvironment.production.rawValue
+            model.ownerID = record.ownerID ?? ""
+            model.institutionName = record.institutionName ?? ""
+            model.logo = record.logo
+            model.colorHex = record.colorHex ?? ""
+            model.statusRaw = record.statusRaw ?? BankConnectionStatus.active.rawValue
+            model.lastErrorCode = record.lastErrorCode ?? ""
+            model.historyRaw = record.historyRaw ?? BankHistoryStatus.fetching.rawValue
+            model.lastSyncAt = record.lastSyncAt
+            model.connectedAt = record.connectedAt ?? Date()
+            context.insert(model)
+            registry.bankConnection[model.id] = model
+        }
+        for record in bankFeed ?? [] {
+            let model = BankFeed(plaidAccountID: "", name: "", mask: "", plaidType: "", plaidSubtype: "")
+            model.id = record.id ?? UUID()
+            model.companyID = record.companyID
+            model.connectionID = record.connectionID
+            model.plaidAccountID = record.plaidAccountID ?? ""
+            model.name = record.name ?? ""
+            model.officialName = record.officialName ?? ""
+            model.mask = record.mask ?? ""
+            model.plaidType = record.plaidType ?? ""
+            model.plaidSubtype = record.plaidSubtype ?? ""
+            model.currency = record.currency ?? "USD"
+            model.accountID = record.accountID
+            model.importFrom = record.importFrom ?? Date()
+            model.currentBalance = record.currentBalance
+            model.availableBalance = record.availableBalance
+            model.creditLimit = record.creditLimit
+            model.balanceAt = record.balanceAt
+            model.createdAt = record.createdAt ?? Date()
+            context.insert(model)
+            registry.bankFeed[model.id] = model
+        }
+        for record in bankStatementDocument ?? [] {
+            let model = BankStatementDocument(plaidStatementID: "", periodEnd: Date(), filename: "")
+            model.id = record.id ?? UUID()
+            model.companyID = record.companyID
+            model.accountID = record.accountID
+            model.feedID = record.feedID
+            model.plaidStatementID = record.plaidStatementID ?? ""
+            model.periodStart = record.periodStart
+            model.periodEnd = record.periodEnd ?? Date()
+            model.filename = record.filename ?? ""
+            model.data = record.data
+            model.createdAt = record.createdAt ?? Date()
+            context.insert(model)
+            registry.bankStatementDocument[model.id] = model
         }
         for record in company ?? [] {
             guard let id = record.id, let model = registry.company[id] else { continue }
