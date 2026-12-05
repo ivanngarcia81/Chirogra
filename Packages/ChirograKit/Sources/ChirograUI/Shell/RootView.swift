@@ -611,6 +611,7 @@ struct AppShell: View {
             .environment(recorrido)
             .overlay { RecorridoOverlay().environment(recorrido) }
             .onChange(of: tab, initial: true) {
+                AssistantState.shared.bubbleScrolledAway = false
                 recorrido.esIPad = false
                 recorrido.empezarSiHaceFalta(RecorridoID(tab: tab))
             }
@@ -630,6 +631,7 @@ struct AppShell: View {
                     // Dentro de la pila, debajo de la barra de navegación: fuera de ella tapaba el título.
                     SyncAwareContent(title: AppSection.home.title) { HomeView() }
                         .safeAreaInset(edge: .top, spacing: 0) { SyncErrorBanner() }
+                        .assistantBubbleReturnsOnNavigation()
                 }
             }
             // Las que el usuario eligió (por defecto Ventas · Gastos · Banca, decisión del 2-nov).
@@ -638,12 +640,14 @@ struct AppShell: View {
                     NavigationStack {
                         SyncAwareContent(title: tool.title) { tool.destination }
                             .safeAreaInset(edge: .top, spacing: 0) { SyncErrorBanner() }
+                            .assistantBubbleReturnsOnNavigation()
                     }
-                }
+                    }
             }
             Tab("Más", systemImage: "ellipsis.circle", value: Self.moreTab) {
                 NavigationStack {
                     MoreView().safeAreaInset(edge: .top, spacing: 0) { SyncErrorBanner() }
+                        .assistantBubbleReturnsOnNavigation()
                         #if DEBUG
                         // Con `-qa.reporte <kind>`, ese reporte (fase 2: flujo de efectivo, presupuesto…).
                         .stableDestination(isPresented: $qaOpensReports) { ReportsView(fixedKind: ReportsView.qaKind ?? .income) }

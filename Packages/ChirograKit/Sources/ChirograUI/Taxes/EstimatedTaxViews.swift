@@ -329,6 +329,46 @@ struct EstimatedTaxView: View {
 
 /// Hoja «Pago al IRS» (canvas `PagoIRS`): a qué pago corresponde, fecha, monto y la cuenta de la que salió. Chirogra
 /// solo lo anota; el pago se hace con el IRS.
+#if os(macOS)
+/// Mac: el inspector se abría con el cursor en el mes de la fecha (al activarse la ventana, AppKit pone el teclado en el
+/// primer campo que lo acepta; visto en las capturas del 30-nov). Al aparecer y la primera vez que la ventana se activa
+/// después, si el teclado quedó en una fecha sin que la persona la tocara, se suelta: la fecha de hoy casi siempre vale.
+private struct DateFieldFocusGuard: NSViewRepresentable {
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ nsView: Probe, context: Context) {}
+
+    final class Probe: NSView {
+        private var observer: NSObjectProtocol?
+        private var released = 0
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // Al salir de la ventana se quita el aviso (no hace falta en `deinit`).
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            guard let window else { return }
+            release(in: window)
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window,
+                                                              queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.release(in: window) }
+            }
+        }
+
+        private func release(in window: NSWindow) {
+            guard released < 2 else { return }
+            released += 1
+            DispatchQueue.main.async {
+                let responder = window.firstResponder
+                if responder is NSDatePicker || (responder as? NSView)?.superview is NSDatePicker {
+                    window.makeFirstResponder(nil)
+                }
+            }
+        }
+
+    }
+}
+#endif
+
 struct IRSPaymentSheet: View {
     let summary: EstimatedTaxSummary?
     /// En el inspector del Mac (canvas `MacApartado`): los campos sin hoja ni título, «Registrar pago» debajo y, al
@@ -392,6 +432,9 @@ struct IRSPaymentSheet: View {
         }
         .onAppear(perform: load)
         .onChange(of: amount) { if amount != 0 { recorded = false } }
+        #if os(macOS)
+        .background { DateFieldFocusGuard().frame(width: 0, height: 0) }
+        #endif
     }
 
     private func load() {

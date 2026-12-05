@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (30-nov-2026, rama `version-1.4` = `main`; último build 71; 1.3.0 EN LA TIENDA con el 64)
+# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74, el que se envía con la 1.4; 1.3.0 EN LA TIENDA con el 64)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
@@ -67,7 +67,7 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
   `main` (`de19b72`, solo esas tres imágenes; el resto de la web de la 1.4 sigue esperando a la unión con `main`).
   Comprobado: compila iOS y Mac, el icono compilado del Mac sale bien y la bienvenida del Mac (copia
   `com.chirogra.qa.icono`) dibuja el logo nuevo.
-- **Último build: 72 (1.4.0, 30-nov): el 71 con el asistente en bloques.** Antes: **71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
+- **Último build: 74 (1.4.0, 5-dic), el que se envía con la 1.4** (ver «Último chat»). Antes: 73 (30-nov, recorrido corto sin repetir lo de «Aprende haciendo») y **72 (1.4.0, 30-nov): el 71 con el asistente en bloques.** Antes: **71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
   Antes: **70 (1.4.0, `4f77961`)**, lo subió a TestFlight el chat del tutorial el 26-nov noche (comprobar en TestFlight que
   llegó iOS y macOS): tutorial «Aprende haciendo» ([TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)) + puntos 5 a 9 + burbuja del Mac.
   Antes: 69, subido el 26-nov (`805125e`): los puntos 1 a 4 del asistente (arriba). Antes: 68,
@@ -176,8 +176,34 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 71 | «Build 71» | 1.4.0: icono «Ecuación» (tres bloques: activos, pasivos y capital), `LogoMark` y bienvenida; el asistente sigue con los lápices. |
 | 72 | «Build 72» | 1.4.0: el asistente con los tres bloques del icono (`AssistantMark` con `LogoGlyph`); guía y web de la 1.4 publicadas. |
 | 73 | «Build 73» | 1.4.0: el recorrido corto de Ventas y Gastos ya no repite «Crea una factura» ni «Anota un gasto» si la persona los hizo en «Aprende haciendo». |
+| 74 | «Build 74» | 1.4.0, **el build para enviar la 1.4**: listas del asistente como listas (`AssistantMarkdown`), la burbuja del iPhone se esconde al bajar y vuelve al subir (`AssistantScrollWatcher`), el inspector «Registrar pago al IRS» del Mac ya no se abre con el cursor en la fecha. |
 
-## Último chat (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
+## Último chat (5-dic): build 74, el que se envía con la 1.4
+
+- **Qué pidió el usuario:** «¿qué falta para terminar la 1.4?» y luego «sí» a los cuatro puntos: las tres cosas vistas
+  en las capturas del 30-nov y rehacer `00-bienvenida` con el icono «Ecuación». Todo en el build 74.
+- **Listas del asistente:** `Assistant/AssistantMarkdown.swift` parte la respuesta en párrafos, viñetas («- », «* »,
+  «• »), listas numeradas («1.» o «1)») con sublistas por sangría y títulos («#»); dentro de cada bloque, Markdown en
+  línea como antes. Pruebas en `AssistantMarkdownTests`. Para verlo sin servidor (solo Debug):
+  `-qa.asistente 1 -qa.asistenteRespuesta "texto"` (y `-qa.asistentePregunta` para la pregunta).
+- **Burbuja del iPhone (eligió «se esconde al bajar»):** `AssistantState.bubbleScrolledAway`; un gesto de arrastre en la
+  ventana (`AssistantScrollWatcher`, simultáneo con todo, sin cancelar toques) mira la lista vertical que hay debajo
+  del dedo: bajando más de 6 pt se esconde, subiendo o cerca de arriba vuelve; al cambiar de pestaña o de pantalla
+  vuelve (`assistantBubbleReturnsOnNavigation`). Un `onScrollGeometryChange` por pestaña no llegaba a las pantallas
+  abiertas dentro de ella. iPad y Mac sin cambios. Prueba de interfaz `testLaBurbujaSeEscondeAlBajarYVuelveAlSubir`
+  (Inicio y Plan de cuentas desde Más).
+- **Mac, Impuestos estimados:** `DateFieldFocusGuard` suelta el teclado si AppKit lo deja en la fecha al aparecer o al
+  activarse la ventana (las dos primeras veces). Visto en la copia del Mac.
+- **Capturas:** las seis `00-bienvenida.png` rehechas con el icono «Ecuación» (las de los lápices, en «Anteriores 1.3
+  (bienvenida lápices)»). iPhone/iPad: `-qa.reiniciar 1 -qa.bienvenida 1`, 10 s de espera; Mac: ventana 1624×979 y
+  `componer`. En la copia del Mac, borrar antes las claves «NSWindow Frame…» con `defaults export`/`delete` (el bucle
+  de shell no las borraba y la ventana volvía a 1280×820).
+- **Prueba del tutorial:** `-qa.recorrido guiado` ahora olvida los recorridos vistos (al repetir la prueba en el mismo
+  simulador el corto de Ventas ya no salía y fallaba).
+- **Ojo:** «Impuestos estimados» no está en la lista de Más del iPhone (solo en el catálogo de pestañas y en
+  Impuestos); no se tocó.
+
+## Chat anterior (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
 
 - **Qué pidió el usuario:** quitar el worktree `Chirogra-tutorial` (hecho, y las ramas locales `icono-ecuacion` y
   `tutorial-seguir`, ya unidas); que el asistente pase a los bloques del icono (hecho, sin build: va en el 72); las
@@ -509,8 +535,8 @@ en verde.
 00. **Probar el build 70** en el Mac (la burbuja abajo a la derecha, a la izquierda del inspector; que el asistente
    conteste; Ajustes › Avisos) y en el iPhone/iPad (avisos nuevos, «Pregúntale al asistente», el tutorial).
 00b. **Antes de enviar la 1.4 a revisión:** cambiar la etiqueta **App Privacy** en App Store Connect (ya no es «Data
-   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4») y subir las capturas nuevas (07, 08, 09 y
-   la 01 rehecha) de la carpeta del escritorio. La guía y la privacidad de la 1.4 ya están publicadas (30-nov).
+   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4») y subir las capturas nuevas (07, 08, 09,
+   y la 00 y la 01 rehechas) de la carpeta del escritorio; elegir el **build 74** y enviar iOS y Mac. La guía y la privacidad de la 1.4 ya están publicadas (30-nov).
 
 0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
    con eso se arregla y se empieza la 1.4.

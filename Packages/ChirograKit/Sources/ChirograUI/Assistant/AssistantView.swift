@@ -47,7 +47,7 @@ struct AssistantBubble: View {
     #endif
 
     var body: some View {
-        if !assistant.isOpen {
+        if !assistant.isOpen && !assistant.bubbleScrolledAway {
             Button { assistant.isOpen = true } label: {
                 AssistantMark(size: diameter * 0.54)
                     .frame(width: diameter, height: diameter)
@@ -407,9 +407,7 @@ private struct AssistantAnswer: View {
         switch content {
         case .text(let text):
             // Las respuestas del modelo traen negritas y listas cortas en Markdown.
-            Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
-                .foregroundStyle(Palette.ink)
-                .textSelection(.enabled)
+            AssistantMarkdown(text: text)
         case let .profit(income, expenses, net, period):
             VStack(alignment: .leading, spacing: 8) {
                 Text("Del \(period.start.dayMonth) al \(period.end.dayMonth) llevas:").foregroundStyle(Palette.ink)
@@ -586,7 +584,117 @@ struct AssistantBubbleArea: PreferenceKey {
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = nextValue() ?? value }
 }
 
+/// iPhone: la burbuja se esconde al bajar por una lista y vuelve al subir o al volver arriba (`bubbleScrolledAway`;
+/// tapaba el importe de la derecha de las filas, decisión del usuario del 5-dic). Vale en todas las pantallas: un gesto
+/// de arrastre en la ventana, que no estorba a los demás, mira cuánto se movió la lista que hay debajo del dedo (un
+/// `onScrollGeometryChange` en cada pestaña no llegaba a las pantallas que se abren dentro de ella).
+enum AssistantBubbleScroll {
+    /// Bajando más de 6 pt y ya pasado el principio, se esconde; subiendo más de 6 pt o cerca de arriba, vuelve. Los
+    /// saltos pequeños (el rebote, una fila que se redibuja) no cambian nada.
+    nonisolated static func scrolledAway(old: CGFloat, new: CGFloat, current: Bool) -> Bool {
+        if new <= 24 { return false }
+        if new - old > 6 { return true }
+        if old - new > 6 { return false }
+        return current
+    }
+}
+
+#if os(iOS)
+@MainActor
+private final class AssistantScrollWatcher: NSObject, UIGestureRecognizerDelegate {
+    static let shared = AssistantScrollWatcher()
+    private weak var window: UIWindow?
+    private weak var scrollView: UIScrollView?
+    private var lastOffset: CGFloat = 0
+
+    func install(in window: UIWindow) {
+        guard self.window !== window else { return }
+        self.window = window
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+        pan.cancelsTouchesInView = false
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        pan.delegate = self
+        window.addGestureRecognizer(pan)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    @objc private func panned(_ pan: UIPanGestureRecognizer) {
+        switch pan.state {
+        case .began:
+            // Con una hoja encima (un editor, el asistente) la burbuja no se ve: lo de la hoja no cuenta.
+            guard let window, window.rootViewController?.presentedViewController == nil,
+                  let hit = window.hitTest(pan.location(in: window), with: nil) else { scrollView = nil; return }
+            scrollView = Self.verticalScrollView(from: hit)
+            lastOffset = scrollView.map(Self.offset) ?? 0
+        case .changed:
+            update()
+        case .ended, .cancelled:
+            update()
+            // El desplazamiento sigue un momento después de soltar: si llega arriba, la burbuja vuelve.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(700))
+                self?.update()
+            }
+        default:
+            break
+        }
+    }
+
+    private func update() {
+        guard let scrollView else { return }
+        let offset = Self.offset(scrollView)
+        let state = AssistantState.shared
+        let away = AssistantBubbleScroll.scrolledAway(old: lastOffset, new: offset, current: state.bubbleScrolledAway)
+        if abs(offset - lastOffset) > 6 || offset <= 24 { lastOffset = offset }
+        if away != state.bubbleScrolledAway {
+            withAnimation(.snappy(duration: 0.25)) { state.bubbleScrolledAway = away }
+        }
+    }
+
+    private static func offset(_ scrollView: UIScrollView) -> CGFloat {
+        scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+    }
+
+    /// La lista que se desplaza en vertical debajo del dedo (se salta las tiras que van de lado).
+    private static func verticalScrollView(from view: UIView) -> UIScrollView? {
+        var current: UIView? = view
+        while let candidate = current {
+            if let scroll = candidate as? UIScrollView,
+               scroll.contentSize.height + scroll.adjustedContentInset.top + scroll.adjustedContentInset.bottom
+                > scroll.bounds.height + 1 {
+                return scroll
+            }
+            current = candidate.superview
+        }
+        return nil
+    }
+}
+
+/// Pone el vigilante en la ventana del iPhone (una vez).
+private struct AssistantScrollWatcherInstaller: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { Probe() }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let window { AssistantScrollWatcher.shared.install(in: window) }
+        }
+    }
+}
+#endif
+
 extension View {
+    /// En la pantalla de arriba de una pestaña: al abrir otra encima (o volver a ella) la burbuja vuelve, aunque se
+    /// hubiera escondido al bajar hasta la fila que la abre.
+    func assistantBubbleReturnsOnNavigation() -> some View {
+        onDisappear { AssistantState.shared.bubbleScrolledAway = false }
+            .onAppear { AssistantState.shared.bubbleScrolledAway = false }
+    }
+
     /// Ver `AssistantBubbleArea`.
     func assistantBubbleArea() -> some View {
         anchorPreference(key: AssistantBubbleArea.self, value: .bounds) { $0 }
@@ -609,6 +717,9 @@ struct AssistantPresentation: ViewModifier {
                 .overlay(alignment: .bottomTrailing) {
                     AssistantBubble().padding(.trailing, 20).padding(.bottom, 96)
                 }
+                #if os(iOS)
+                .background { AssistantScrollWatcherInstaller().frame(width: 0, height: 0).allowsHitTesting(false) }
+                #endif
                 .sheet(isPresented: $assistant.isOpen) { AssistantView() }
         } else {
             content

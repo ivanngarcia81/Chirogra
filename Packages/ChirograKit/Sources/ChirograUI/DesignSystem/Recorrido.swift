@@ -508,7 +508,12 @@ final class Recorrido {
         }
         // `-qa.recorrido guiado`: el tutorial de seguir al llegar a Inicio (con `-qa.alta 1 -qa.altaCrear 1`, recién
         // creada la empresa).
-        if defaults.string(forKey: "qa.recorrido") == "guiado" { Self.pedirGuiado() }
+        // Como una persona nueva: sin recorridos vistos (si no, al repetir la prueba en el mismo simulador el corto de
+        // Ventas ya no salía).
+        if defaults.string(forKey: "qa.recorrido") == "guiado" {
+            Self.olvidarTodo()
+            Self.pedirGuiado()
+        }
         let usaQA = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-qa.") }
         desactivado = usaQA && defaults.object(forKey: "qa.recorrido") == nil
         #endif

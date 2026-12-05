@@ -150,6 +150,35 @@ final class FlujosTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ríos Diseño & Obra · base devengado"].waitForExistence(timeout: patience))
         XCTAssertEqual(try totalIncome(), accrual, "en devengado la factura ya contaba al emitirse")
     }
+
+    /// La burbuja del asistente se esconde al bajar (tapaba el importe de la derecha de las filas) y vuelve al subir,
+    /// en una pestaña y en una pantalla abierta desde Más (decisión del usuario del 5-dic).
+    func testLaBurbujaSeEscondeAlBajarYVuelveAlSubir() {
+        let burbuja = app.buttons["Asistente"]
+        func espera(_ visible: Bool, _ donde: String, line: UInt = #line) {
+            let cumple = expectation(for: NSPredicate(format: "exists == %@", NSNumber(value: visible)), evaluatedWith: burbuja)
+            XCTAssertEqual(XCTWaiter.wait(for: [cumple], timeout: 10), .completed,
+                           "\(donde): la burbuja \(visible ? "no vuelve" : "no se esconde")", line: line)
+        }
+        espera(true, "Inicio al abrir")
+        app.swipeUp(velocity: .slow)
+        espera(false, "Inicio bajando")
+        app.swipeDown(velocity: .slow)
+        espera(true, "Inicio subiendo")
+
+        // Una pantalla abierta desde Más (la lista larga del plan de cuentas): al llegar, arriba, la burbuja está aunque
+        // en Más se escondiera al bajar hasta la fila; y también se esconde y vuelve en ella.
+        tapWhenReady(app.tabBars.buttons["Más"])
+        let fila = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Plan de cuentas'")).firstMatch
+        for _ in 0..<6 where !fila.isHittable { app.swipeUp(velocity: .slow) }
+        tapWhenReady(fila)
+        XCTAssertTrue(app.navigationBars["Plan de cuentas"].waitForExistence(timeout: patience))
+        espera(true, "Plan de cuentas al abrir")
+        app.swipeUp(velocity: .slow)
+        espera(false, "Plan de cuentas bajando")
+        app.swipeDown(velocity: .slow)
+        espera(true, "Plan de cuentas subiendo")
+    }
 }
 
 /// El tutorial de seguir (1.4): con la empresa recién creada, la persona crea de verdad su primer cliente, su primera

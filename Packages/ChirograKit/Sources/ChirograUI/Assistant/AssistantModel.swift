@@ -69,6 +69,9 @@ final class AssistantState {
     static let consentKey = "assistant.consent"
 
     var isOpen = false
+    /// iPhone: la burbuja se esconde mientras se baja por una lista y vuelve al subir o al llegar arriba (tapaba el
+    /// importe de la derecha de las filas; decisión del usuario del 5-dic). Lo pone `AssistantScrollWatcher`.
+    var bubbleScrolledAway = false
     private(set) var messages: [AssistantMessage] = []
     /// La conversación con el servidor, en el formato de la API (las sugerencias no entran: se contestan aquí).
     private var conversation: [JSONValue] = []
@@ -98,6 +101,15 @@ final class AssistantState {
         // también con el permiso dado (solo en esta sesión).
         isOpen = UserDefaults.standard.bool(forKey: "qa.asistente")
         if UserDefaults.standard.string(forKey: "qa.asistentePregunta") != nil { consented = true }
+        // `-qa.asistenteRespuesta "texto"`: una respuesta escrita ya puesta, sin servidor (ver cómo se dibuja el
+        // Markdown: listas, negritas). La pregunta, la de `-qa.asistentePregunta` o «¿…?».
+        if let answer = UserDefaults.standard.string(forKey: "qa.asistenteRespuesta"), !answer.isEmpty {
+            consented = true
+            Self.askedQAQuestion = true
+            let question = UserDefaults.standard.string(forKey: "qa.asistentePregunta") ?? "¿…?"
+            messages = [AssistantMessage(role: .user, content: .text(question)),
+                        AssistantMessage(role: .assistant, content: .text(answer))]
+        }
         #endif
     }
 
