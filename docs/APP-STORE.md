@@ -23,9 +23,9 @@ Las capturas están en el escritorio del usuario («Chirogra – capturas App St
 Bookkeeping for small business
 
 **Promotional text** (170 máx.)
-New: bank import and reconciliation, receipt scanning, cash flow and budgets, and a plan for accountants with unlimited businesses. Try it free for 14 days.
+New: an AI assistant that answers questions about your numbers and records expenses, invoices and appointments from one sentence. Plus a schedule and estimated taxes.
 
-**Description** (4000 máx.)
+**Description** (4000 máx.; la de la 1.4, 3940 caracteres)
 Chirogra (pronounced “KY-roh-grah”) is complete bookkeeping for your small business, built for iPhone, iPad and Mac. Send invoices, record expenses, track sales tax and get the reports your accountant needs, without spreadsheets.
 
 INVOICES AND ESTIMATES
@@ -35,13 +35,26 @@ INVOICES AND ESTIMATES
 • Credit notes and customer balances
 • A Pay Now button and QR code on invoices, with your own payment link
 
+ASSISTANT
+• Ask about your business: “How much did I make this month?”, “Who owes me?”, “How much sales tax do I owe?”
+• Record with one sentence: “I spent $85 on Adobe with the credit card” becomes an expense you review and save
+• Your device calculates the figures; only your question and the totals it needs are sent, with your permission
+
+SCHEDULE
+• Appointments with customers by day, week or list, including repeating ones
+• Reminders before each appointment and an optional copy in Calendar
+• Turn a completed appointment into an invoice or estimate
+
+ESTIMATED TAXES
+• How much to set aside for each IRS quarterly payment (1040-ES), with the percentage you choose
+• The four due dates and the payments you’ve made, plus a reminder before each one
+
 EXPENSES AND BILLS
 • Scan receipts: Chirogra reads them on your device and fills in the expense
 • Keep the photo or PDF of each receipt with its expense
 • Vendor bills, scheduled payments and batch payments
 • Recurring expenses and bills
 • 1099 vendors with their W-9
-• Reclassify expenses in bulk
 
 BANKING
 • Import bank and card statements in CSV, OFX or QFX
@@ -57,10 +70,8 @@ REPORTS
 • Profit and loss, balance sheet and trial balance
 • Cash flow, and reports on a cash or accrual basis
 • Budgets vs. actual
-• Deductible expenses and an Export for My Accountant package
+• Deductible expenses and an Export for My Accountant package in PDF and CSV
 • Receivables and payables aging
-• Sales tax summary
-• Export to PDF and CSV for your accountant
 
 REAL ACCOUNTING
 • Double-entry bookkeeping with a ready-made chart of accounts
@@ -76,7 +87,7 @@ FOR ACCOUNTANTS
 PRIVATE BY DESIGN
 • No account and no sign-in
 • Your books live on your devices and, if you choose, in your private iCloud account
-• No ads, no analytics, no tracking
+• No ads, no analytics, no tracking. The assistant is optional and asks before sending anything
 • Back up your books to a file you keep wherever you like
 • Lock the app with Face ID or Touch ID
 
@@ -100,70 +111,81 @@ accounting,invoice,bookkeeping,sales tax,expenses,receipts,ledger,profit,1099,sm
 Contabilidad para tu negocio
 
 **Texto promocional** (170 máx.)
-Novedad: importa y concilia el banco, escanea recibos, flujo de efectivo y presupuestos, y un plan para contadores con empresas sin límite. Pruébala gratis 14 días.
+Nuevo: un asistente con IA que contesta sobre tus números y registra gastos, facturas y citas con una frase. Y además, agenda e impuestos estimados.
 
-**Descripción** (4000 máx.)
+**Descripción** (4000 máx.; la de la 1.4, 3967 caracteres)
 Chirogra (se pronuncia «Kairogra») es la contabilidad completa de tu pequeño negocio, hecha para iPhone, iPad y Mac. Envía facturas, registra gastos, lleva el sales tax y obtén los reportes que tu contador necesita, sin hojas de cálculo.
 
 FACTURAS Y ESTIMADOS
-• Facturas profesionales con tu logo, tus colores y sales tax
+• Facturas profesionales con tu logo, colores y sales tax
 • Estimados que se convierten en factura, completa o como anticipo
 • Envía facturas y recordatorios por correo; registra cobros totales o parciales
 • Notas de crédito y saldos de clientes
 • Botón «Pagar ahora» y código QR en las facturas, con tu propio enlace de pago
 
+ASISTENTE
+• Pregunta por tu negocio: «¿Cuánto gané este mes?», «¿Quién me debe?», «¿Cuánto sales tax debo?»
+• Registra con una frase: «Gasté $85 en Adobe con la tarjeta» se convierte en un gasto que revisas y guardas
+• Las cifras las calcula tu aparato; solo se envían tu pregunta y los totales necesarios, con tu permiso
+
+AGENDA
+• Citas con clientes por día, semana o lista, también las repetidas
+• Avisos antes de cada cita y, si quieres, copia en Calendario
+• Convierte una cita hecha en factura o estimado
+
+IMPUESTOS ESTIMADOS
+• Cuánto apartar para cada pago trimestral al IRS (1040-ES), con el porcentaje que elijas
+• Las cuatro fechas, los pagos hechos y un aviso antes de cada una
+
 GASTOS Y POR PAGAR
 • Escanea recibos: Chirogra los lee en tu aparato y rellena el gasto
-• Guarda la foto o el PDF de cada recibo junto a su gasto
+• Guarda la foto o el PDF de cada recibo con su gasto
 • Facturas de proveedores, pagos programados y pagos en lote
 • Gastos y facturas recurrentes
 • Proveedores 1099 con su W-9
-• Reclasifica gastos en lote
 
 BANCA
 • Importa extractos del banco y de tarjetas en CSV, OFX o QFX
-• Revisa cada movimiento en una sola bandeja, con reglas y posibles coincidencias
+• Revisa cada movimiento en una bandeja, con reglas y posibles coincidencias
 • Concilia tus cuentas con el extracto
 
 SALES TAX
 • Tasas por estado, condado, ciudad y distrito, combinadas en grupos
 • Clientes exentos y precios con impuesto incluido
-• Lo que cobraste y lo que le debes a cada agencia, por periodo
+• Lo cobrado y lo que debes a cada agencia, por periodo
 
 REPORTES
 • Estado de resultados, balance general y balanza de comprobación
 • Flujo de efectivo y reportes en base caja o devengado
 • Presupuesto contra real
-• Gastos deducibles y un paquete «Exportar para mi contador»
+• Gastos deducibles y un paquete «Exportar para mi contador» en PDF y CSV
 • Antigüedad de cuentas por cobrar y por pagar
-• Resumen de sales tax
-• Exporta a PDF y CSV para tu contador
 
 CONTABILIDAD DE VERDAD
 • Partida doble con un plan de cuentas listo para usar
 • Asientos de diario, libro mayor y cierre de periodo
-• Los asientos contabilizados no se editan: los cambios se revierten y se vuelven a registrar
+• Los asientos contabilizados no se editan: se revierten y se vuelven a registrar
 
 PARA CONTADORES
 • Plan Chirogra para contadores: empresas sin límite, cada una con sus libros
-• Un panel de clientes te dice quién necesita atención: sales tax por vencer, movimientos del banco por revisar, facturas vencidas y conciliaciones
-• Cambia de empresa desde la barra lateral o el selector de empresa
+• Un panel de clientes te dice quién necesita atención: sales tax por vencer, movimientos por revisar, facturas vencidas y conciliaciones
+• Cambia de empresa desde la barra lateral o el selector
 • Los libros y recibos de todas las empresas se guardan en tu iCloud y ocupan su espacio
 
 PRIVADA POR DISEÑO
 • Sin cuenta y sin iniciar sesión
-• Tus libros viven en tus aparatos y, si quieres, en tu cuenta privada de iCloud
-• Sin anuncios, sin analíticas y sin rastreo
+• Tus libros viven en tus aparatos y, si quieres, en tu iCloud privado
+• Sin anuncios, analíticas ni rastreo. El asistente es opcional y pide permiso antes de enviar nada
 • Copias de seguridad en un archivo que guardas donde quieras
 • Bloqueo con Face ID o Touch ID
 
 HECHA PARA TUS APARATOS APPLE
 • App nativa para iPhone, iPad y Mac, sincronizada con iCloud
-• Tablas con inspector en el Mac, atajos de teclado y arrastrar y soltar
+• En el Mac: tablas con inspector, atajos de teclado y arrastrar y soltar
 • En español y en inglés
 
 SUSCRIPCIÓN
-Chirogra ofrece dos suscripciones mensuales, cada una con 14 días de prueba gratis: Chirogra mensual, para una empresa, y Chirogra para contadores, para empresas sin límite. El pago se carga a tu cuenta de Apple al confirmar la compra. La suscripción se renueva sola salvo que la canceles al menos 24 horas antes de que termine el periodo. Puedes administrarla o cancelarla en la configuración de tu cuenta de Apple. Si la suscripción termina, tus libros quedan en solo lectura: puedes verlos y sacar copias de seguridad.
+Chirogra ofrece dos suscripciones mensuales, cada una con 14 días de prueba gratis: Chirogra mensual, para una empresa, y Chirogra para contadores, para empresas sin límite. El pago se carga a tu cuenta de Apple al confirmar la compra. La suscripción se renueva sola salvo que la canceles al menos 24 horas antes de que termine el periodo. Adminístrala o cancélala en la configuración de tu cuenta de Apple. Si la suscripción termina, tus libros quedan en solo lectura: puedes verlos y sacar copias de seguridad.
 
 Política de privacidad: https://chirogra.com/privacidad/
 Condiciones de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
@@ -214,11 +236,14 @@ Los textos de la 1.1 (descripción, «What's New» y notas para la revisión) ya
 
 ## App Privacy
 
-**Data Not Collected.** Chirogra no recoge datos: no hay servidores propios, ni analíticas, ni publicidad. Los datos del usuario
+**Hasta la 1.3: Data Not Collected.** Chirogra no recoge datos: no hay servidores propios, ni analíticas, ni publicidad. Los datos del usuario
 quedan en el aparato y en su iCloud privado (Apple), al que el desarrollador no tiene acceso. Los informes de fallos que
 Apple comparte con permiso del usuario no cuentan como recogida por la app.
 
 ### App Privacy desde la 1.4 (asistente con IA): deja de ser «Data Not Collected»
+
+**Cambiada por el usuario el 5-dic**, antes de enviar la 1.4: «Yes, we collect data», los tres tipos de abajo. En la
+ficha sale solo «Data Not Linked to You».
 
 Preparado el 26-nov. Con el asistente, la pregunta y las cifras que pide pasan por el servidor de Chirogra (Supabase)
 hacia Anthropic, que las conserva un tiempo limitado para seguridad: según la definición de Apple eso cuenta como
@@ -450,6 +475,12 @@ Chirogra 1.3 es nuestra actualización más grande.
 > and Backups). All data stays on the device and in the user's private iCloud database; there is no server.
 
 ## Versión 1.4.0: textos de la tienda, «What's New» y notas para la revisión
+
+**Enviada a revisión el 5-dic (iOS y Mac) con el build 74**, con estos textos. La descripción completa que se pegó es la
+de arriba («English (U.S.)» y «Spanish (Mexico)»): con las tres secciones nuevas pasaba de 4000 caracteres (4093 en
+inglés y 4202 en español), así que se quitaron «Reclassify expenses in bulk», «Sales tax summary» y «Ask how to do
+anything in the app», «Export to PDF and CSV» se unió al paquete para el contador y en español se acortaron frases.
+El texto promocional nuevo **sustituye** al de la 1.3 (los dos juntos no caben en 170).
 
 Preparado el 26-nov (rama `version-1.4`). Antes de enviar: (1) unir la rama con `main` para publicar la guía y la
 política de privacidad nuevas en chirogra.com; (2) cambiar App Privacy (arriba, «App Privacy desde la 1.4»);

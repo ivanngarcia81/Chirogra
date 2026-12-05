@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74, el que se envía con la 1.4; 1.3.0 EN LA TIENDA con el 64)
+# Chirogra: resumen para empezar el siguiente chat (5-dic-2026, rama `version-1.4` = `main`; último build 74; **1.4.0 ENVIADA A REVISIÓN iOS y Mac el 5-dic con el 74**; 1.3.0 EN LA TIENDA con el 64)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
@@ -67,7 +67,7 @@ Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («
   `main` (`de19b72`, solo esas tres imágenes; el resto de la web de la 1.4 sigue esperando a la unión con `main`).
   Comprobado: compila iOS y Mac, el icono compilado del Mac sale bien y la bienvenida del Mac (copia
   `com.chirogra.qa.icono`) dibuja el logo nuevo.
-- **Último build: 74 (1.4.0, 5-dic), el que se envía con la 1.4** (ver «Último chat»). Antes: 73 (30-nov, recorrido corto sin repetir lo de «Aprende haciendo») y **72 (1.4.0, 30-nov): el 71 con el asistente en bloques.** Antes: **71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
+- **Último build: 74 (1.4.0, 5-dic), ENVIADO A REVISIÓN con la 1.4 iOS y Mac el 5-dic** (ver «Último chat»). Antes: 73 (30-nov, recorrido corto sin repetir lo de «Aprende haciendo») y **72 (1.4.0, 30-nov): el 71 con el asistente en bloques.** Antes: **71 (1.4.0, 27-nov): el 70 con el icono «Ecuación»** (subido por el chat del tutorial, iOS y Mac).
   Antes: **70 (1.4.0, `4f77961`)**, lo subió a TestFlight el chat del tutorial el 26-nov noche (comprobar en TestFlight que
   llegó iOS y macOS): tutorial «Aprende haciendo» ([TUTORIAL-GUIADO.md](TUTORIAL-GUIADO.md)) + puntos 5 a 9 + burbuja del Mac.
   Antes: 69, subido el 26-nov (`805125e`): los puntos 1 a 4 del asistente (arriba). Antes: 68,
@@ -202,6 +202,11 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
   simulador el corto de Ventas ya no salía y fallaba).
 - **Ojo:** «Impuestos estimados» no está en la lista de Más del iPhone (solo en el catálogo de pestañas y en
   Impuestos); no se tocó.
+- **Envío de la 1.4 (5-dic, tarde):** el usuario cambió App Privacy («Yes, we collect data»: Other User Content,
+  Other Financial Info y Product Interaction; App Functionality, no vinculado, sin rastreo), subió las capturas 00, 01,
+  07, 08 y 09, pegó los textos y **envió a revisión iOS y Mac con el build 74**. La descripción con las secciones nuevas
+  no cabía en 4000 caracteres: la recortada que se pegó está ahora en APP-STORE.md (arriba, en cada idioma). Copia de
+  las 30 capturas y de las dos descripciones en el escritorio, «Chirogra 1.4 – capturas para subir».
 
 ## Chat anterior (30-nov): asistente con los bloques, capturas de la 1.4 y unión con `main`
 
@@ -534,9 +539,8 @@ en verde.
 
 00. **Probar el build 70** en el Mac (la burbuja abajo a la derecha, a la izquierda del inspector; que el asistente
    conteste; Ajustes › Avisos) y en el iPhone/iPad (avisos nuevos, «Pregúntale al asistente», el tutorial).
-00b. **Antes de enviar la 1.4 a revisión:** cambiar la etiqueta **App Privacy** en App Store Connect (ya no es «Data
-   Not Collected»; qué marcar en APP-STORE.md, «App Privacy desde la 1.4») y subir las capturas nuevas (07, 08, 09,
-   y la 00 y la 01 rehechas) de la carpeta del escritorio; elegir el **build 74** y enviar iOS y Mac. La guía y la privacidad de la 1.4 ya están publicadas (30-nov).
+00b. **La 1.4 está en revisión (enviada el 5-dic, iOS y Mac, build 74):** esperar la respuesta de Apple y traer aquí
+   lo que pidan. Cuando la aprueben, publicarla (si no sale sola) y comprobar la ficha en la tienda.
 
 0. **Esperar a que los testers terminen con el 65** (Yurii S. en Beta Family; BetaTesting.com) y traer sus informes:
    con eso se arregla y se empieza la 1.4.
