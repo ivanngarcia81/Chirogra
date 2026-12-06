@@ -78,6 +78,73 @@ public struct BankMatchCandidate: Identifiable {
     public var id: UUID { line.id }
 }
 
+/// Las coincidencias de muchos movimientos a la vez: la bandeja «Por revisar» las pide para cada fila y para «Aceptar
+/// sugeridas». Lee una sola vez por cuenta sus líneas del diario y lo ya emparejado, y agrupa las líneas por importe:
+/// cada movimiento solo mira las de su importe (y solo de esas se lee el asiento). Antes, cada movimiento hacía unas 7
+/// búsquedas y recorría todas las líneas de la cuenta con su asiento: con un banco conectado (cientos de movimientos y
+/// miles de líneas) la pantalla se colgaba y iOS cerraba la app (builds 76 y 77; 800 movimientos tardaban 2 minutos).
+/// Vale mientras no cambien los libros: la UI hace uno nuevo en cada `body`.
+@MainActor
+public final class BankMatchIndex {
+    private struct AccountLines {
+        /// Las líneas de la cuenta por importe (debe − haber).
+        var byAmount: [Int64: [JournalLine]]
+        /// Cuántos movimientos tienen emparejada cada línea.
+        var taken: [UUID: Int]
+    }
+
+    private let books: Bookkeeper
+    private let toleranceDays: Int
+    private let calendar: Calendar
+    /// Por cuenta; `nil` si la cuenta no existe en esta empresa.
+    private var accounts: [UUID: AccountLines?] = [:]
+
+    public init(books: Bookkeeper, toleranceDays: Int = 5, calendar: Calendar = .current) {
+        self.books = books
+        self.toleranceDays = toleranceDays
+        self.calendar = calendar
+    }
+
+    /// Líneas del diario de la cuenta del movimiento, sin conciliar ni emparejar con otro movimiento, con el mismo importe
+    /// (debe − haber) y a no más de `toleranceDays` días; las más cercanas primero. Quedan fuera los asientos revertidos y
+    /// las reversiones.
+    public func candidates(for transaction: BankTransaction) throws -> [BankMatchCandidate] {
+        guard let accountID = transaction.accountID, let lines = try lines(of: accountID),
+              let sameAmount = lines.byAmount[transaction.amount] else { return [] }
+        let own = transaction.matchedLineID
+        let day = calendar.startOfDay(for: transaction.date)
+        return sameAmount.compactMap { line -> BankMatchCandidate? in
+            // Emparejada con otro movimiento (la de este mismo no cuenta).
+            guard lines.taken[line.id, default: 0] - (own == line.id ? 1 : 0) == 0, line.reconciliationID == nil,
+                  let entry = line.entry, entry.status == .posted, !entry.isReversed, entry.reversesEntryID == nil else { return nil }
+            let days = abs(calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: entry.date)).day ?? .max)
+            return days <= toleranceDays ? BankMatchCandidate(line: line, entry: entry, daysApart: days) : nil
+        }
+        .sorted { ($0.daysApart, $0.entry.number) < ($1.daysApart, $1.entry.number) }
+    }
+
+    /// La línea se acaba de emparejar: no se propone a otro movimiento («Aceptar sugeridas» acepta varios seguidos).
+    public func take(_ line: JournalLine) {
+        guard let accountID = line.account?.id, case .some(.some(var lines)) = accounts[accountID] else { return }
+        lines.taken[line.id, default: 0] += 1
+        accounts[accountID] = lines
+    }
+
+    private func lines(of accountID: UUID) throws -> AccountLines? {
+        if let known = accounts[accountID] { return known }
+        var found: AccountLines?
+        if let account = try books.account(id: accountID) {
+            let id: UUID? = accountID
+            let matched = try books.fetch(BankTransaction.self, #Predicate { $0.accountID == id && $0.matchedLineID != nil })
+            var taken: [UUID: Int] = [:]
+            for transaction in matched { if let line = transaction.matchedLineID { taken[line, default: 0] += 1 } }
+            found = AccountLines(byAmount: Dictionary(grouping: account.lines ?? []) { $0.debit - $0.credit }, taken: taken)
+        }
+        accounts[accountID] = .some(found)
+        return found
+    }
+}
+
 /// Datos de una regla del banco (alta y edición).
 public struct BankRuleInput {
     public var name: String
@@ -322,18 +389,10 @@ extension Bookkeeper {
 
     /// Líneas del diario de la cuenta del movimiento, sin conciliar ni emparejar, con el mismo importe (debe − haber) y
     /// a no más de `toleranceDays` días; las más cercanas primero. Quedan fuera los asientos revertidos y las reversiones.
+    /// Para muchos movimientos a la vez (la bandeja), `BankMatchIndex`: esto lee la cuenta entera en cada llamada.
     public func matchCandidates(for transaction: BankTransaction, toleranceDays: Int = 5,
                                 calendar: Calendar = .current) throws -> [BankMatchCandidate] {
-        guard let account = try account(id: transaction.accountID) else { return [] }
-        let taken = try matchedLineIDs(account: account, excluding: transaction)
-        let day = calendar.startOfDay(for: transaction.date)
-        return (account.lines ?? []).compactMap { line -> BankMatchCandidate? in
-            guard let entry = line.entry, entry.status == .posted, !entry.isReversed, entry.reversesEntryID == nil,
-                  line.reconciliationID == nil, !taken.contains(line.id), line.debit - line.credit == transaction.amount else { return nil }
-            let days = abs(calendar.dateComponents([.day], from: day, to: calendar.startOfDay(for: entry.date)).day ?? .max)
-            return days <= toleranceDays ? BankMatchCandidate(line: line, entry: entry, daysApart: days) : nil
-        }
-        .sorted { ($0.daysApart, $0.entry.number) < ($1.daysApart, $1.entry.number) }
+        try BankMatchIndex(books: self, toleranceDays: toleranceDays, calendar: calendar).candidates(for: transaction)
     }
 
     /// Líneas ya emparejadas con algún movimiento de la cuenta.

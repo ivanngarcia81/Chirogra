@@ -478,9 +478,21 @@ struct BankReviewForm: View {
     @State private var splitLines: [BankSplitLine] = []
     @State private var closedPeriodRetry: ClosedPeriodRetry?
     @State private var loaded = false
+    @State private var cache = BankReviewCache()
 
     private var books: Bookkeeper { Bookkeeper(context: context) }
-    private var inbox: BankInboxContext { BankInboxContext(books: books, accounts: accounts, invoices: invoices, bills: bills) }
+    private var inbox: BankInboxContext {
+        BankInboxContext(books: books, accounts: accounts, invoices: invoices, bills: bills, matches: matchIndex)
+    }
+    /// Las coincidencias se leen una vez por movimiento: las piden la barra, el pie, la lista y la sugerencia en cada
+    /// dibujo (cada letra que se escribe en «Proveedor»), y cada lectura recorría todas las líneas de la cuenta.
+    private var matchIndex: BankMatchIndex {
+        if cache.transactionID == transaction.id, let index = cache.index { return index }
+        let index = BankMatchIndex(books: books)
+        cache.transactionID = transaction.id
+        cache.index = index
+        return index
+    }
     private var bankAccount: Account? { accounts.first { $0.id == transaction.accountID } }
     private var groups: [BankCategoryOptions.Group] {
         BankCategoryOptions.groups(for: transaction.amount, bankAccountID: transaction.accountID, accounts: accounts)
@@ -495,7 +507,7 @@ struct BankReviewForm: View {
     /// Lo ya registrado por el mismo importe y las facturas abiertas por ese importe o, si el cliente o el proveedor
     /// sale en la descripción, por más (un cobro o pago parcial). Las demás abiertas no: serían ruido.
     private var matchOptions: [MatchOption] {
-        var options = ((try? books.matchCandidates(for: transaction)) ?? []).map(MatchOption.line)
+        var options = ((try? matchIndex.candidates(for: transaction)) ?? []).map(MatchOption.line)
         let text = BankStatementLine.normalized(transaction.details + " " + transaction.payee)
         func named(_ name: String?) -> Bool {
             let words = BankStatementLine.normalized(name ?? "").split(separator: " ").filter { $0.count > 2 }
@@ -852,6 +864,12 @@ struct BankReviewForm: View {
             }
         }
     }
+}
+
+/// Lo que `BankReviewForm` lee una vez por movimiento (sin observar: cambiarlo no vuelve a dibujar).
+final class BankReviewCache {
+    var transactionID: UUID?
+    var index: BankMatchIndex?
 }
 
 /// «Más categorías…»: todas las cuentas que sirven para este movimiento, por grupos, con búsqueda.

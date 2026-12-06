@@ -105,17 +105,21 @@ struct BankInboxContext {
     let accounts: [UUID: Account]
     let openInvoices: [Invoice]
     let openBills: [Bill]
+    /// Las coincidencias de todas las filas con una sola lectura por cuenta (antes, cada fila leía la cuenta entera: con
+    /// un banco conectado la bandeja se colgaba y iOS cerraba la app, builds 76 y 77).
+    let matches: BankMatchIndex
 
-    init(books: Bookkeeper, accounts: [Account], invoices: [Invoice], bills: [Bill]) {
+    init(books: Bookkeeper, accounts: [Account], invoices: [Invoice], bills: [Bill], matches: BankMatchIndex? = nil) {
         self.books = books
         self.accounts = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         openInvoices = invoices.filter { $0.isOpen && $0.balanceDue > 0 }
         openBills = bills.filter { $0.isOpen && $0.balanceDue > 0 }
+        self.matches = matches ?? BankMatchIndex(books: books)
     }
 
     func suggestion(for transaction: BankTransaction) -> BankSuggestion {
         guard transaction.isPending else { return .none }
-        if let candidate = (try? books.matchCandidates(for: transaction))?.first { return .match(candidate) }
+        if let candidate = (try? matches.candidates(for: transaction))?.first { return .match(candidate) }
         let text = BankStatementLine.normalized(transaction.details + " " + transaction.payee)
         if transaction.amount > 0 {
             let same = openInvoices.filter { $0.balanceDue == transaction.amount }
@@ -162,6 +166,8 @@ enum BankReview {
             guard suggestion.isActionable else { continue }
             do {
                 try accept(suggestion, for: transaction, books: context.books)
+                // Que la línea emparejada no se proponga al siguiente del mismo importe.
+                if case .match(let candidate) = suggestion { context.matches.take(candidate.line) }
                 accepted += 1
             } catch {
                 if firstError == nil { firstError = error }
