@@ -443,6 +443,9 @@ struct AppShell: View {
     @State private var monitor = SyncMonitor.shared
     @State private var companyHub = CompanyHub.shared
     @State private var router = ClientsRouter.shared
+    /// 1.5: el alta con «Conectar mi banco al terminar» abre «Conectar banco» al verse la app.
+    @State private var bankSetup = BankSetupConnect.shared
+    @State private var connectingBankAfterSetup = false
     /// Todas las empresas: con varias (o con el plan para contadores) existe el panel de clientes.
     @Query private var allCompanies: [Company]
     #if os(macOS)
@@ -489,6 +492,16 @@ struct AppShell: View {
         // Panel de clientes: al arrancar, la ruta de un pendiente y «Todos los clientes» (`ClientsRouter`).
         .onChange(of: panelAvailable, initial: true) { _, available in panelAvailabilityChanged(available) }
         .onChange(of: router.pending) { _, route in if let route { follow(route) } }
+        // Un momento después: al añadir otra empresa, la hoja del alta todavía se está cerrando.
+        .onChange(of: bankSetup.requested, initial: true) { _, requested in
+            guard requested else { return }
+            bankSetup.requested = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(700))
+                connectingBankAfterSetup = true
+            }
+        }
+        .sheet(isPresented: $connectingBankAfterSetup, onDismiss: bankSetupDismissed) { BankConnectFlow() }
         .onChange(of: router.panelRequests) {
             #if os(iOS)
             guard sizeClass != .compact else { return }
@@ -502,6 +515,14 @@ struct AppShell: View {
         } message: {
             Text("Si cambias de empresa se pierde lo que escribiste.")
         }
+    }
+
+    /// Al cerrar «Conectar banco» del alta de la primera empresa, el tutorial de seguir que el alta dejó para después.
+    private func bankSetupDismissed() {
+        guard bankSetup.startsTutorialAfter else { return }
+        bankSetup.startsTutorialAfter = false
+        Recorrido.pedirGuiado()
+        recorrido.empezarGuiadoSiHaceFalta()
     }
 
     #if os(iOS)

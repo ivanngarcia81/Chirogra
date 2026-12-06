@@ -231,4 +231,34 @@ struct PlaidSyncTests {
         #expect(connection.status == .disconnected)
         #expect(try books.bankConnections().isEmpty)
     }
+
+    @Test("Alta con «Conectar mi banco al terminar»: el saldo inicial es el de hoy según el banco menos lo traído")
+    func openingFromBank() throws {
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: account("1010"), importFrom: day(-10))
+        try books.setBankFeed(feed("a-tdc"), account: account("2100"), importFrom: day(-10))
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [
+            transaction("p1", -5, -2_500, "Starbucks"),
+            transaction("p2", -1, 150_000, "Depósito"),
+            transaction("c1", account: "a-tdc", -3, -4_000, "Compra"),
+            transaction("c2", account: "a-tdc", -2, 1_000, "Pago"),
+        ], accounts: [
+            PlaidAccount(id: "a-che", name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking", current: 200_000),
+            PlaidAccount(id: "a-tdc", name: "Plaid Credit Card", mask: "3333", type: "credit", subtype: "credit card", current: 41_000),
+        ]), to: connection, now: today)
+
+        let entries = try books.recordOpeningBalancesFromBank(connection)
+        #expect(entries.count == 2)
+        #expect(entries.allSatisfy { $0.source == .opening && $0.date == day(-10) })
+        let lines = entries.flatMap { $0.lines ?? [] }
+        func line(_ code: String) -> JournalLine? { lines.first { $0.account?.code == code } }
+        // Banco: 2,000.00 hoy − (1,500.00 − 25.00) traído = 525.00 al empezar.
+        #expect(line("1010")?.debit == 52_500)
+        // Tarjeta: se deben 410.00 hoy; desde entonces 40.00 de compras y 10.00 de pago: se debían 380.00.
+        #expect(line("2100")?.credit == 38_000)
+        #expect(Set(entries.map(\.number)).count == 2)
+
+        // Otra vez (otra sincronización): esas cuentas ya tienen saldo de apertura.
+        #expect(try books.recordOpeningBalancesFromBank(connection).isEmpty)
+    }
 }

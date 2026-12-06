@@ -3,6 +3,25 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, mañana): el alta con «Conectar mi banco al terminar», textos en inglés y el error del servidor
+
+- **Primera prueba con su banco real (build 75):** salió «El banco no responde ahora» porque en Supabase faltaba
+  `PLAID_SECRET_PRODUCTION` (registro: `banco_apagado faltan las llaves de Plaid (production)`). Él lo puso y la ventana
+  de Plaid abrió en Producción; el primer webhook firmado llegó bien. Ahora `banco_apagado` sale como «No se pudo
+  conectar el banco · Falló algo en el servidor de Chirogra», no como un banco caído.
+- **5.6, alta (hecho):** en el paso 3, «Conectar mi banco al terminar» (canvas `Alta`/`AltaConectar`) debajo del saldo
+  del banco; encendido, el saldo dice «Llega del banco», sin fecha ni tarjeta, y el botón «Crear y conectar mi banco».
+  No sale en el alta del cliente de un contador. Al crear la empresa, la raíz abre `BankConnectFlow` (`BankSetupConnect`)
+  y el tutorial de seguir espera a que se cierre. La empresa queda apuntada en este aparato
+  (`banca.saldoInicialDelBanco`); con el historial **completo** de un banco de esa empresa, `BankFeedSync` llama a
+  `Bookkeeper.recordOpeningBalancesFromBank`: por cada cuenta atada, saldo de hoy según el banco menos todo lo traído
+  desde «Traer desde», en un asiento de apertura con esa fecha contra 3900 (se salta las que ya tienen saldo de
+  apertura). Prueba `openingFromBank`; probado en un simulador nuevo («Chirogra Alta QA») con First Platypus: dos
+  asientos que, sumados a lo traído, dan el saldo del banco. QA: `-qa.altaConectar 1`.
+- **Inglés:** los 290 textos de la 1.5 traducidos en `Localizable.xcstrings` (orden de claves de antes; las nuevas en su
+  sitio alfabético). Visto en inglés en el simulador.
+- **Sigue sin hacer:** extractos, la forma propia del Mac.
+
 ## Dónde va (6-dic, madrugada, después): BUILD 75 (1.5.0) SUBIDO a TestFlight, iOS y Mac
 
 Desde un clon limpio de `ac83df6` (build 75; `scripts/verificar.sh` en verde), archivado en Release y subido con

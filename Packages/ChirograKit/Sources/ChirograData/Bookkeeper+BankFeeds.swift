@@ -247,6 +247,43 @@ extension Bookkeeper {
         return summary
     }
 
+    // MARK: Saldo inicial según el banco
+
+    /// 1.5, alta con «Conectar mi banco al terminar» (canvas, página 5.6): el saldo de apertura de cada cuenta de los
+    /// libros que recibe una de este banco, sacado de lo que dice el banco. En «Traer desde», el saldo de hoy según el
+    /// banco menos todo lo traído desde ese día: así, con «Por revisar» registrado, los libros dicen lo mismo que el
+    /// banco. Un asiento de apertura por cuenta (`EntrySource.opening`, contra 3900 · Saldos de apertura) con la fecha de
+    /// su «Traer desde». Se salta las cuentas sin saldo del banco, las que ya tienen saldo de apertura y las que dan cero.
+    /// Hay que llamarlo con el historial completo: si no, falta lo más antiguo y el saldo saldría mal.
+    @discardableResult
+    public func recordOpeningBalancesFromBank(_ connection: BankConnection) throws -> [JournalEntry] {
+        let equity = try systemAccount(.openingBalanceEquity)
+        let opening = EntrySource.opening.rawValue
+        let posted = EntryStatus.posted.rawValue
+        let openingEntries = try fetch(JournalEntry.self, #Predicate { $0.sourceRaw == opening && $0.statusRaw == posted })
+        let alreadyOpened = Set(openingEntries.flatMap { ($0.lines ?? []).compactMap { $0.account?.id } })
+        var entries: [JournalEntry] = []
+        for feed in try bankFeeds(of: connection) {
+            guard let accountID = feed.accountID, let current = feed.currentBalance, !alreadyOpened.contains(accountID),
+                  let account = try account(id: accountID), account.subtype.isMoneyAccount, !account.isArchived else { continue }
+            let since = feed.importFrom
+            let bookAccountID: UUID? = accountID
+            let moved = try fetch(BankTransaction.self, #Predicate { $0.accountID == bookAccountID && $0.date >= since })
+                .reduce(Int64(0)) { $0 + $1.amount }
+            // Con el signo de los libros (debe − haber): lo que se debe en una tarjeta es negativo.
+            let today = feed.isCreditCard ? -current : current
+            let balance = today - moved
+            guard balance != 0 else { continue }
+            let lines: [JournalLineDraft] = balance > 0
+                ? [.debit(account.id, balance), .credit(equity.id, balance)]
+                : [.debit(equity.id, -balance), .credit(account.id, -balance)]
+            let memo = String(localized: "Saldo inicial según \(connection.institutionName)")
+            entries.append(try post(JournalEntryDraft(date: since, memo: memo, source: .opening, lines: lines), save: false))
+        }
+        if !entries.isEmpty { try saveOrRollback() }
+        return entries
+    }
+
     /// Pone al día lo que dice el servidor de un banco: estado, error y cómo va el historial.
     public func updateBankConnection(_ connection: BankConnection, from info: PlaidConnectionInfo) throws {
         connection.status = BankConnectionStatus(server: info.status)

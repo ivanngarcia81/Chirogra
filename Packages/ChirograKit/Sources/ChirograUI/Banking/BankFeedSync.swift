@@ -215,6 +215,8 @@ final class BankFeedSync {
             }
             problems[id] = nil
             lastSummary[id] = summary
+            // Alta con «Conectar mi banco al terminar»: con todo el historial, el saldo inicial según el banco.
+            BankSetupConnect.applyIfPending(connection, books: books)
             return summary
         } catch BankServerError.needsLogin {
             try? books.markBankConnection(connection, status: .needsLogin, errorCode: "ITEM_LOGIN_REQUIRED")

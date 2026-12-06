@@ -94,6 +94,8 @@ struct OnboardingView: View {
     @State private var openingBank: Int64 = 0
     @State private var openingCard: Int64 = 0
     @State private var openingDate = Date()
+    /// 1.5: «Conectar mi banco al terminar» (canvas `AltaConectar`): el saldo llega del banco.
+    @State private var connectBank = false
     /// Ciudad o condado que cobra su parte del sales tax («Austin»); vacío = solo la del estado.
     @State private var localTaxName = ""
     /// Lo que cobra esa ciudad o condado, en % («2»). El usuario (build 9) pidió este orden: el estado con su tasa fija,
@@ -175,6 +177,8 @@ struct OnboardingView: View {
         postalCode = defaults.string(forKey: "qa.altaZip") ?? postalCode
         openingBank = Int64(defaults.integer(forKey: "qa.altaBanco"))
         openingCard = Int64(defaults.integer(forKey: "qa.altaTarjeta"))
+        // `-qa.altaConectar 1`: «Conectar mi banco al terminar» encendido.
+        connectBank = defaults.bool(forKey: "qa.altaConectar")
         step = min(max(defaults.integer(forKey: "qa.alta"), 1), Self.stepCount)
         // `-qa.altaCiudad Austin -qa.altaCiudadTasa 2`: la ciudad y su tasa (después del cambio de estado, que las borra).
         if let city = defaults.string(forKey: "qa.altaCiudad") {
@@ -540,7 +544,8 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var bankStep: some View {
-        OpeningBalanceFields(bank: $openingBank, card: $openingCard, date: $openingDate) {
+        OpeningBalanceFields(bank: $openingBank, card: $openingCard, date: $openingDate, fromBank: connectBank,
+                             showsCard: !offersBankConnection) {
             // «Con cuánto empiezas», no «cuánto tiene hoy»: quien empieza los libros en una fecha pasada pone el saldo de
             // ese día (QA Hudson, H01).
             header(forAccountant ? "¿Con cuánto dinero empiezan los libros de tu cliente?"
@@ -555,14 +560,44 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
             }
         }
+        if offersBankConnection {
+            Section {
+                // El interruptor a la derecha del texto (canvas `Alta`): con el texto de etiqueta del `Toggle`, iOS 27 lo
+                // bajaba debajo de las dos líneas.
+                HStack(spacing: 12) {
+                    IconTile(systemImage: "link")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Conectar mi banco al terminar").foregroundStyle(Palette.ink)
+                        Text("El saldo y los movimientos llegan solos · con Chirogra + Bank")
+                            .font(.footnote).foregroundStyle(Palette.ink2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                    Toggle("Conectar mi banco al terminar", isOn: $connectBank.animation())
+                        .labelsHidden()
+                        .tint(Palette.green)
+                        .accessibilityHint(Text("El saldo y los movimientos llegan solos · con Chirogra + Bank"))
+                }
+                .padding(.vertical, 4)
+            } footer: {
+                Text("Es opcional. También puedes importar un CSV u OFX más tarde, con cualquier plan.")
+            }
+            // La tarjeta, después del interruptor (canvas `Alta`); con el banco conectado su saldo también llega.
+            if !connectBank { OpeningCardSection(card: $openingCard) }
+        }
     }
 
-    private var hasOpeningBalances: Bool { openingBank > 0 || openingCard > 0 }
+    /// Conectar el banco al terminar: en el alta de una empresa propia (no en la de un cliente del contador, cuyo banco
+    /// conecta el cliente con su cuenta de Chirogra).
+    private var offersBankConnection: Bool { !forAccountant }
+
+    private var hasOpeningBalances: Bool { !connectBank && (openingBank > 0 || openingCard > 0) }
 
     /// «Saltar por ahora»: crea la empresa sin saldos.
     private func skipBalances() {
         openingBank = 0
         openingCard = 0
+        connectBank = false
         createCompany()
     }
 
@@ -581,7 +616,7 @@ struct OnboardingView: View {
         #else
         case 2: "Usar este plan"
         #endif
-        default: "Crear empresa"
+        default: connectBank ? "Crear y conectar mi banco" : "Crear empresa"
         }
     }
 
@@ -698,8 +733,13 @@ struct OnboardingView: View {
             }
         }
         if !problems.isEmpty { SetupIssue.shared.message = problems.joined(separator: "\n\n") }
-        // 1.4: su propia empresa (no otra del contador): al llegar a Inicio, el tutorial de seguir.
-        if !addsCompany { Recorrido.pedirGuiado() }
+        if connectBank, let companyID = (try? books.company())?.id {
+            // 1.5: al verse la app, «Conectar banco»; el tutorial de seguir, al cerrarla.
+            BankSetupConnect.shared.request(company: companyID, tutorialAfter: !addsCompany)
+        } else if !addsCompany {
+            // 1.4: su propia empresa (no otra del contador): al llegar a Inicio, el tutorial de seguir.
+            Recorrido.pedirGuiado()
+        }
         onFinish?()
     }
 

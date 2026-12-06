@@ -137,42 +137,71 @@ struct OpeningBalanceFields<Header: View>: View {
     @Binding var bank: Int64
     @Binding var card: Int64
     @Binding var date: Date
+    /// 1.5, alta con «Conectar mi banco al terminar» (canvas `AltaConectar`): el saldo no se escribe, llega del banco;
+    /// sin fecha ni tarjeta (si la tarjeta es de ese banco, su saldo también llega).
+    var fromBank = false
+    /// La sección de la tarjeta; el alta la pone ella después de «Conectar mi banco al terminar» (`OpeningCardSection`).
+    var showsCard = true
     @ViewBuilder var header: Header
 
     var body: some View {
         Section {
-            moneyRow("Saldo del banco", amount: $bank)
-            DatePicker("Fecha del saldo", selection: $date, in: ...Date.now, displayedComponents: .date)
+            if fromBank {
+                LabeledContent("Saldo del banco") { Text("Llega del banco").foregroundStyle(Palette.ink2) }
+            } else {
+                moneyRow("Saldo del banco", amount: $bank)
+                DatePicker("Fecha del saldo", selection: $date, in: ...Date.now, displayedComponents: .date)
+            }
         } header: {
             header
         } footer: {
-            Text("El saldo de la cuenta que usas para el negocio en esa fecha. Si empiezas los libros en una fecha pasada (por ejemplo, el 1 de octubre), cambia la fecha y copia el saldo de ese día de tu extracto.")
+            if fromBank {
+                Text("No hace falta escribirlo: al conectar, Chirogra toma el saldo que diga tu banco.")
+            } else {
+                Text("El saldo de la cuenta que usas para el negocio en esa fecha. Si empiezas los libros en una fecha pasada (por ejemplo, el 1 de octubre), cambia la fecha y copia el saldo de ese día de tu extracto.")
+            }
         }
+        if !fromBank && showsCard { OpeningCardSection(card: $card) }
+    }
+}
+
+/// «Tarjeta de crédito (opcional)» de los saldos de apertura.
+struct OpeningCardSection: View {
+    @Binding var card: Int64
+
+    var body: some View {
         Section {
-            moneyRow("Lo que debes en esa fecha", amount: $card)
+            openingMoneyRow("Lo que debes en esa fecha", amount: $card)
         } header: {
             SectionLabel(text: String(localized: "Tarjeta de crédito (opcional)"))
         } footer: {
             Text("Déjalo vacío si no usas tarjeta. Los saldos se registran como asiento de apertura contra «Saldos de apertura» (3900); lo verás en Contabilidad. Tu contador suele pasar ese saldo a «Capital del dueño» al cerrar el año.")
         }
     }
+}
 
-    /// En iOS el título de un campo de un formulario no se ve: va en un `LabeledContent`, con la cifra a la derecha.
+extension OpeningBalanceFields {
     @ViewBuilder
-    private func moneyRow(_ title: LocalizedStringResource, amount: Binding<Int64>) -> some View {
-        #if os(macOS)
-        MoneyField(title: String(localized: title), minorUnits: amount)
-        #else
-        LabeledContent {
-            MoneyField(title: String(localized: title), minorUnits: amount)
-                .multilineTextAlignment(.trailing)
-                .accessibilityLabel(Text(title))
-        } label: {
-            Text(title)
-        }
-        .labeledContentStyle(.automatic)
-        #endif
+    fileprivate func moneyRow(_ title: LocalizedStringResource, amount: Binding<Int64>) -> some View {
+        openingMoneyRow(title, amount: amount)
     }
+}
+
+/// En iOS el título de un campo de un formulario no se ve: va en un `LabeledContent`, con la cifra a la derecha.
+@ViewBuilder
+private func openingMoneyRow(_ title: LocalizedStringResource, amount: Binding<Int64>) -> some View {
+    #if os(macOS)
+    MoneyField(title: String(localized: title), minorUnits: amount)
+    #else
+    LabeledContent {
+        MoneyField(title: String(localized: title), minorUnits: amount)
+            .multilineTextAlignment(.trailing)
+            .accessibilityLabel(Text(title))
+    } label: {
+        Text(title)
+    }
+    .labeledContentStyle(.automatic)
+    #endif
 }
 
 /// «Pon el saldo de tu banco» desde los primeros pasos de Inicio (si no se puso en el alta).

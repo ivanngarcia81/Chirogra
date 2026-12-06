@@ -253,7 +253,9 @@ struct BankConnectFlow: View {
             return
         case .offline: problem = .offline
         case .limit: problem = .limit
-        case .plaid, .disabled: problem = .bankDown(nil)
+        case .plaid: problem = .bankDown(nil)
+        // Al servidor le faltan las llaves de Plaid: no es el banco (build 75, el usuario vio «El banco no responde»).
+        case .disabled: problem = .server
         default: problem = .server
         }
         withAnimation { step = .problem(problem) }

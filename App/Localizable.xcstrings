@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "es",
   "strings" : {
+    " al mes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " a month"
+          }
+        }
+      }
+    },
     " · " : {
       "shouldTranslate" : false
     },
@@ -123,12 +133,114 @@
         }
       }
     },
+    "%@ al mes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month"
+          }
+        }
+      }
+    },
+    "%@ al mes desde hoy. Se renueva sola; cancela cuando quieras en los ajustes de tu Apple ID." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month starting today. Renews automatically; cancel anytime in your Apple ID settings."
+          }
+        }
+      }
+    },
+    "%@ al mes. Se renueva sola; cancela cuando quieras en los ajustes de tu Apple ID." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a month. Renews automatically; cancel anytime in your Apple ID settings."
+          }
+        }
+      }
+    },
+    "%@ avisó de esta cuenta. Todavía no entra en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reported this account. It isn’t in your books yet."
+          }
+        }
+      }
+    },
     "%@ cobrado" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ collected"
+          }
+        }
+      }
+    },
+    "%@ compartió %lld cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ compartió %2$lld cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shared %lld new accounts. Choose where each one goes in your books and how far back to import its transactions. The ones you already import don’t change."
+          }
+        }
+      }
+    },
+    "%@ compartió %lld cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ compartió %2$lld cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shared %lld accounts. Choose where each one goes in your books and how far back to import its transactions."
+          }
+        }
+      }
+    },
+    "%@ compartió 1 cuenta nueva. Di adónde va en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shared 1 new account. Choose where it goes in your books and how far back to import its transactions. The ones you already import don’t change."
+          }
+        }
+      }
+    },
+    "%@ compartió 1 cuenta. Di adónde va en tus libros y desde cuándo traer sus movimientos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ shared 1 account. Choose where it goes in your books and how far back to import its transactions."
+          }
+        }
+      }
+    },
+    "%@ conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ connected"
           }
         }
       }
@@ -167,6 +279,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ of total assets"
+          }
+        }
+      }
+    },
+    "%@ dejó de enviar movimientos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stopped sending transactions"
           }
         }
       }
@@ -231,6 +353,26 @@
         }
       }
     },
+    "%@ lo conectó otra persona con su Apple ID: lo ves aquí, pero solo esa cuenta puede cambiarlo o desconectarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was connected by someone else with their Apple ID: you can see it here, but only that account can change or disconnect it."
+          }
+        }
+      }
+    },
+    "%@ los conectó otra persona con su Apple ID: los ves aquí, pero solo esa cuenta puede cambiarlos o desconectarlos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ were connected by someone else with their Apple ID: you can see them here, but only that account can change or disconnect them."
+          }
+        }
+      }
+    },
     "%@ menos que en %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -249,6 +391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ more than in %@"
+          }
+        }
+      }
+    },
+    "%@ no responde ahora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn’t responding right now"
           }
         }
       }
@@ -294,6 +446,16 @@
         }
       }
     },
+    "%@ pide volver a entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ needs you to sign in again"
+          }
+        }
+      }
+    },
     "%@ por pagar" : {
       "localizations" : {
         "en" : {
@@ -324,12 +486,48 @@
         }
       }
     },
+    "%@ son 1 movimiento que sigue en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ comes from 1 transaction still in “To Review”."
+          }
+        }
+      }
+    },
+    "%@ son los %lld movimientos que siguen en «Por revisar»." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ son los %2$lld movimientos que siguen en «Por revisar»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ comes from the %lld transactions still in “To Review”."
+          }
+        }
+      }
+    },
     "%@ tiene pendientes" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ has open items"
+          }
+        }
+      }
+    },
+    "%@ tiene una cuenta nueva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has a new account"
           }
         }
       }
@@ -443,7 +641,6 @@
       }
     },
     "%@ · al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -516,6 +713,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · created today"
+          }
+        }
+      }
+    },
+    "%@ · debes %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · debes %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · you owe %@"
           }
         }
       }
@@ -616,6 +829,16 @@
         }
       }
     },
+    "%@ · por otra cuenta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · by another account"
+          }
+        }
+      }
+    },
     "%@ · predeterminada" : {
       "localizations" : {
         "en" : {
@@ -668,6 +891,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · rule"
+          }
+        }
+      }
+    },
+    "%@ · saldo %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · saldo %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · balance %@"
           }
         }
       }
@@ -789,9 +1028,6 @@
         }
       }
     },
-    "%@ × %@" : {
-      "shouldTranslate" : false
-    },
     "%@ × %@ · gravable" : {
       "localizations" : {
         "en" : {
@@ -804,6 +1040,22 @@
     },
     "%@ – %@" : {
       "shouldTranslate" : false
+    },
+    "%@ → %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → %@"
+          }
+        }
+      }
     },
     "%@%%" : {
       "shouldTranslate" : false
@@ -965,6 +1217,16 @@
         }
       }
     },
+    "%@, recién conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, just connected"
+          }
+        }
+      }
+    },
     "%@, vence el %@" : {
       "localizations" : {
         "en" : {
@@ -985,6 +1247,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %@, %@: %@"
+          }
+        }
+      }
+    },
+    "%@: %lld corregidos y %lld quitados por el banco" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$lld corregidos y %3$lld quitados por el banco"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld corrected and %lld removed by the bank"
           }
         }
       }
@@ -1015,6 +1293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: income %@, expenses %@"
+          }
+        }
+      }
+    },
+    "%@: no se trae" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: not imported"
           }
         }
       }
@@ -1233,6 +1521,16 @@
         }
       }
     },
+    "%lld bancos piden volver a entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld banks need you to sign in again"
+          }
+        }
+      }
+    },
     "%lld borradores de factura sin emitir" : {
       "localizations" : {
         "en" : {
@@ -1404,6 +1702,16 @@
         }
       }
     },
+    "%lld cuentas nuevas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld new accounts"
+          }
+        }
+      }
+    },
     "%lld cuentas · %@" : {
       "localizations" : {
         "en" : {
@@ -1517,6 +1825,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld of %lld entries"
+          }
+        }
+      }
+    },
+    "%lld de %lld bancos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de %2$lld bancos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld banks"
           }
         }
       }
@@ -1974,7 +2298,6 @@
       }
     },
     "%lld facturas de proveedor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2356,6 +2679,16 @@
         }
       }
     },
+    "%lld movimientos del banco por revisar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bank transactions to review."
+          }
+        }
+      }
+    },
     "%lld movimientos en el archivo · los ya importados se omiten" : {
       "localizations" : {
         "en" : {
@@ -2452,6 +2785,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld closed periods"
+          }
+        }
+      }
+    },
+    "%lld pide entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld need sign-in"
           }
         }
       }
@@ -2808,6 +3151,56 @@
         }
       }
     },
+    "%lld ya traen una sugerencia por tus reglas y tu historial. Tú confirmas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld already have a suggestion from your rules and history. You confirm."
+          }
+        }
+      }
+    },
+    "%lld · Al día" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld · Up to date"
+          }
+        }
+      }
+    },
+    "%lld · en pausa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld · paused"
+          }
+        }
+      }
+    },
+    "%lld · pide entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld · needs sign-in"
+          }
+        }
+      }
+    },
+    "%lld · solo ver" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld · view only"
+          }
+        }
+      }
+    },
     "%lld%% del total" : {
       "localizations" : {
         "en" : {
@@ -2878,6 +3271,26 @@
         }
       }
     },
+    "1 cuenta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 account"
+          }
+        }
+      }
+    },
+    "1 cuenta nueva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 new account"
+          }
+        }
+      }
+    },
     "1 de %lld clientes necesita atención" : {
       "localizations" : {
         "en" : {
@@ -2904,6 +3317,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 bill selected"
+          }
+        }
+      }
+    },
+    "1 movimiento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 transaction"
+          }
+        }
+      }
+    },
+    "1 movimiento del banco por revisar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bank transaction to review."
           }
         }
       }
@@ -2967,6 +3400,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "12 Months"
+          }
+        }
+      }
+    },
+    "14 días gratis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "14 days free"
           }
         }
       }
@@ -3127,6 +3570,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Which tax return line the account goes to in Taxes › Deductions. It's a help for your accountant."
+          }
+        }
+      }
+    },
+    "A veces el banco está en mantenimiento. No se guardó nada; prueba en unos minutos o, mientras tanto, importa un archivo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sometimes the bank is down for maintenance. Nothing was saved; try again in a few minutes or, meanwhile, import a file."
+          }
+        }
+      }
+    },
+    "Abre la ventana de Plaid para compartir más cuentas de este banco. Las que ya traes no cambian." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the Plaid window to share more accounts from this bank. The ones you already import don’t change."
+          }
+        }
+      }
+    },
+    "Abrir otra vez" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Again"
+          }
+        }
+      }
+    },
+    "Acceso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access"
+          }
+        }
+      }
+    },
+    "actualizado %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "updated %@"
+          }
+        }
+      }
+    },
+    "actualizado %@, en otro aparato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "updated %@, on another device"
+          }
+        }
+      }
+    },
+    "Actualizando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating…"
+          }
+        }
+      }
+    },
+    "Actualizar ahora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Now"
+          }
+        }
+      }
+    },
+    "ahora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        }
+      }
+    },
+    "Ahorro" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Savings"
+          }
+        }
+      }
+    },
+    "Al continuar se abre la ventana de Plaid para elegir tu banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you continue, the Plaid window opens so you can choose your bank."
           }
         }
       }
@@ -4533,6 +5086,16 @@
         }
       }
     },
+    "Apple no le pasa tu correo a Chirogra · sesión iniciada en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple doesn’t pass your email to Chirogra · signed in on this %@"
+          }
+        }
+      }
+    },
     "Aproximado, antes de ajustes" : {
       "localizations" : {
         "en" : {
@@ -4589,6 +5152,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bill your customers and see who owes you."
+          }
+        }
+      }
+    },
+    "Aquí puedes ver este banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can see this bank here"
+          }
+        }
+      }
+    },
+    "Aquí solo ves tus bancos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here you only see your banks"
           }
         }
       }
@@ -5007,6 +5590,7 @@
       }
     },
     "Así «Efectivo disponible» empieza con el dinero que tienes hoy." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5032,6 +5616,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Increases with"
+          }
+        }
+      }
+    },
+    "Aún no hay cuentas de banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bank accounts yet"
+          }
+        }
+      }
+    },
+    "Aún no hay movimientos nuevos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new transactions yet"
           }
         }
       }
@@ -5522,7 +6126,6 @@
       }
     },
     "Aún no tienes reglas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5538,6 +6141,104 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You don’t have any rules yet. Create them here or from a transaction in the inbox with “Create rule”."
+          }
+        }
+      }
+    },
+    "Banco conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank connected"
+          }
+        }
+      }
+    },
+    "Banco conectado: %@ (%lld cuentas)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Banco conectado: %1$@ (%2$lld cuentas)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank connected: %@ (%lld accounts)"
+          }
+        }
+      }
+    },
+    "Banco desconectado: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank disconnected: %@"
+          }
+        }
+      }
+    },
+    "Bancos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banks"
+          }
+        }
+      }
+    },
+    "Bancos conectados" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected Banks"
+          }
+        }
+      }
+    },
+    "Bancos conectados · %lld de %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bancos conectados · %1$lld de %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected Banks · %lld of %lld"
+          }
+        }
+      }
+    },
+    "Bancos conectados · %lld de %lld · tope del plan" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bancos conectados · %1$lld de %2$lld · tope del plan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected Banks · %lld of %lld · plan limit"
+          }
+        }
+      }
+    },
+    "Bancos desconectados" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected banks"
           }
         }
       }
@@ -6020,6 +6721,16 @@
         }
       }
     },
+    "Borrar la cuenta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account"
+          }
+        }
+      }
+    },
     "Borrar nota" : {
       "localizations" : {
         "en" : {
@@ -6249,6 +6960,356 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QTY"
+          }
+        }
+      }
+    },
+    "Cerrar sesión en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign Out on This %@"
+          }
+        }
+      }
+    },
+    "Cheques" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking"
+          }
+        }
+      }
+    },
+    "Chirogra + Bank llega a 10 bancos. Desconecta uno que ya no uses, o pasa a Chirogra para contadores, que llega a 25." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra + Bank covers up to 10 banks. Disconnect one you no longer use, or switch to Chirogra for Accountants, which covers up to 25."
+          }
+        }
+      }
+    },
+    "Chirogra deja de leer este banco. Lo ya traído se queda en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra stops reading this bank. What it already brought in stays in your books."
+          }
+        }
+      }
+    },
+    "Chirogra deja de leer este banco. Los %lld movimientos ya traídos se quedan en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra stops reading this bank. The %lld transactions already brought in stay in your books."
+          }
+        }
+      }
+    },
+    "Chirogra lee cuentas de cheques, de ahorro y tarjetas de crédito. %@ no compartió ninguna de esas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra reads checking, savings and credit card accounts. %@ didn’t share any of those."
+          }
+        }
+      }
+    },
+    "Chirogra para contadores llega a 25 bancos. Desconecta uno que ya no uses para conectar otro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra for Accountants covers up to 25 banks. Disconnect one you no longer use to connect another."
+          }
+        }
+      }
+    },
+    "Chirogra ve tus movimientos y tu saldo. No mueve dinero ni paga nada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra sees your transactions and your balance. It doesn’t move money or pay anything."
+          }
+        }
+      }
+    },
+    "Coincide con el cargo de esta tarjeta que sigue en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the charge on this card that’s still in “To Review”."
+          }
+        }
+      }
+    },
+    "Coincide con el movimiento de esta cuenta que sigue en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the transaction in this account that’s still in “To Review”."
+          }
+        }
+      }
+    },
+    "Coincide con el movimiento de esta tarjeta que sigue en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the transaction on this card that’s still in “To Review”."
+          }
+        }
+      }
+    },
+    "Coincide con los %lld cargos de esta tarjeta que siguen en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the %lld charges on this card that are still in “To Review”."
+          }
+        }
+      }
+    },
+    "Coincide con los %lld movimientos de esta cuenta que siguen en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the %lld transactions in this account that are still in “To Review”."
+          }
+        }
+      }
+    },
+    "Coincide con los %lld movimientos de esta tarjeta que siguen en «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the %lld transactions on this card that are still in “To Review”."
+          }
+        }
+      }
+    },
+    "Cómo cuida Chirogra tu privacidad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How Chirogra protects your privacy"
+          }
+        }
+      }
+    },
+    "Cómo encontrar los %@ de más" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to find the extra %@"
+          }
+        }
+      }
+    },
+    "Cómo encontrar los %@ que faltan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to find the missing %@"
+          }
+        }
+      }
+    },
+    "Compara tus libros con el extracto, partida por partida. Es lo más seguro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare your books with the statement, line by line. It’s the safest way."
+          }
+        }
+      }
+    },
+    "Con tu banco conectado, tus movimientos llegan solos a «Por revisar»; también puedes importarlos de un archivo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With your bank connected, your transactions arrive on their own in “To Review”; you can also import them from a file."
+          }
+        }
+      }
+    },
+    "Conciliar %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconcile %@"
+          }
+        }
+      }
+    },
+    "Conecta tu banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Your Bank"
+          }
+        }
+      }
+    },
+    "Conecta tu banco y los movimientos llegan solos a «Por revisar». Tú solo dices si cada uno es gasto, cobro o traspaso." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect your bank and transactions arrive on their own in “To Review”. You just say whether each one is an expense, a payment or a transfer."
+          }
+        }
+      }
+    },
+    "Conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "Conéctalo, importa un archivo o escríbelo a mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect it, import a file or type it in"
+          }
+        }
+      }
+    },
+    "Conectar banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Bank"
+          }
+        }
+      }
+    },
+    "Conectar es solo lectura: Chirogra ve tus movimientos, no mueve dinero." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting is read-only: Chirogra sees your transactions, it doesn’t move money."
+          }
+        }
+      }
+    },
+    "Conectar mi banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect My Bank"
+          }
+        }
+      }
+    },
+    "Conectar mi banco al terminar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect my bank when I finish"
+          }
+        }
+      }
+    },
+    "Conectar otro banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Another Bank"
+          }
+        }
+      }
+    },
+    "Conexión" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection"
+          }
+        }
+      }
+    },
+    "Continuar con %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with %@"
+          }
+        }
+      }
+    },
+    "Correo oculto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden email"
+          }
+        }
+      }
+    },
+    "Correo oculto de Apple" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple hidden email"
+          }
+        }
+      }
+    },
+    "Crear cuenta nueva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create New Account"
+          }
+        }
+      }
+    },
+    "Crear y conectar mi banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create and Connect My Bank"
           }
         }
       }
@@ -9261,6 +10322,16 @@
         }
       }
     },
+    "Cuenta de Chirogra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra Account"
+          }
+        }
+      }
+    },
     "Cuenta de ingreso" : {
       "localizations" : {
         "en" : {
@@ -9342,6 +10413,16 @@
         }
       }
     },
+    "Cuenta nueva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New account"
+          }
+        }
+      }
+    },
     "Cuenta principal" : {
       "localizations" : {
         "en" : {
@@ -9368,6 +10449,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Accounts"
+          }
+        }
+      }
+    },
+    "Cuentas de este banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accounts at this bank"
           }
         }
       }
@@ -9538,6 +10629,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "How Chirogra protects your books"
+          }
+        }
+      }
+    },
+    "De otra cuenta de Chirogra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From another Chirogra account"
+          }
+        }
+      }
+    },
+    "de otra cuenta de Chirogra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from another Chirogra account"
+          }
+        }
+      }
+    },
+    "Debes, según el banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You owe, per the bank"
+          }
+        }
+      }
+    },
+    "Debes, según tus libros" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You owe, per your books"
+          }
+        }
+      }
+    },
+    "Desconecta todos los bancos y borra tu cuenta de Chirogra. Tus libros no se tocan: siguen en tu iCloud." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnects all your banks and deletes your Chirogra account. Your books aren’t touched: they stay in your iCloud."
+          }
+        }
+      }
+    },
+    "Desconectada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected"
+          }
+        }
+      }
+    },
+    "Desconectada · el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected · %@"
+          }
+        }
+      }
+    },
+    "Desconectar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
           }
         }
       }
@@ -10009,6 +11180,42 @@
         }
       }
     },
+    "desde el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %@"
+          }
+        }
+      }
+    },
+    "Desde el %@ no llega nada nuevo de %@. Entra otra vez y se pone al día sola." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Desde el %1$@ no llega nada nuevo de %2$@. Entra otra vez y se pone al día sola."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since %@, nothing new has arrived from %@. Sign in again and it catches up on its own."
+          }
+        }
+      }
+    },
+    "Desde el %@ no llega nada nuevo. Entra otra vez y se pone al día sola." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new has arrived since %@. Sign in again and it catches up on its own."
+          }
+        }
+      }
+    },
     "Desde el inicio" : {
       "localizations" : {
         "en" : {
@@ -10050,6 +11257,7 @@
       }
     },
     "Desglose · %@ %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10523,6 +11731,306 @@
         }
       }
     },
+    "El archivo que bajas de la web de tu banco · con cualquier plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file you download from your bank’s website · with any plan"
+          }
+        }
+      }
+    },
+    "El banco conectado va con Chirogra + Bank" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected banks come with Chirogra + Bank"
+          }
+        }
+      }
+    },
+    "El banco no responde ahora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank isn’t responding right now"
+          }
+        }
+      }
+    },
+    "El banco no respondió. Inténtalo más tarde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank didn’t respond. Try again later."
+          }
+        }
+      }
+    },
+    "El banco no tiene nada desde las fechas que elegiste. En cuanto haya movimientos, llegan solos a «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank has nothing since the dates you chose. As soon as there are transactions, they arrive on their own in “To Review”."
+          }
+        }
+      }
+    },
+    "El banco pide que vuelvas a entrar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank needs you to sign in again."
+          }
+        }
+      }
+    },
+    "El banco tiene %@ más que tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank has %@ more than your books."
+          }
+        }
+      }
+    },
+    "El banco tiene %@ menos que tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank has %@ less than your books."
+          }
+        }
+      }
+    },
+    "El saldo y los movimientos llegan solos · con Chirogra + Bank" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your balance and transactions arrive on their own · with Chirogra + Bank"
+          }
+        }
+      }
+    },
+    "Elegir cuentas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Accounts"
+          }
+        }
+      }
+    },
+    "Elegir otras cuentas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Other Accounts"
+          }
+        }
+      }
+    },
+    "Elige cómo. Puedes cambiar de idea después: las tres formas conviven." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose how. You can change your mind later: all three ways work together."
+          }
+        }
+      }
+    },
+    "Elige las cuentas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the accounts"
+          }
+        }
+      }
+    },
+    "Elige las cuentas nuevas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the new accounts"
+          }
+        }
+      }
+    },
+    "Elige tu plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Your Plan"
+          }
+        }
+      }
+    },
+    "Elige un plan para seguir. Los primeros 14 días son gratis: hoy no se cobra nada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a plan to continue. The first 14 days are free: nothing is charged today."
+          }
+        }
+      }
+    },
+    "Elige una cuenta de banco o tarjeta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a bank or card account."
+          }
+        }
+      }
+    },
+    "Empezar 14 días gratis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start 14 Days Free"
+          }
+        }
+      }
+    },
+    "En pausa · falta 1 día" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused · 1 day left"
+          }
+        }
+      }
+    },
+    "En pausa · faltan %lld días" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused · %lld days left"
+          }
+        }
+      }
+    },
+    "En tu empresa, esto puede llegar solo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In your business, this can arrive on its own"
+          }
+        }
+      }
+    },
+    "Es el tope de Chirogra + Bank. Desconecta uno que ya no uses, o pasa a Chirogra para contadores, que llega a 25." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That’s the Chirogra + Bank limit. Disconnect one you no longer use, or switch to Chirogra for Accountants, which covers up to 25."
+          }
+        }
+      }
+    },
+    "Es el tope de Chirogra para contadores. Desconecta uno que ya no uses para conectar otro." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That’s the Chirogra for Accountants limit. Disconnect one you no longer use to connect another."
+          }
+        }
+      }
+    },
+    "Es opcional. También puedes importar un CSV u OFX más tarde, con cualquier plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. You can also import a CSV or OFX later, with any plan."
+          }
+        }
+      }
+    },
+    "Esa cuenta ya recibe los movimientos de otra cuenta del banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That account already receives the transactions of another bank account."
+          }
+        }
+      }
+    },
+    "Escribir el saldo a mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the Balance Manually"
+          }
+        }
+      }
+    },
+    "Este banco lo conectó otra persona" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone else connected this bank"
+          }
+        }
+      }
+    },
+    "Este banco no trajo cuentas que sirvan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bank didn’t share any usable accounts"
+          }
+        }
+      }
+    },
+    "Este banco ya no está conectado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bank is no longer connected."
+          }
+        }
+      }
+    },
+    "Este es tu plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is your plan"
+          }
+        }
+      }
+    },
     "ESTIMADO" : {
       "localizations" : {
         "en" : {
@@ -10755,7 +12263,6 @@
       }
     },
     "Editar regla…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13028,6 +14535,7 @@
       }
     },
     "Estado de resultados · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13997,6 +15505,7 @@
       }
     },
     "Facturas de clientes abiertas · %@ vencido" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14033,6 +15542,7 @@
       }
     },
     "Facturas de proveedores abiertas · %@ vencido" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14118,6 +15628,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invoices, estimates and payments"
+          }
+        }
+      }
+    },
+    "Falló algo en el servidor de Chirogra; no es tu internet ni tu banco. No se guardó nada. Prueba otra vez en unos minutos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something failed on Chirogra’s server; it isn’t your internet or your bank. Nothing was saved. Try again in a few minutes."
           }
         }
       }
@@ -15073,6 +16593,16 @@
         }
       }
     },
+    "Gestionar bancos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Banks"
+          }
+        }
+      }
+    },
     "Gracias por su preferencia." : {
       "localizations" : {
         "en" : {
@@ -15155,6 +16685,7 @@
       }
     },
     "Guarda el recibo: el IRS pide conservarlo. Puedes soltar aquí una foto o un PDF." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15347,6 +16878,16 @@
         }
       }
     },
+    "Hace falta el plan Chirogra + Bank." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need the Chirogra + Bank plan."
+          }
+        }
+      }
+    },
     "Hacen falta los 12 meses." : {
       "localizations" : {
         "en" : {
@@ -15373,6 +16914,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up to %lld businesses, including archived ones."
+          }
+        }
+      }
+    },
+    "Hasta el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until %@"
           }
         }
       }
@@ -15561,6 +17112,32 @@
         }
       }
     },
+    "Hoy no se cobra nada. Desde el %@, %@ al mes por %@; se renueva sola. Cancela antes, cuando quieras, en los ajustes de tu Apple ID." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hoy no se cobra nada. Desde el %1$@, %2$@ al mes por %3$@; se renueva sola. Cancela antes, cuando quieras, en los ajustes de tu Apple ID."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is charged today. Starting %@, %@ a month for %@; renews automatically. Cancel before then, anytime, in your Apple ID settings."
+          }
+        }
+      }
+    },
+    "Hoy tienes Chirogra. Cambia de plan para que tus movimientos lleguen solos; todo lo demás sigue igual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today you have Chirogra. Change plans so your transactions arrive on their own; everything else stays the same."
+          }
+        }
+      }
+    },
     "Hoy · " : {
       "localizations" : {
         "en" : {
@@ -15597,6 +17174,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tax ID (optional)"
+          }
+        }
+      }
+    },
+    "Importado de un archivo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from a file"
           }
         }
       }
@@ -16258,6 +17845,46 @@
         }
       }
     },
+    "Inicia sesión con Apple para usar el banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Apple to use your bank."
+          }
+        }
+      }
+    },
+    "Inicia sesión en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on this %@"
+          }
+        }
+      }
+    },
+    "Inicia sesión para conectar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to connect"
+          }
+        }
+      }
+    },
+    "Iniciar sesión en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In on This %@"
+          }
+        }
+      }
+    },
     "Inicio" : {
       "localizations" : {
         "en" : {
@@ -16359,6 +17986,26 @@
         }
       }
     },
+    "iPad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad"
+          }
+        }
+      }
+    },
+    "iPhone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        }
+      }
+    },
     "Ir a %@" : {
       "localizations" : {
         "en" : {
@@ -16385,6 +18032,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jurisdiction"
+          }
+        }
+      }
+    },
+    "La App Store no responde ahora. Inténtalo en un momento." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store isn’t responding right now. Try again in a moment."
+          }
+        }
+      }
+    },
+    "La conexión con bancos de Chirogra no está disponible ahora. Inténtalo más tarde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chirogra’s bank connection isn’t available right now. Try again later."
+          }
+        }
+      }
+    },
+    "La escribes en la ventana de Plaid, el servicio que conecta con tu banco. Chirogra no la ve." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You type it in the Plaid window, the service that connects to your bank. Chirogra never sees it."
+          }
+        }
+      }
+    },
+    "La primera vez tarda de unos segundos a unos minutos. No hace falta esperar aquí: te avisamos cuando lleguen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first time takes from a few seconds to a few minutes. No need to wait here: we’ll let you know when they arrive."
+          }
+        }
+      }
+    },
+    "La primera vez tarda de unos segundos a unos minutos. Puedes seguir trabajando: los movimientos van llegando a «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first time takes from a few seconds to a few minutes. You can keep working: transactions keep arriving in “To Review”."
+          }
+        }
+      }
+    },
+    "La ventana de Plaid se cerró antes de terminar. No se guardó nada y tus libros siguen igual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Plaid window closed before finishing. Nothing was saved and your books are unchanged."
           }
         }
       }
@@ -17308,6 +19015,32 @@
         }
       }
     },
+    "Llega del banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes from the bank"
+          }
+        }
+      }
+    },
+    "Llegaron %lld movimientos de %@ a «Por revisar»." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Llegaron %1$lld movimientos de %2$@ a «Por revisar»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld transactions from %@ arrived in “To Review”."
+          }
+        }
+      }
+    },
     "Llegaste a las 100 preguntas de este mes. Se renuevan el día 1. Las sugerencias de abajo siguen funcionando." : {
       "localizations" : {
         "en" : {
@@ -17324,6 +19057,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You’ve reached the business limit"
+          }
+        }
+      }
+    },
+    "Llegaste al tope de tu plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve reached your plan’s limit"
+          }
+        }
+      }
+    },
+    "Llegó 1 movimiento de %@ a «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 transaction from %@ arrived in “To Review”."
+          }
+        }
+      }
+    },
+    "Llegó del banco conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Came from the connected bank"
           }
         }
       }
@@ -17364,6 +19127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I keep the books for my own business: invoices, expenses, and sales tax."
+          }
+        }
+      }
+    },
+    "Lo conectó con su Apple ID. Sus movimientos llegan a estos libros, pero solo esa cuenta puede actualizarlo, cambiar adónde va o desconectarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They connected it with their Apple ID. Its transactions arrive in these books, but only that account can update it, change where it goes or disconnect it."
           }
         }
       }
@@ -17498,6 +19271,42 @@
         }
       }
     },
+    "Lo que ya llegó se queda en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What already arrived stays in your books."
+          }
+        }
+      }
+    },
+    "Lo que ya llegó se queda en tus libros. Están en pausa desde el %@; si vuelves a un plan con banco antes del %@, siguen conectados y se ponen al día solos." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Lo que ya llegó se queda en tus libros. Están en pausa desde el %1$@; si vuelves a un plan con banco antes del %2$@, siguen conectados y se ponen al día solos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What already arrived stays in your books. They’ve been paused since %@; if you return to a plan with bank before %@, they stay connected and catch up on their own."
+          }
+        }
+      }
+    },
+    "Lo que ya llegó se queda en tus libros. Si vuelves a un plan con banco antes, siguen conectados." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What already arrived stays in your books. If you return to a plan with bank before then, they stay connected."
+          }
+        }
+      }
+    },
     "Lo real de" : {
       "localizations" : {
         "en" : {
@@ -17594,6 +19403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posted entries can't be edited or deleted: they're corrected with a reversing entry."
+          }
+        }
+      }
+    },
+    "Los bancos dejan de actualizarse en este %@ hasta que vuelvas a entrar. Tus libros se quedan como están." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Banks stop updating on this %@ until you sign in again. Your books stay as they are."
           }
         }
       }
@@ -17808,12 +19627,58 @@
         }
       }
     },
+    "Los movimientos llegan solos a «Por revisar», sin bajar archivos. Solo lectura: Chirogra no mueve dinero." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions arrive on their own in “To Review”, without downloading files. Read-only: Chirogra doesn’t move money."
+          }
+        }
+      }
+    },
     "Los movimientos que ya categorizó no cambian." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transactions it already categorized don’t change."
+          }
+        }
+      }
+    },
+    "Los movimientos que ya trajiste siguen en tus libros. Conecta un banco para que vuelvan a llegar solos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The transactions you already brought in stay in your books. Connect a bank so they arrive on their own again."
+          }
+        }
+      }
+    },
+    "Los movimientos van a tus libros, en tu iCloud. El servidor de Chirogra solo guarda la llave del banco, cifrada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions go to your books, in your iCloud. Chirogra’s server only keeps the bank’s key, encrypted."
+          }
+        }
+      }
+    },
+    "Los otros %@ no están ahí: suelen ser movimientos anteriores al %@, la fecha desde la que se trae este banco, o un saldo inicial distinto." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Los otros %1$@ no están ahí: suelen ser movimientos anteriores al %2$@, la fecha desde la que se trae este banco, o un saldo inicial distinto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other %@ isn’t there: it’s usually transactions before %@, the date this bank imports from, or a different opening balance."
           }
         }
       }
@@ -17859,6 +19724,7 @@
       }
     },
     "Los separadores y el formato de fecha siguen la región de tu Mac. Para el idioma de Chirogra, pulsa «Cambiar…»: en Ajustes del Sistema › General › Idioma y región, en «Aplicaciones» pulsa «+», elige Chirogra y el idioma, y vuelve a abrir Chirogra." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17879,6 +19745,7 @@
       }
     },
     "Los separadores, el formato de fecha y el idioma siguen la región y el idioma de tu dispositivo (Ajustes › General › Idioma y región)." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18276,6 +20143,16 @@
         }
       }
     },
+    "Más tarde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
     "Mayor" : {
       "localizations" : {
         "en" : {
@@ -18518,7 +20395,6 @@
       }
     },
     "Mostrar archivadas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18826,6 +20702,16 @@
         }
       }
     },
+    "movimientos llegaron a «Por revisar»" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transactions arrived in “To Review”"
+          }
+        }
+      }
+    },
     "Movimientos por cuenta" : {
       "localizations" : {
         "en" : {
@@ -18852,6 +20738,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reviewed transactions"
+          }
+        }
+      }
+    },
+    "Movimientos traídos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transactions brought in"
           }
         }
       }
@@ -18999,6 +20895,7 @@
       }
     },
     "Método indirecto · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19261,6 +21158,16 @@
         }
       }
     },
+    "Ningún banco conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connected banks"
+          }
+        }
+      }
+    },
     "Ninguna" : {
       "localizations" : {
         "en" : {
@@ -19272,7 +21179,6 @@
       }
     },
     "Ninguna cuenta coincide con la búsqueda." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19386,7 +21292,6 @@
       }
     },
     "Ningún cliente coincide con el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19621,12 +21526,32 @@
         }
       }
     },
+    "No entra en tus libros. Puedes traerla después en «Bancos conectados»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It doesn’t go into your books. You can bring it in later in “Connected Banks”."
+          }
+        }
+      }
+    },
     "No es deducible o no va en la declaración del negocio" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not deductible or not part of the business return"
+          }
+        }
+      }
+    },
+    "No está en «Por revisar»: suele ser algo anterior al %@, la fecha desde la que se trae este banco, o un saldo inicial distinto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn’t in “To Review”: it’s usually something before %@, the date this bank imports from, or a different opening balance."
           }
         }
       }
@@ -19647,6 +21572,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non-taxable"
+          }
+        }
+      }
+    },
+    "No hace falta escribirlo: al conectar, Chirogra toma el saldo que diga tu banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No need to type it: when you connect, Chirogra takes the balance your bank reports."
           }
         }
       }
@@ -19906,6 +21841,16 @@
         }
       }
     },
+    "No se conectó ningún banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bank was connected"
+          }
+        }
+      }
+    },
     "No se guarda" : {
       "localizations" : {
         "en" : {
@@ -20006,6 +21951,26 @@
         }
       }
     },
+    "No se pudo conectar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t connect"
+          }
+        }
+      }
+    },
+    "No se pudo conectar el banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t connect the bank"
+          }
+        }
+      }
+    },
     "No se pudo crear la tasa de sales tax: %@ Añádela en Impuestos." : {
       "localizations" : {
         "en" : {
@@ -20022,6 +21987,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't create the state rate: %@"
+          }
+        }
+      }
+    },
+    "No se pudo hablar con el servidor de Chirogra." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t reach Chirogra’s server."
+          }
+        }
+      }
+    },
+    "No se pudo iniciar sesión. Inténtalo otra vez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t sign in. Try again."
           }
         }
       }
@@ -20106,6 +22091,16 @@
         }
       }
     },
+    "No se trae" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not imported"
+          }
+        }
+      }
+    },
     "No tienes cuentas de dinero: añade tu banco en el plan de cuentas." : {
       "localizations" : {
         "en" : {
@@ -20132,6 +22127,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing else to do: Chirogra already put each amount on its side."
+          }
+        }
+      }
+    },
+    "No traer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t import"
+          }
+        }
+      }
+    },
+    "No traes la cuenta nueva. Puedes traerla después." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re not bringing in the new account. You can bring it in later."
+          }
+        }
+      }
+    },
+    "No traes las cuentas nuevas. Puedes traerlas después." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re not bringing in the new accounts. You can bring them in later."
+          }
+        }
+      }
+    },
+    "No traes ninguna cuenta: el banco queda conectado, sin movimientos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re not bringing in any account: the bank stays connected, with no transactions."
           }
         }
       }
@@ -21003,6 +23038,16 @@
         }
       }
     },
+    "Otro aparato está trayendo los movimientos; llegarán por iCloud." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device is bringing in the transactions; they’ll arrive through iCloud."
+          }
+        }
+      }
+    },
     "Otro gasto" : {
       "localizations" : {
         "en" : {
@@ -21083,6 +23128,86 @@
         }
       }
     },
+    "Para actualizar tus bancos y cambiar sus ajustes desde aquí." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To update your banks and change their settings from here."
+          }
+        }
+      }
+    },
+    "Para conectar un banco hace falta internet. Tus libros siguen funcionando sin conexión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need internet to connect a bank. Your books keep working offline."
+          }
+        }
+      }
+    },
+    "Para guardar la conexión de tu banco de forma segura." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep your bank connection secure."
+          }
+        }
+      }
+    },
+    "Para que los movimientos de tu banco lleguen solos, elige un plan con banco. Tus libros no cambian con el plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your bank transactions to arrive on their own, choose a plan with bank. Your books don’t change with the plan."
+          }
+        }
+      }
+    },
+    "Para quien lleva los libros de sus clientes. Ya incluye el banco conectado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For people who keep their clients’ books. Connected banks included."
+          }
+        }
+      }
+    },
+    "Pasa cuando cambias la contraseña, o cada cierto tiempo porque el banco lo pide. Desde el %@ no llega nada nuevo; lo que ya tienes no se toca." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It happens when you change your password, or every so often because the bank requires it. Nothing new has arrived since %@; what you already have isn’t touched."
+          }
+        }
+      }
+    },
+    "Pasa cuando cambias la contraseña, o cada cierto tiempo porque el banco lo pide. Lo que ya tienes no se toca." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It happens when you change your password, or every so often because the bank requires it. What you already have isn’t touched."
+          }
+        }
+      }
+    },
+    "Pasaron 30 días sin plan con banco. Lo que ya llegó sigue en tus libros. Para que vuelvan a llegar movimientos, elige un plan con banco y conéctalos otra vez; o sigue importando CSV u OFX." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days have passed without a plan with bank. What already arrived is still in your books. For transactions to arrive again, choose a plan with bank and reconnect your banks; or keep importing CSV or OFX."
+          }
+        }
+      }
+    },
     "PDF" : {
       "localizations" : {
         "en" : {
@@ -21100,6 +23225,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PDF saved with the expense"
+          }
+        }
+      }
+    },
+    "Pide volver a entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs you to sign in again"
+          }
+        }
+      }
+    },
+    "Plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        }
+      }
+    },
+    "Planes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plans"
+          }
+        }
+      }
+    },
+    "Por archivo · hasta el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By file · through %@"
           }
         }
       }
@@ -21799,6 +23964,7 @@
       }
     },
     "Para poner tus citas en Calendario, permite el acceso en Ajustes del Sistema › Privacidad y seguridad › Calendarios." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22510,6 +24676,7 @@
       }
     },
     "Por aceptar %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23115,6 +25282,16 @@
         }
       }
     },
+    "Privacidad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
     "Privada por diseño" : {
       "localizations" : {
         "en" : {
@@ -23422,6 +25599,7 @@
       }
     },
     "Prueba con otro filtro." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23611,6 +25789,16 @@
         }
       }
     },
+    "Puedes cambiar cuando quieras. Tus libros no cambian con el plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change anytime. Your books don’t change with the plan."
+          }
+        }
+      }
+    },
     "Puedes pagar en línea aquí: %@" : {
       "localizations" : {
         "en" : {
@@ -23677,6 +25865,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ask for the W-9 before paying: you need it for the 1099-NEC."
+          }
+        }
+      }
+    },
+    "Qué se guarda y dónde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s stored and where"
           }
         }
       }
@@ -23793,6 +25991,7 @@
       }
     },
     "Quitar filtro" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24407,7 +26606,6 @@
       }
     },
     "Recordatorio de pago" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24690,6 +26888,7 @@
       }
     },
     "Registrar cobro…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25142,7 +27341,6 @@
       }
     },
     "Restaurar compras" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25589,6 +27787,46 @@
         }
       }
     },
+    "Revisar ahora" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review Now"
+          }
+        }
+      }
+    },
+    "Revisar el movimiento" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the Transaction"
+          }
+        }
+      }
+    },
+    "Revisar el saldo inicial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the Opening Balance"
+          }
+        }
+      }
+    },
+    "Revisar los %lld movimientos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the %lld Transactions"
+          }
+        }
+      }
+    },
     "Revisar transacción" : {
       "localizations" : {
         "en" : {
@@ -25961,6 +28199,16 @@
         }
       }
     },
+    "Saldo inicial según %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening balance per %@"
+          }
+        }
+      }
+    },
     "Saldo pendiente" : {
       "localizations" : {
         "en" : {
@@ -26001,6 +28249,16 @@
         }
       }
     },
+    "Saldo según el banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balance per the bank"
+          }
+        }
+      }
+    },
     "Saldos" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -26024,6 +28282,7 @@
       }
     },
     "Saldos al %@ · %lld cuentas con movimiento · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26166,6 +28425,7 @@
       }
     },
     "Sales tax por jurisdicción · declaración trimestral" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26261,6 +28521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens in your browser"
+          }
+        }
+      }
+    },
+    "Se abrió la ventana de Plaid en tu navegador. Cuando termines allí, vuelve aquí: Chirogra sigue solo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Plaid window opened in your browser. When you finish there, come back here: Chirogra continues on its own."
           }
         }
       }
@@ -26363,6 +28633,26 @@
         }
       }
     },
+    "Se desconecta tu banco y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your bank is disconnected and the account is deleted. Your books stay in your iCloud. Your subscription isn’t canceled automatically: cancel it in your Apple ID settings."
+          }
+        }
+      }
+    },
+    "Se desconectan tus %lld bancos y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %lld banks are disconnected and the account is deleted. Your books stay in your iCloud. Your subscription isn’t canceled automatically: cancel it in your Apple ID settings."
+          }
+        }
+      }
+    },
     "Se descuenta de la próxima declaración" : {
       "localizations" : {
         "en" : {
@@ -26379,6 +28669,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Its items are unchecked and it’s deleted. Your entries don’t change."
+          }
+        }
+      }
+    },
+    "Se hace una vez en este %@. Tus libros siguen en tu iCloud; si no usas el banco, Chirogra sigue sin cuenta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You do this once on this %@. Your books stay in your iCloud; if you don’t use your bank, Chirogra keeps working without an account."
           }
         }
       }
@@ -26434,6 +28734,7 @@
       }
     },
     "Se paga el %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26663,12 +28964,62 @@
         }
       }
     },
+    "Seguir en Banca" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue in Banking"
+          }
+        }
+      }
+    },
+    "Seguir en solo lectura" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue Read-Only"
+          }
+        }
+      }
+    },
     "Seguir sin conexión" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continue Offline"
+          }
+        }
+      }
+    },
+    "según el banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per the bank"
+          }
+        }
+      }
+    },
+    "Según el banco debes %@ más que en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per the bank, you owe %@ more than in your books."
+          }
+        }
+      }
+    },
+    "Según el banco debes %@ menos que en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per the bank, you owe %@ less than in your books."
           }
         }
       }
@@ -26956,6 +29307,16 @@
         }
       }
     },
+    "Sesión iniciada con Apple en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in with Apple on this %@"
+          }
+        }
+      }
+    },
     "Si cambias de empresa se pierde lo que escribiste." : {
       "localizations" : {
         "en" : {
@@ -26982,6 +29343,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "If it charges its share"
+          }
+        }
+      }
+    },
+    "Si empezaste la cuenta con un saldo distinto al del banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you started the account with a balance different from the bank’s."
+          }
+        }
+      }
+    },
+    "Si faltan movimientos anteriores a esa fecha." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If transactions from before that date are missing."
           }
         }
       }
@@ -27253,6 +29634,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Offline"
+          }
+        }
+      }
+    },
+    "Sin conexión a internet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Internet Connection"
+          }
+        }
+      }
+    },
+    "Sin conexión a internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No internet connection."
           }
         }
       }
@@ -27593,6 +29994,32 @@
         }
       }
     },
+    "Sin movimientos nuevos de %@ desde el %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sin movimientos nuevos de %1$@ desde el %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new transactions from %@ since %@."
+          }
+        }
+      }
+    },
+    "Sin movimientos nuevos desde el %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No new transactions since %@."
+          }
+        }
+      }
+    },
     "Sin movimientos todavía" : {
       "localizations" : {
         "en" : {
@@ -27669,6 +30096,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No payments recorded"
+          }
+        }
+      }
+    },
+    "Sin plan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plan"
+          }
+        }
+      }
+    },
+    "Sin plan con banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No plan with bank"
           }
         }
       }
@@ -27770,6 +30217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No servers: your data stays on your devices and iCloud"
+          }
+        }
+      }
+    },
+    "Sin sesión en este %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in on this %@"
           }
         }
       }
@@ -27914,6 +30371,46 @@
         }
       }
     },
+    "Solo lectura · con Plaid" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only · with Plaid"
+          }
+        }
+      }
+    },
+    "Solo lectura. Todo esto se puede cambiar después en «Bancos conectados»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only. You can change all of this later in “Connected Banks”."
+          }
+        }
+      }
+    },
+    "Solo lectura: Chirogra ve movimientos y saldos, no mueve dinero. Toca un banco para cambiar adónde va cada cuenta, desde cuándo traer o desconectarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only: Chirogra sees transactions and balances, it doesn’t move money. Tap a bank to change where each account goes, how far back to import, or to disconnect it."
+          }
+        }
+      }
+    },
+    "Solo lectura: Chirogra ve tus movimientos y tu saldo, no mueve dinero. Conectar el banco es parte de Chirogra + Bank; importar archivos va con cualquier plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only: Chirogra sees your transactions and your balance, it doesn’t move money. Connecting your bank is part of Chirogra + Bank; importing files works with any plan."
+          }
+        }
+      }
+    },
     "Solo lectura: empieza tu prueba gratis de 14 días para registrar. Puedes ver tus libros y sacar copias." : {
       "localizations" : {
         "en" : {
@@ -27930,6 +30427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Read-only: your subscription ended. You can still view your books and make backups."
+          }
+        }
+      }
+    },
+    "Solo lo que hay hoy en la cuenta; los movimientos, después" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only what’s in the account today; transactions later"
           }
         }
       }
@@ -28094,6 +30601,16 @@
         }
       }
     },
+    "Solo sirve para el banco conectado. Tus libros no viven aquí: están en tu iCloud." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It’s only for your connected bank. Your books don’t live here: they’re in your iCloud."
+          }
+        }
+      }
+    },
     "Solo una entrada de dinero puede ser un cobro." : {
       "localizations" : {
         "en" : {
@@ -28185,12 +30702,62 @@
         }
       }
     },
+    "Sugerida · mismo nombre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested · same name"
+          }
+        }
+      }
+    },
+    "Sugerida · mismos últimos dígitos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested · same last digits"
+          }
+        }
+      }
+    },
+    "Sugerida · ninguna de tus cuentas cuadra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested · none of your accounts match"
+          }
+        }
+      }
+    },
     "Sugerida: %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suggested: %@."
+          }
+        }
+      }
+    },
+    "Sugerido: desde el %@. Lo anterior ya lo importaste de un archivo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested: from %@. You already imported what came before from a file."
+          }
+        }
+      }
+    },
+    "Sugerido: desde el 1 de enero, para tener %@ completo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested: from January 1, to have all of %@."
           }
         }
       }
@@ -28235,6 +30802,16 @@
         }
       }
     },
+    "Sus movimientos llegan por iCloud. Para actualizarlo, volver a entrar o cambiar adónde va cada cuenta desde este %@, inicia sesión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its transactions arrive through iCloud. Sign in to update it, reconnect it or change where each account goes from this %@."
+          }
+        }
+      }
+    },
     "Sus partidas siguen marcadas. Podrás corregirla y terminarla otra vez." : {
       "localizations" : {
         "en" : {
@@ -28251,6 +30828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subscribe"
+          }
+        }
+      }
+    },
+    "Suscribirme a %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscribe to %@"
           }
         }
       }
@@ -28306,6 +30893,7 @@
       }
     },
     "T%lld cobrado" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28325,12 +30913,72 @@
         }
       }
     },
+    "Te desconectas cuando quieras" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect whenever you want"
+          }
+        }
+      }
+    },
+    "Termina de conectar en el navegador" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish connecting in your browser"
+          }
+        }
+      }
+    },
+    "Tienes Chirogra + Bank: el banco conectado está incluido. Puedes cambiar cuando quieras." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have Chirogra + Bank: connected banks are included. You can change anytime."
+          }
+        }
+      }
+    },
     "TIN" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "TIN"
+          }
+        }
+      }
+    },
+    "Toca un banco para ver adónde va cada cuenta. Los cambios se hacen con sesión iniciada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a bank to see where each account goes. Changes require signing in."
+          }
+        }
+      }
+    },
+    "Todavía no entra en tus libros. Elige si la traes y adónde va." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn’t in your books yet. Choose whether to bring it in and where it goes."
+          }
+        }
+      }
+    },
+    "Todo lo de Chirogra, y los movimientos de tu banco llegan solos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything in Chirogra, plus your bank transactions arrive on their own."
           }
         }
       }
@@ -29176,6 +31824,7 @@
       }
     },
     "Total %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29517,12 +32166,88 @@
         }
       }
     },
+    "Trae desde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imports from"
+          }
+        }
+      }
+    },
+    "Trae movimientos desde el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imports transactions from %@"
+          }
+        }
+      }
+    },
     "Trae tu banco" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bring in your bank"
+          }
+        }
+      }
+    },
+    "Traer desde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from"
+          }
+        }
+      }
+    },
+    "Traer desde antes del %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import from before %@"
+          }
+        }
+      }
+    },
+    "Traes %lld cuentas nuevas a tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re bringing %lld new accounts into your books."
+          }
+        }
+      }
+    },
+    "Traes %lld de %lld cuentas a tus libros." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Traes %1$lld de %2$lld cuentas a tus libros."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re bringing %lld of %lld accounts into your books."
+          }
+        }
+      }
+    },
+    "Traes 1 cuenta nueva a tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re bringing 1 new account into your books."
           }
         }
       }
@@ -29584,6 +32309,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transfer between accounts"
+          }
+        }
+      }
+    },
+    "Trayendo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing in"
+          }
+        }
+      }
+    },
+    "Trayendo el historial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing in history"
+          }
+        }
+      }
+    },
+    "Trayendo el historial…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing in history…"
+          }
+        }
+      }
+    },
+    "Trayendo movimientos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing in transactions"
+          }
+        }
+      }
+    },
+    "Trayendo tus movimientos…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bringing in your transactions…"
           }
         }
       }
@@ -29659,6 +32434,16 @@
         }
       }
     },
+    "Tu contraseña no pasa por Chirogra" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password never goes through Chirogra"
+          }
+        }
+      }
+    },
     "Tu iCloud está lleno" : {
       "localizations" : {
         "en" : {
@@ -29685,6 +32470,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your month in numbers"
+          }
+        }
+      }
+    },
+    "Tu plan actual" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your current plan"
+          }
+        }
+      }
+    },
+    "Tu plan con banco terminó. Lo que ya llegó se queda en tus libros; lo nuevo no llega. Puedes seguir importando CSV u OFX." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plan with bank ended. What already arrived stays in your books; new transactions don’t arrive. You can keep importing CSV or OFX."
           }
         }
       }
@@ -29809,12 +32614,32 @@
         }
       }
     },
+    "Tu suscripción venció" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription expired"
+          }
+        }
+      }
+    },
     "Tus %lld clientes están al día" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "All %lld of your clients are up to date"
+          }
+        }
+      }
+    },
+    "Tus %lld días de uso libre terminaron" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %lld days of free use are over"
           }
         }
       }
@@ -29835,6 +32660,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your entries are marked and can be filtered."
+          }
+        }
+      }
+    },
+    "Tus bancos están en pausa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your banks are paused"
+          }
+        }
+      }
+    },
+    "Tus bancos se desconectan el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your banks disconnect on %@"
+          }
+        }
+      }
+    },
+    "Tus bancos se desconectaron" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your banks were disconnected"
+          }
+        }
+      }
+    },
+    "Tus bancos se desconectaron el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your banks were disconnected on %@"
           }
         }
       }
@@ -30032,6 +32897,16 @@
         }
       }
     },
+    "Tus libros completos. El banco entra importando un archivo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your complete books. Your bank comes in by importing a file."
+          }
+        }
+      }
+    },
     "Tus libros cuadran con el extracto al %@. Lo conciliado queda marcado y la app avisará si algo lo cambia." : {
       "localizations" : {
         "en" : {
@@ -30058,6 +32933,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your books are read-only: you can view and export them, but not ask or record with the assistant."
+          }
+        }
+      }
+    },
+    "Tus libros están en solo lectura: puedes verlos y exportarlos, pero no registrar nada nuevo. Elige un plan para seguir." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your books are read-only: you can view and export them, but not record anything new. Choose a plan to continue."
+          }
+        }
+      }
+    },
+    "Tus libros funcionan sin conexión. Los bancos se actualizan solos cuando vuelva internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your books work offline. Banks update on their own when the internet comes back."
           }
         }
       }
@@ -30144,6 +33039,16 @@
         }
       }
     },
+    "Tus libros y el banco coinciden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your books and the bank match"
+          }
+        }
+      }
+    },
     "Tus libros, protegidos" : {
       "localizations" : {
         "en" : {
@@ -30160,6 +33065,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your checks are saved as you go: you can leave and continue later."
+          }
+        }
+      }
+    },
+    "Tus movimientos llegan igual, por iCloud. Para actualizar, volver a entrar o cambiar adónde va cada cuenta desde este %@, inicia sesión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your transactions still arrive, through iCloud. Sign in to update, reconnect or change where each account goes from this %@."
+          }
+        }
+      }
+    },
+    "Tus movimientos llegan solos a «Por revisar». Antes de seguir, esto es lo que hace Chirogra y lo que no." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your transactions arrive on their own in “To Review”. Before you continue, here’s what Chirogra does and doesn’t do."
           }
         }
       }
@@ -30230,6 +33155,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Title"
+          }
+        }
+      }
+    },
+    "Usa el mismo Apple ID con el que conectaste el banco. Tus movimientos ya llegan por iCloud; esto no cambia tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the same Apple ID you connected the bank with. Your transactions already arrive through iCloud; this doesn’t change your books."
           }
         }
       }
@@ -30405,7 +33340,6 @@
       }
     },
     "Una regla categoriza sola los movimientos que se parecen: «si la descripción contiene UBER → Transporte»." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30601,6 +33535,16 @@
         }
       }
     },
+    "Va a" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goes to"
+          }
+        }
+      }
+    },
     "Vacío" : {
       "localizations" : {
         "en" : {
@@ -30762,7 +33706,6 @@
       }
     },
     "Vence esta semana" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31158,6 +34101,16 @@
         }
       }
     },
+    "Ver en Banca" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View in Banking"
+          }
+        }
+      }
+    },
     "Ver Por cobrar" : {
       "localizations" : {
         "en" : {
@@ -31419,6 +34372,16 @@
         }
       }
     },
+    "Ves lo último que llegó" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re seeing the latest that arrived"
+          }
+        }
+      }
+    },
     "Viene de notas de crédito que superaron lo que debía. Para usarlo en una factura, abre la factura pendiente y elige «Aplicar saldo a favor»." : {
       "localizations" : {
         "en" : {
@@ -31535,6 +34498,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preview · Invoice %@"
+          }
+        }
+      }
+    },
+    "Volver a entrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In Again"
           }
         }
       }
@@ -31736,6 +34709,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There's already an active account with number %@."
+          }
+        }
+      }
+    },
+    "Ya tienes %lld bancos conectados" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You already have %lld connected banks"
+          }
+        }
+      }
+    },
+    "Ya tienes conectados todos los bancos que admite tu plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve already connected all the banks your plan allows."
           }
         }
       }
@@ -32476,11 +35469,19 @@
       }
     },
     "tab.estimatedTax" : {
+      "comment" : "Pestaña del iPhone: impuestos estimados",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Est. Tax"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Estimados"
           }
         }
       }
@@ -32737,6 +35738,16 @@
         }
       }
     },
+    "¿Borrar tu cuenta de Chirogra?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete your Chirogra account?"
+          }
+        }
+      }
+    },
     "¿Borrar «%@» y todos sus libros?" : {
       "localizations" : {
         "en" : {
@@ -32889,6 +35900,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discard changes?"
+          }
+        }
+      }
+    },
+    "¿Desconectar %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect %@?"
           }
         }
       }
@@ -34346,6 +37367,7 @@
       }
     },
     "Cobro anulado de %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

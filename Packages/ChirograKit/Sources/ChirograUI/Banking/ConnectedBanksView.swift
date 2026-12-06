@@ -457,7 +457,7 @@ enum BankText {
         case .busy: String(localized: "Otro aparato está trayendo los movimientos; llegarán por iCloud.")
         case .needsLogin: String(localized: "El banco pide que vuelvas a entrar.")
         case .notFound: String(localized: "Este banco ya no está conectado.")
-        case .disabled: String(localized: "El banco no está disponible ahora. Inténtalo más tarde.")
+        case .disabled: String(localized: "La conexión con bancos de Chirogra no está disponible ahora. Inténtalo más tarde.")
         case .plaid: String(localized: "El banco no respondió. Inténtalo más tarde.")
         case .turnExpired, .server, nil: String(localized: "No se pudo hablar con el servidor de Chirogra.")
         }
