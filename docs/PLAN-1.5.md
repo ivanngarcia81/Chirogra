@@ -3,7 +3,7 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
-## Dónde va (6-dic, mediodía): la forma propia del Mac (canvas `MacBanca`, `MacBancos`, `MacHoja`, `MacCuenta`)
+## Dónde va (6-dic, mediodía): BUILD 77 SUBIDO (iOS y Mac) con la forma propia del Mac (canvas `MacBanca`, `MacBancos`, `MacHoja`, `MacCuenta`)
 
 - **Banca › Cuentas:** sin movimiento elegido, el inspector enseña la cuenta de la tarjeta elegida
   (`BankAccountInspector`): saldo en libros, «Saldo según el banco» con su estado, la diferencia explicada (la misma
