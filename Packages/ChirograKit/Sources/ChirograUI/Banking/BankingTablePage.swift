@@ -58,8 +58,14 @@ struct BankingTablePage: View {
             addTitle: String(localized: "Nuevo movimiento"), onAdd: { choosingMovement = true },
             onOpen: { openedEntry = $0.entry },
             empty: empty(shown: shown, rows: rows, month: month),
-            inspectorTitle: { _ in String(localized: "Movimiento") },
-            inspectorPlaceholder: String(localized: "Selecciona un movimiento para ver sus detalles.")
+            inspectorTitle: { $0 == nil ? (account?.maskedName ?? String(localized: "Movimiento")) : String(localized: "Movimiento") },
+            inspectorPlaceholder: String(localized: "Selecciona un movimiento para ver sus detalles."),
+            // 1.5 (canvas `MacBanca`): sin movimiento elegido, la cuenta de la tarjeta elegida.
+            emptyInspector: account.map { account in
+                AnyView(BankAccountInspector(account: account, cashBalance: ledger.cashBalance(of: account),
+                                             connect: { connecting = true },
+                                             manageBanks: { openSidebarItem?(.banking(.connected)) }))
+            }
         ) {
             TableColumn("Fecha", value: \.order) { movement in
                 MacCellText(text: movement.date.dayMonth)
@@ -108,8 +114,9 @@ struct BankingTablePage: View {
                 }
                 BankAccountCards(accounts: shown, balance: { ledger.cashBalance(of: $0) }, selection: account?.id,
                                  connection: { account in
-                                     feeds.first { $0.accountID == account.id }
-                                         .flatMap { feed in connections.first { $0.id == feed.connectionID } }
+                                     feeds.first { $0.accountID == account.id }.flatMap { feed in
+                                         connections.first { $0.id == feed.connectionID }.map { ($0, feed) }
+                                     }
                                  }) { picked in
                     accountID = picked
                     selection = nil
@@ -363,8 +370,9 @@ private struct BankAccountCards: View {
     let accounts: [Account]
     let balance: (Account) -> Int64
     let selection: UUID?
-    /// 1.5: el banco conectado de cada cuenta (su logo y «● Al día · hace 5 min» en la tarjeta).
-    var connection: (Account) -> BankConnection? = { _ in nil }
+    /// 1.5: el banco conectado de cada cuenta y su cuenta del banco (el logo, «Saldo en libros · según el banco $X» y
+    /// «● Al día · hace 5 min» en la tarjeta, canvas `MacBanca`).
+    var connection: (Account) -> (BankConnection, BankFeed)? = { _ in nil }
     let pick: (UUID) -> Void
     @State private var sync = BankFeedSync.shared
 
@@ -383,7 +391,8 @@ private struct BankAccountCards: View {
         let amount = balance(account).money
         return Button { pick(account.id) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                let bank = connection(account)
+                let linked = connection(account)
+                let bank = linked?.0
                 HStack(spacing: 8) {
                     if let bank {
                         BankLogo(connection: bank, size: 22)
@@ -399,7 +408,18 @@ private struct BankAccountCards: View {
                 Text(amount).font(.amount(24)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.top, 4)
                 if let bank {
+                    if let current = linked?.1.currentBalance {
+                        // Lo que se debe en la tarjeta, en negativo como su saldo en libros.
+                        let bankCash = account.type == .liability ? -current : current
+                        // Entera si cabe; si no, sin «Saldo en libros» (ya lo dice el título de las tarjetas).
+                        ViewThatFits(in: .horizontal) {
+                            Text("Saldo en libros · según el banco \(bankCash.money)")
+                            Text("Según el banco \(bankCash.money)")
+                        }
+                        .font(.subheadline).foregroundStyle(Palette.ink2).lineLimit(1)
+                    }
                     BankStateLine(state: sync.liveState(of: bank), bankName: nil)
+                        .padding(.top, 1)
                 } else {
                     Text("Saldo en libros · \(account.code)").font(.subheadline).foregroundStyle(Palette.ink2).lineLimit(1)
                 }

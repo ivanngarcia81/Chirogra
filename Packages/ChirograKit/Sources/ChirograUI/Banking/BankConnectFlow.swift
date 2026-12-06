@@ -85,6 +85,15 @@ struct BankConnectFlow: View {
         /// «Importar CSV u OFX» desde un aviso (el banco no responde, falló el servidor): mientras tanto, un archivo.
         case importFile
 
+        /// Mac: «Cancelar» en la fila de botones (antes de conectar y al elegir las cuentas). En los demás, el paso trae su
+        /// propia salida («Ahora no», «Más tarde», «Seguir en Banca»).
+        var cancelsInFooter: Bool {
+            switch self {
+            case .explain, .plans, .browser, .accounts, .newAccounts: true
+            default: false
+            }
+        }
+
         /// Media hoja en el iPhone (canvas: Apple y los avisos empiezan a media pantalla).
         var isCompact: Bool {
             switch self {
@@ -101,13 +110,21 @@ struct BankConnectFlow: View {
                 // En la hoja del Mac no hay barra arriba: sin esto, el icono tocaba el borde.
                 .safeAreaPadding(.top, 20)
                 #endif
+                #if os(macOS)
+                // Mac (canvas `MacHoja`): «Cancelar» va en la fila de botones de abajo, junto a la acción, en los pasos
+                // donde cancelar tiene sentido; Esc cierra la hoja siempre.
+                .environment(\.bankSheetCancel, step.cancelsInFooter ? { close() } : nil)
+                .onExitCommand { close() }
+                #endif
                 .toolbar {
+                    #if os(iOS)
                     // Importar trae sus propios botones.
                     if step != .importFile {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancelar", systemImage: "xmark") { close() }.headerButton()
                         }
                     }
+                    #endif
                     if step == .plans {
                         ToolbarItem(placement: .principal) { Text("Planes").font(.headline) }
                     }
@@ -117,7 +134,9 @@ struct BankConnectFlow: View {
         #if os(iOS)
         .presentationDetents(step.isCompact ? [.medium] : [.large])
         #else
-        .frame(minWidth: 460, idealWidth: 520, minHeight: step.isCompact ? 360 : 560, idealHeight: step.isCompact ? 380 : 680)
+        // «Conecta tu banco» a la medida de lo que dice (canvas `MacHoja`): con 560 sobraba media hoja.
+        .frame(minWidth: 460, idealWidth: 520, minHeight: step.isCompact ? 360 : step == .explain ? 480 : 560,
+               idealHeight: step.isCompact ? 380 : step == .explain ? 490 : 680)
         #endif
         .interactiveDismissDisabled(working)
         .plaidLink($plaidRequest) { publicToken in
@@ -396,7 +415,39 @@ struct BankSheetFooter<Secondary: View>: View {
     let action: () -> Void
     @ViewBuilder var secondary: Secondary
 
+    #if os(macOS)
+    @Environment(\.bankSheetCancel) private var cancel
+    #endif
+
     var body: some View {
+        #if os(macOS)
+        // Mac (canvas `MacHoja`): la nota a la izquierda y los botones en fila a la derecha, con Retorno en el principal.
+        HStack(spacing: 8) {
+            if let note {
+                Text(note).font(.subheadline).foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            secondary
+            if let cancel {
+                Button("Cancelar", action: cancel)
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                    .keyboardShortcut(.cancelAction)
+            }
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    if working { ProgressView().controlSize(.small) }
+                    Text(title)
+                }
+            }
+            .buttonStyle(.primaryCompact)
+            .keyboardShortcut(.defaultAction)
+            .disabled(working || disabled)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .background(Palette.background)
+        #else
         VStack(spacing: 10) {
             if let note {
                 Text(note).font(.footnote).foregroundStyle(Palette.ink2).multilineTextAlignment(.center)
@@ -416,7 +467,13 @@ struct BankSheetFooter<Secondary: View>: View {
         .padding(.bottom, 8)
         .padding(.top, 8)
         .background(Palette.background)
+        #endif
     }
+}
+
+extension EnvironmentValues {
+    /// Mac: cerrar la hoja de conectar desde la fila de botones (`BankSheetFooter`); `nil` en los pasos sin «Cancelar».
+    @Entry var bankSheetCancel: (() -> Void)? = nil
 }
 
 extension BankSheetFooter where Secondary == EmptyView {
@@ -431,10 +488,15 @@ struct BankSheetLink: View {
     let action: () -> Void
 
     var body: some View {
+        #if os(macOS)
+        Button(title, action: action)
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        #else
         Button(title, action: action)
             .buttonStyle(.plain)
             .foregroundStyle(Palette.brand)
             .frame(minHeight: Metrics.target)
+        #endif
     }
 }
 
@@ -496,6 +558,20 @@ private struct BankExplainStep: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                #if os(macOS)
+                // Mac (canvas `MacHoja`): el icono a la izquierda del título.
+                HStack(alignment: .top, spacing: 14) {
+                    BankSheetTile(systemImage: "link")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Conecta tu banco").font(.title3.bold()).foregroundStyle(Palette.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Tus movimientos llegan solos a «Por revisar». Antes de seguir, esto es lo que hace Chirogra y lo que no.")
+                            .foregroundStyle(Palette.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 20)
+                #else
                 VStack(alignment: .leading, spacing: 6) {
                     BankSheetTile(systemImage: "link").padding(.bottom, 6)
                     Text("Conecta tu banco").font(.title.bold()).foregroundStyle(Palette.ink)
@@ -504,6 +580,7 @@ private struct BankExplainStep: View {
                         .font(.subheadline).foregroundStyle(Palette.ink2)
                 }
                 .padding(.horizontal, 24)
+                #endif
 
                 VStack(alignment: .leading, spacing: 0) {
                     point("eye", "Solo lectura", "Chirogra ve tus movimientos y tu saldo. No mueve dinero ni paga nada.", first: true)
@@ -635,6 +712,7 @@ private struct BankBrowserStep: View {
     let url: URL?
     let onFinished: (BankServer.BrowserState) -> Void
     @State private var problem: String?
+    @Environment(\.bankSheetCancel) private var cancel
 
     var body: some View {
         VStack(spacing: 10) {
@@ -644,9 +722,20 @@ private struct BankBrowserStep: View {
             Text("Se abrió la ventana de Plaid en tu navegador. Cuando termines allí, vuelve aquí: Chirogra sigue solo.")
                 .font(.body).foregroundStyle(Palette.ink2)
             if let problem { Text(problem).font(.footnote).foregroundStyle(Palette.warning) }
-            if let url {
-                Button("Abrir otra vez") { open(url) }.buttonStyle(.plain).foregroundStyle(Palette.brand).padding(.top, 4)
+            // Canvas `MacHoja` (esperando): «Cancelar» y «Abrir otra vez», centrados.
+            HStack(spacing: 8) {
+                if let cancel {
+                    Button("Cancelar", action: cancel)
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                        .keyboardShortcut(.cancelAction)
+                }
+                if let url {
+                    Button { open(url) } label: { Label("Abrir otra vez", systemImage: "arrow.up.forward.app") }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                        .fontWeight(.semibold)
+                }
             }
+            .padding(.top, 8)
             Spacer(minLength: 0)
         }
         .multilineTextAlignment(.center)

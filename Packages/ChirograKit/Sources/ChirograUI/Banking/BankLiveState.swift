@@ -681,16 +681,7 @@ struct BankBalanceSections: View {
     @CompanyQuery(filter: #Predicate<JournalEntry> { $0.sourceRaw == "opening" }) private var openings: [JournalEntry]
     @State private var sync = BankFeedSync.shared
 
-    /// Lo que dice el banco frente a los libros y cuánto de eso explica «Por revisar».
-    private struct Gap {
-        let difference: Int64
-        let pending: [BankTransaction]
-        /// Lo que cambiaría el saldo en libros si se aceptara lo pendiente.
-        let pendingEffect: Int64
-        var explained: Bool { !pending.isEmpty && pendingEffect == difference }
-        /// Lo que «Por revisar» no explica.
-        var rest: Int64 { difference - pendingEffect }
-    }
+    private typealias Gap = BankBalanceGap
 
     var body: some View {
         let feed = feeds.first { $0.accountID == account.id }
@@ -724,10 +715,7 @@ struct BankBalanceSections: View {
     private var liability: Bool { account.type == .liability }
 
     private func gap(bank: Int64) -> Gap {
-        let mine = pending.filter { $0.accountID == account.id }
-        // Lo que falta en los libros: en la tarjeta (pasivo) un cargo resta en el banco y suma a lo que se debe.
-        let effect = mine.reduce(Int64(0)) { $0 + (liability ? -$1.amount : $1.amount) }
-        return Gap(difference: bank - booksBalance, pending: mine, pendingEffect: effect)
+        Gap(account: account, booksBalance: booksBalance, bank: bank, pending: pending)
     }
 
     @ViewBuilder
@@ -751,7 +739,7 @@ struct BankBalanceSections: View {
         } else {
             LabeledContent("Diferencia", value: Money(minorUnits: abs(gap.difference)).formatted()).monospacedDigit()
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: explanation(gap, from: feed.importFrom))
+                Text(verbatim: gap.explanation(from: feed.importFrom))
                     .font(.subheadline).foregroundStyle(Palette.ink2)
                 if !gap.pending.isEmpty {
                     NavigationLink {
@@ -764,40 +752,6 @@ struct BankBalanceSections: View {
                 }
             }
         }
-    }
-
-    private func explanation(_ gap: Gap, from: Date) -> String {
-        let amount = Money(minorUnits: abs(gap.difference)).formatted()
-        let lead: String = switch (liability, gap.difference > 0) {
-        case (false, true): String(localized: "El banco tiene \(amount) más que tus libros.")
-        case (false, false): String(localized: "El banco tiene \(amount) menos que tus libros.")
-        case (true, true): String(localized: "Según el banco debes \(amount) más que en tus libros.")
-        case (true, false): String(localized: "Según el banco debes \(amount) menos que en tus libros.")
-        }
-        let count = gap.pending.count
-        if gap.explained {
-            // En la tarjeta, «los 2 cargos de esta tarjeta» si todo lo pendiente son cargos.
-            let charges = liability && gap.pending.allSatisfy { $0.amount < 0 }
-            let tail: String = switch (liability, charges, count == 1) {
-            case (true, true, true): String(localized: "Coincide con el cargo de esta tarjeta que sigue en «Por revisar».")
-            case (true, true, false): String(localized: "Coincide con los \(count) cargos de esta tarjeta que siguen en «Por revisar».")
-            case (true, false, true): String(localized: "Coincide con el movimiento de esta tarjeta que sigue en «Por revisar».")
-            case (true, false, false): String(localized: "Coincide con los \(count) movimientos de esta tarjeta que siguen en «Por revisar».")
-            case (false, _, true): String(localized: "Coincide con el movimiento de esta cuenta que sigue en «Por revisar».")
-            case (false, _, false): String(localized: "Coincide con los \(count) movimientos de esta cuenta que siguen en «Por revisar».")
-            }
-            return lead + " " + tail
-        }
-        let since = from.dayMonth
-        let rest = Money(minorUnits: abs(gap.rest)).formatted()
-        if count > 0 {
-            let part = Money(minorUnits: abs(gap.pendingEffect)).formatted()
-            let pendingText = count == 1
-                ? String(localized: "\(part) son 1 movimiento que sigue en «Por revisar».")
-                : String(localized: "\(part) son los \(count) movimientos que siguen en «Por revisar».")
-            return lead + " " + pendingText + " " + String(localized: "Los otros \(rest) no están ahí: suelen ser movimientos anteriores al \(since), la fecha desde la que se trae este banco, o un saldo inicial distinto.")
-        }
-        return lead + " " + String(localized: "No está en «Por revisar»: suele ser algo anterior al \(since), la fecha desde la que se trae este banco, o un saldo inicial distinto.")
     }
 
     /// «Cómo encontrar los $230.00 que faltan» (canvas `FichaNoCuadra`): conciliar el mes, traer desde antes y el saldo
@@ -839,6 +793,66 @@ struct BankBalanceSections: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Lo que dice el banco frente a los libros de una cuenta conectada y cuánto de eso explica «Por revisar». Lo usan la
+/// ficha de la cuenta (`BankBalanceSections`) y el inspector de la cuenta del Mac (`BankAccountInspector`).
+struct BankBalanceGap {
+    /// Banco − libros, con el signo de la cuenta (en la tarjeta, lo que se debe).
+    let difference: Int64
+    /// Lo de esta cuenta que sigue en «Por revisar».
+    let pending: [BankTransaction]
+    /// Lo que cambiaría el saldo en libros si se aceptara lo pendiente.
+    let pendingEffect: Int64
+    let liability: Bool
+    var explained: Bool { !pending.isEmpty && pendingEffect == difference }
+    /// Lo que «Por revisar» no explica.
+    var rest: Int64 { difference - pendingEffect }
+
+    /// `booksBalance` y `bank` con el signo de la cuenta (lo que se debe, en positivo, en la tarjeta); `pending`, todo lo
+    /// que sigue por revisar (aquí se queda con lo de esta cuenta).
+    init(account: Account, booksBalance: Int64, bank: Int64, pending all: [BankTransaction]) {
+        liability = account.type == .liability
+        pending = all.filter { $0.accountID == account.id }
+        // Lo que falta en los libros: en la tarjeta (pasivo) un cargo resta en el banco y suma a lo que se debe.
+        let liability = liability
+        pendingEffect = pending.reduce(Int64(0)) { $0 + (liability ? -$1.amount : $1.amount) }
+        difference = bank - booksBalance
+    }
+
+    func explanation(from: Date) -> String {
+        let amount = Money(minorUnits: abs(difference)).formatted()
+        let lead: String = switch (liability, difference > 0) {
+        case (false, true): String(localized: "El banco tiene \(amount) más que tus libros.")
+        case (false, false): String(localized: "El banco tiene \(amount) menos que tus libros.")
+        case (true, true): String(localized: "Según el banco debes \(amount) más que en tus libros.")
+        case (true, false): String(localized: "Según el banco debes \(amount) menos que en tus libros.")
+        }
+        let count = pending.count
+        if explained {
+            // En la tarjeta, «los 2 cargos de esta tarjeta» si todo lo pendiente son cargos.
+            let charges = liability && pending.allSatisfy { $0.amount < 0 }
+            let tail: String = switch (liability, charges, count == 1) {
+            case (true, true, true): String(localized: "Coincide con el cargo de esta tarjeta que sigue en «Por revisar».")
+            case (true, true, false): String(localized: "Coincide con los \(count) cargos de esta tarjeta que siguen en «Por revisar».")
+            case (true, false, true): String(localized: "Coincide con el movimiento de esta tarjeta que sigue en «Por revisar».")
+            case (true, false, false): String(localized: "Coincide con los \(count) movimientos de esta tarjeta que siguen en «Por revisar».")
+            case (false, _, true): String(localized: "Coincide con el movimiento de esta cuenta que sigue en «Por revisar».")
+            case (false, _, false): String(localized: "Coincide con los \(count) movimientos de esta cuenta que siguen en «Por revisar».")
+            }
+            return lead + " " + tail
+        }
+        let since = from.dayMonth
+        let restText = Money(minorUnits: abs(rest)).formatted()
+        if count > 0 {
+            let part = Money(minorUnits: abs(pendingEffect)).formatted()
+            let pendingText = count == 1
+                ? String(localized: "\(part) son 1 movimiento que sigue en «Por revisar».")
+                : String(localized: "\(part) son los \(count) movimientos que siguen en «Por revisar».")
+            return lead + " " + pendingText + " " + String(localized: "Los otros \(restText) no están ahí: suelen ser movimientos anteriores al \(since), la fecha desde la que se trae este banco, o un saldo inicial distinto.")
+        }
+        return lead + " " + String(localized: "No está en «Por revisar»: suele ser algo anterior al \(since), la fecha desde la que se trae este banco, o un saldo inicial distinto.")
     }
 }
 

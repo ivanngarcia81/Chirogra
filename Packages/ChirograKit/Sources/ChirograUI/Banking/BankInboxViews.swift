@@ -34,7 +34,13 @@ enum BankingPage: String, CaseIterable, Identifiable, Hashable {
         case .inbox: BankInboxScreen()
         case .rules: BankRulesView()
         case .reconcile: ReconciliationHubView()
-        case .connected: ConnectedBanksView()
+        case .connected:
+            // 1.5: en el Mac, su tabla con inspector (canvas `MacBancos`).
+            #if os(macOS)
+            MacConnectedBanksPage()
+            #else
+            ConnectedBanksView()
+            #endif
         }
     }
 }

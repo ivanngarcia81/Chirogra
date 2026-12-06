@@ -52,7 +52,6 @@
       }
     },
     "% del total acreedor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -63,7 +62,6 @@
       }
     },
     "% del total deudor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -87,7 +85,6 @@
       }
     },
     "%@ (%@) vs. %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -185,32 +182,32 @@
     },
     "%@ compartió %lld cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ compartió %2$lld cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ shared %lld new accounts. Choose where each one goes in your books and how far back to import its transactions. The ones you already import don’t change."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ compartió %2$lld cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian."
           }
         }
       }
     },
     "%@ compartió %lld cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ compartió %2$lld cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ shared %lld accounts. Choose where each one goes in your books and how far back to import its transactions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ compartió %2$lld cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos."
           }
         }
       }
@@ -262,7 +259,6 @@
       }
     },
     "%@ de pasivo + patrimonio" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -273,7 +269,6 @@
       }
     },
     "%@ de total activos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -374,7 +369,6 @@
       }
     },
     "%@ menos que en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -385,7 +379,6 @@
       }
     },
     "%@ más que en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -436,7 +429,6 @@
       }
     },
     "%@ partidas marcadas · se guardan al momento" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -498,16 +490,16 @@
     },
     "%@ son los %lld movimientos que siguen en «Por revisar»." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ son los %2$lld movimientos que siguen en «Por revisar»."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ comes from the %lld transactions still in “To Review”."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ son los %2$lld movimientos que siguen en «Por revisar»."
           }
         }
       }
@@ -553,7 +545,6 @@
       }
     },
     "%@ vs. presupuesto %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -577,7 +568,6 @@
       "shouldTranslate" : false
     },
     "%@ · %@ por pagar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -681,7 +671,6 @@
       }
     },
     "%@ · contracuenta" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -719,16 +708,16 @@
     },
     "%@ · debes %@" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · debes %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · you owe %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · debes %2$@"
           }
         }
       }
@@ -897,22 +886,21 @@
     },
     "%@ · saldo %@" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · saldo %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · balance %@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · saldo %2$@"
+          }
         }
       }
     },
     "%@ · saldos al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1043,16 +1031,16 @@
     },
     "%@ → %@" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ → %2$@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ → %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ → %2$@"
           }
         }
       }
@@ -1237,11 +1225,26 @@
         }
       }
     },
+    "%@. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@"
+          }
+        }
+      }
+    },
     "%@.csv" : {
       "shouldTranslate" : false
     },
     "%@: %@, %@: %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1253,16 +1256,16 @@
     },
     "%@: %lld corregidos y %lld quitados por el banco" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$lld corregidos y %3$lld quitados por el banco"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %lld corrected and %lld removed by the bank"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$lld corregidos y %3$lld quitados por el banco"
           }
         }
       }
@@ -1351,7 +1354,6 @@
       }
     },
     "%lld abiertas · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1819,7 +1821,6 @@
       }
     },
     "%lld de %lld asientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1831,16 +1832,48 @@
     },
     "%lld de %lld bancos" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld banks"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld de %2$lld bancos"
           }
+        }
+      }
+    },
+    "%lld de %lld bancos · sin sesión en este Mac" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de %2$lld bancos · sin sesión en este Mac"
+          }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld banks"
+            "value" : "%lld of %lld banks · not signed in on this Mac"
+          }
+        }
+      }
+    },
+    "%lld de %lld bancos · solo lectura" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de %2$lld bancos · solo lectura"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld banks · read-only"
           }
         }
       }
@@ -1857,7 +1890,6 @@
       }
     },
     "%lld de %lld clientes" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1878,7 +1910,6 @@
       }
     },
     "%lld de %lld cuentas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1889,7 +1920,6 @@
       }
     },
     "%lld de %lld estimados" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1900,7 +1930,6 @@
       }
     },
     "%lld de %lld facturas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1911,7 +1940,6 @@
       }
     },
     "%lld de %lld facturas de proveedor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1922,7 +1950,6 @@
       }
     },
     "%lld de %lld gastos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1939,7 +1966,6 @@
       }
     },
     "%lld de %lld gastos de %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1970,7 +1996,6 @@
       }
     },
     "%lld de %lld movimientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1991,7 +2016,6 @@
       }
     },
     "%lld de %lld proveedores" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2027,6 +2051,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld of 4 fields found"
+          }
+        }
+      }
+    },
+    "%lld de los %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld de los %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
           }
         }
       }
@@ -2388,7 +2428,6 @@
       }
     },
     "%lld gastos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2429,7 +2468,6 @@
       }
     },
     "%lld gastos de %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2880,7 +2918,6 @@
       }
     },
     "%lld proveedores requieren formulario 1099-NEC para %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2971,7 +3008,6 @@
       }
     },
     "%lld reglas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3524,6 +3560,16 @@
         }
       }
     },
+    "A mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
     "A quién" : {
       "localizations" : {
         "en" : {
@@ -3684,6 +3730,16 @@
         }
       }
     },
+    "Al desconectar, Chirogra deja de leer este banco. Lo ya traído se queda en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you disconnect, Chirogra stops reading this bank. What it already brought in stays in your books."
+          }
+        }
+      }
+    },
     "ANULADA" : {
       "localizations" : {
         "en" : {
@@ -3827,7 +3883,6 @@
       }
     },
     "Abre la Vista Rápida" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3838,7 +3893,6 @@
       }
     },
     "Abre la bandeja «Por revisar»" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3909,7 +3963,6 @@
       }
     },
     "Abrir asiento" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3920,7 +3973,6 @@
       }
     },
     "Abrir cliente" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3941,7 +3993,6 @@
       }
     },
     "Abrir estimado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3952,7 +4003,6 @@
       }
     },
     "Abrir factura" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3963,7 +4013,6 @@
       }
     },
     "Abrir ficha" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3974,7 +4023,6 @@
       }
     },
     "Abrir la factura" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4066,7 +4114,6 @@
       }
     },
     "Aceptados por facturar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4117,7 +4164,6 @@
       }
     },
     "Acerca del cierre" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4128,7 +4174,6 @@
       }
     },
     "Acreedora" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4345,7 +4390,6 @@
       }
     },
     "Adjuntar otro recibo…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4356,7 +4400,6 @@
       }
     },
     "Adjuntar recibo…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4753,7 +4796,6 @@
       }
     },
     "Antes" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4804,7 +4846,6 @@
       }
     },
     "Antigüedad" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5025,7 +5066,6 @@
       }
     },
     "Aplica las reglas activas a los movimientos por revisar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5036,7 +5076,6 @@
       }
     },
     "Aplicar ahora" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5218,7 +5257,6 @@
       }
     },
     "Aquí verás cada cobro, gasto y pago de esta cuenta, con su saldo. Si pusiste dinero de tu bolsillo para empezar, regístralo aquí." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5318,6 +5356,26 @@
         }
       }
     },
+    "Archivo CSV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV file"
+          }
+        }
+      }
+    },
+    "Archivo OFX" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OFX file"
+          }
+        }
+      }
+    },
     "Archivos CSV" : {
       "localizations" : {
         "en" : {
@@ -5329,7 +5387,6 @@
       }
     },
     "Arrastra la foto o el PDF del recibo a cada gasto. Paga a tus proveedores a tiempo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5962,7 +6019,6 @@
       }
     },
     "Aún no has importado movimientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6014,7 +6070,6 @@
       }
     },
     "Aún no hay movimientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6025,7 +6080,6 @@
       }
     },
     "Aún no hay tasas de impuesto. Añade una con «+» bajo la tabla." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6145,6 +6199,16 @@
         }
       }
     },
+    "Bajar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Down"
+          }
+        }
+      }
+    },
     "Banco conectado" : {
       "localizations" : {
         "en" : {
@@ -6157,16 +6221,16 @@
     },
     "Banco conectado: %@ (%lld cuentas)" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Banco conectado: %1$@ (%2$lld cuentas)"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bank connected: %@ (%lld accounts)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Banco conectado: %1$@ (%2$lld cuentas)"
           }
         }
       }
@@ -6177,6 +6241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bank disconnected: %@"
+          }
+        }
+      }
+    },
+    "Banco o cuenta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank or account"
           }
         }
       }
@@ -6203,32 +6277,32 @@
     },
     "Bancos conectados · %lld de %lld" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bancos conectados · %1$lld de %2$lld"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected Banks · %lld of %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bancos conectados · %1$lld de %2$lld"
           }
         }
       }
     },
     "Bancos conectados · %lld de %lld · tope del plan" : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bancos conectados · %1$lld de %2$lld · tope del plan"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected Banks · %lld of %lld · plan limit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bancos conectados · %1$lld de %2$lld · tope del plan"
           }
         }
       }
@@ -6264,7 +6338,6 @@
       }
     },
     "Baja el extracto de tu banco en CSV u OFX y arrástralo aquí: verás cada movimiento con lo que la app propone para registrarlo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6328,7 +6401,6 @@
       }
     },
     "Banca · %lld activas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -6369,7 +6441,6 @@
       }
     },
     "Banca · %lld cuentas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -6410,7 +6481,6 @@
       }
     },
     "Banca · %lld por revisar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6451,7 +6521,6 @@
       }
     },
     "Base" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6532,7 +6601,6 @@
       }
     },
     "Bloquea los meses ya revisados para que nadie los cambie por error" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6731,6 +6799,16 @@
         }
       }
     },
+    "Borrar la cuenta…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Account…"
+          }
+        }
+      }
+    },
     "Borrar nota" : {
       "localizations" : {
         "en" : {
@@ -6902,7 +6980,6 @@
       }
     },
     "Buscar gastos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6924,7 +7001,6 @@
       }
     },
     "Bájalo de la web de tu banco («Descargar movimientos» o «Exportar») o arrástralo aquí. Los movimientos que ya importaste no se repiten." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7210,6 +7286,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connect Bank"
+          }
+        }
+      }
+    },
+    "Conectar banco…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Bank…"
           }
         }
       }
@@ -7665,7 +7751,6 @@
       }
     },
     "Cambiar pago…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7676,7 +7761,6 @@
       }
     },
     "Cambiar varios gastos de una categoría a otra" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8148,7 +8232,6 @@
       }
     },
     "Cerrar un periodo impide crear, editar o borrar transacciones con fecha igual o anterior a la fecha de cierre. Solo se puede reabrir el último periodo cerrado." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8529,7 +8612,6 @@
       }
     },
     "Cliente · saldo abierto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8581,7 +8663,6 @@
       }
     },
     "Cobrado en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8902,7 +8983,6 @@
       }
     },
     "Componente" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8923,7 +9003,6 @@
       }
     },
     "Composición del balance" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9166,7 +9245,6 @@
       }
     },
     "Concepto, número, cuenta o monto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9337,7 +9415,6 @@
       }
     },
     "Conciliar…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9438,7 +9515,6 @@
       }
     },
     "Contabilidad · %lld asientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9490,7 +9566,6 @@
       }
     },
     "Contabilizado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9531,7 +9606,6 @@
       }
     },
     "Contiene" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9673,7 +9747,6 @@
       }
     },
     "Convertidos en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9704,7 +9777,6 @@
       }
     },
     "Convertir en factura…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10091,7 +10163,6 @@
       }
     },
     "Crear regla…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10292,7 +10363,6 @@
       }
     },
     "Cuenta %@ · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10373,7 +10443,6 @@
       }
     },
     "Cuenta del sistema: Chirogra la usa al contabilizar los documentos y no se puede archivar." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10713,6 +10782,16 @@
         }
       }
     },
+    "Desconectar…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect…"
+          }
+        }
+      }
+    },
     "DESCRIPCIÓN" : {
       "localizations" : {
         "en" : {
@@ -10774,7 +10853,6 @@
       }
     },
     "De los ingresos totales" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10815,7 +10893,6 @@
       }
     },
     "Declaración" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10826,7 +10903,6 @@
       }
     },
     "Declaración %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10887,7 +10963,6 @@
       }
     },
     "Deducible %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10948,7 +11023,6 @@
       }
     },
     "Del banco" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10969,7 +11043,6 @@
       }
     },
     "Del total abierto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11130,7 +11203,6 @@
       }
     },
     "Descripción, cuenta o monto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11192,16 +11264,16 @@
     },
     "Desde el %@ no llega nada nuevo de %@. Entra otra vez y se pone al día sola." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Desde el %1$@ no llega nada nuevo de %2$@. Entra otra vez y se pone al día sola."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Since %@, nothing new has arrived from %@. Sign in again and it catches up on its own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Desde el %1$@ no llega nada nuevo de %2$@. Entra otra vez y se pone al día sola."
           }
         }
       }
@@ -11318,7 +11390,6 @@
       }
     },
     "Desprogramar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11379,7 +11450,6 @@
       }
     },
     "Deudora" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11841,6 +11911,16 @@
         }
       }
     },
+    "Elegir otras cuentas…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Other Accounts…"
+          }
+        }
+      }
+    },
     "Elige cómo. Puedes cambiar de idea después: las tres formas conviven." : {
       "localizations" : {
         "en" : {
@@ -11987,6 +12067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the Balance Manually"
+          }
+        }
+      }
+    },
+    "Esta cuenta entra por archivo. El último que importaste llega al %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account comes in by file. The last one you imported goes through %@."
           }
         }
       }
@@ -12182,7 +12272,6 @@
       }
     },
     "Editar factura…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12869,7 +12958,6 @@
       }
     },
     "El reporte no tiene movimientos todavía." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12890,7 +12978,6 @@
       }
     },
     "El saldo coincide con la naturaleza de la cuenta." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12911,7 +12998,6 @@
       }
     },
     "El saldo es contrario a la naturaleza de la cuenta: puede ser una contracuenta (como la depreciación acumulada) o un registro por revisar." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13152,7 +13238,6 @@
       }
     },
     "Elige otro mes o registra un gasto nuevo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13213,7 +13298,6 @@
       }
     },
     "Elige un cliente para ver lo que tiene pendiente." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13354,7 +13438,6 @@
       }
     },
     "Elige una cuenta para ver todos sus periodos." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13516,7 +13599,6 @@
       }
     },
     "Emparejado con el banco" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13727,7 +13809,6 @@
       }
     },
     "En Ajustes del Sistema › General › Idioma y región, en «Aplicaciones» pulsa «+», elige Chirogra y el idioma, y vuelve a abrir Chirogra." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13798,7 +13879,6 @@
       }
     },
     "En inglés" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13819,7 +13899,6 @@
       }
     },
     "En pago en lote" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13900,7 +13979,6 @@
       }
     },
     "Entra dinero" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14033,7 +14111,6 @@
       }
     },
     "Enviar estimado…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14054,7 +14131,6 @@
       }
     },
     "Enviar factura…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14085,7 +14161,6 @@
       }
     },
     "Enviar recordatorio…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14514,7 +14589,6 @@
       }
     },
     "Estado de destino" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14576,7 +14650,6 @@
       }
     },
     "Estado del pago" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14727,7 +14800,6 @@
       }
     },
     "Este proveedor no se reporta en el formulario 1099-NEC." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14928,7 +15000,6 @@
       }
     },
     "Excluida del formulario" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15330,7 +15401,6 @@
       }
     },
     "Factura de proveedor %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15478,7 +15548,6 @@
       }
     },
     "Facturas abiertas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16033,7 +16102,6 @@
       }
     },
     "Filtrar por tipo" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16055,7 +16123,6 @@
       }
     },
     "Filtrar proveedores" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16127,7 +16194,6 @@
       }
     },
     "Formulario" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16456,7 +16522,6 @@
       }
     },
     "Gastos de %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16573,7 +16638,6 @@
       }
     },
     "Gastos y facturas que se repiten" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16599,6 +16663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manage Banks"
+          }
+        }
+      }
+    },
+    "Gestionar bancos…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Banks…"
           }
         }
       }
@@ -16654,7 +16728,6 @@
       }
     },
     "Grupo" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16685,7 +16758,6 @@
       }
     },
     "Guarda el recibo: el IRS pide conservarlo. Puedes soltar aquí una foto o un PDF." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16706,7 +16778,6 @@
       }
     },
     "Guardado en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16747,7 +16818,6 @@
       }
     },
     "Guardar ZIP…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16778,7 +16848,6 @@
       }
     },
     "Guardar carpeta…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16939,7 +17008,6 @@
       }
     },
     "Haz clic en una fila del reporte para ver su detalle aquí." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17071,7 +17139,6 @@
       }
     },
     "Hola, %@: te recordamos que tienes %@ pendiente de pago. ¡Gracias!" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17082,7 +17149,6 @@
       }
     },
     "Hola, %@: tienes %@ vencido con nosotros. ¿Nos ayudas con el pago? ¡Gracias!" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17114,16 +17180,16 @@
     },
     "Hoy no se cobra nada. Desde el %@, %@ al mes por %@; se renueva sola. Cancela antes, cuando quieras, en los ajustes de tu Apple ID." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Hoy no se cobra nada. Desde el %1$@, %2$@ al mes por %3$@; se renueva sola. Cancela antes, cuando quieras, en los ajustes de tu Apple ID."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing is charged today. Starting %@, %@ a month for %@; renews automatically. Cancel before then, anytime, in your Apple ID settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hoy no se cobra nada. Desde el %1$@, %2$@ al mes por %3$@; se renueva sola. Cancela antes, cuando quieras, en los ajustes de tu Apple ID."
           }
         }
       }
@@ -17174,6 +17240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tax ID (optional)"
+          }
+        }
+      }
+    },
+    "Importa un extracto CSV, OFX o QFX" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import a CSV, OFX or QFX statement"
           }
         }
       }
@@ -17269,7 +17345,6 @@
       }
     },
     "Igual que en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17280,7 +17355,6 @@
       }
     },
     "Imagen guardada con el gasto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17311,7 +17385,6 @@
       }
     },
     "Importa un extracto CSV, OFX o QFX (también puedes arrastrarlo aquí)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17332,7 +17405,6 @@
       }
     },
     "Importado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17694,7 +17766,6 @@
       }
     },
     "Incluir %@ en el pago en lote" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17765,7 +17836,6 @@
       }
     },
     "Ingreso" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17926,7 +17996,6 @@
       }
     },
     "Inspector" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18527,7 +18596,6 @@
       }
     },
     "La línea sugerida sale del número de la cuenta en la plantilla. Cámbiala si tu contador la lleva a otra; el cambio se guarda en la cuenta y vale para todos los periodos." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18804,7 +18872,6 @@
       }
     },
     "Las subcuentas suman en su cuenta principal." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18965,7 +19032,6 @@
       }
     },
     "Lista de revisión" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19027,16 +19093,16 @@
     },
     "Llegaron %lld movimientos de %@ a «Por revisar»." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Llegaron %1$lld movimientos de %2$@ a «Por revisar»."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld transactions from %@ arrived in “To Review”."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Llegaron %1$lld movimientos de %2$@ a «Por revisar»."
           }
         }
       }
@@ -19283,16 +19349,16 @@
     },
     "Lo que ya llegó se queda en tus libros. Están en pausa desde el %@; si vuelves a un plan con banco antes del %@, siguen conectados y se ponen al día solos." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Lo que ya llegó se queda en tus libros. Están en pausa desde el %1$@; si vuelves a un plan con banco antes del %2$@, siguen conectados y se ponen al día solos."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "What already arrived stays in your books. They’ve been paused since %@; if you return to a plan with bank before %@, they stay connected and catch up on their own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Lo que ya llegó se queda en tus libros. Están en pausa desde el %1$@; si vuelves a un plan con banco antes del %2$@, siguen conectados y se ponen al día solos."
           }
         }
       }
@@ -19428,7 +19494,6 @@
       }
     },
     "Los cobros de facturas se registran desde la factura." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19439,7 +19504,6 @@
       }
     },
     "Los cobros, gastos y asientos que usan esta cuenta aparecen aquí." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19627,6 +19691,26 @@
         }
       }
     },
+    "Los movimientos de esta cuenta entran importando un archivo CSV u OFX, o conectando el banco." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account’s transactions come in by importing a CSV or OFX file, or by connecting the bank."
+          }
+        }
+      }
+    },
+    "Los movimientos de tu banco llegan solos a «Por revisar» (solo lectura, con Plaid)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your bank transactions arrive on their own in “To Review” (read-only, with Plaid)"
+          }
+        }
+      }
+    },
     "Los movimientos llegan solos a «Por revisar», sin bajar archivos. Solo lectura: Chirogra no mueve dinero." : {
       "localizations" : {
         "en" : {
@@ -19669,16 +19753,16 @@
     },
     "Los otros %@ no están ahí: suelen ser movimientos anteriores al %@, la fecha desde la que se trae este banco, o un saldo inicial distinto." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Los otros %1$@ no están ahí: suelen ser movimientos anteriores al %2$@, la fecha desde la que se trae este banco, o un saldo inicial distinto."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "The other %@ isn’t there: it’s usually transactions before %@, the date this bank imports from, or a different opening balance."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Los otros %1$@ no están ahí: suelen ser movimientos anteriores al %2$@, la fecha desde la que se trae este banco, o un saldo inicial distinto."
           }
         }
       }
@@ -19724,7 +19808,6 @@
       }
     },
     "Los separadores y el formato de fecha siguen la región de tu Mac. Para el idioma de Chirogra, pulsa «Cambiar…»: en Ajustes del Sistema › General › Idioma y región, en «Aplicaciones» pulsa «+», elige Chirogra y el idioma, y vuelve a abrir Chirogra." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19797,7 +19880,6 @@
       }
     },
     "Línea %@ · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19857,6 +19939,16 @@
         }
       }
     },
+    "Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
     "Madera de roble (m²)" : {
       "localizations" : {
         "en" : {
@@ -19908,7 +20000,6 @@
       }
     },
     "Marca lo que sale en el extracto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19929,7 +20020,6 @@
       }
     },
     "Marcada" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19940,7 +20030,6 @@
       }
     },
     "Marcadas que restan" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19951,7 +20040,6 @@
       }
     },
     "Marcadas que suman" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19962,7 +20050,6 @@
       }
     },
     "Marcado en la conciliación abierta" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20053,7 +20140,6 @@
       }
     },
     "Marcar emparejadas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20435,7 +20521,6 @@
       }
     },
     "Mostrar inspector" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20446,7 +20531,6 @@
       }
     },
     "Mostrar inspector (⌥⌘I)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20753,7 +20837,6 @@
       }
     },
     "Movimientos · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20774,7 +20857,6 @@
       }
     },
     "Muestra sus movimientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20956,7 +21038,6 @@
       }
     },
     "Nada pendiente." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20967,7 +21048,6 @@
       }
     },
     "Nada por aquí todavía" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21058,7 +21138,6 @@
       }
     },
     "Naturaleza" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21168,6 +21247,16 @@
         }
       }
     },
+    "Ningún banco ni cuenta coincide con la búsqueda." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No bank or account matches the search."
+          }
+        }
+      }
+    },
     "Ninguna" : {
       "localizations" : {
         "en" : {
@@ -21199,7 +21288,6 @@
       }
     },
     "Ninguna factura coincide con la búsqueda o el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21210,7 +21298,6 @@
       }
     },
     "Ninguna regla coincide con la búsqueda." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21251,7 +21338,6 @@
       }
     },
     "Ningún asiento coincide con la búsqueda o el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21352,7 +21438,6 @@
       }
     },
     "Ningún estimado coincide con la búsqueda o el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21383,7 +21468,6 @@
       }
     },
     "Ningún gasto coincide con la búsqueda o el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21394,7 +21478,6 @@
       }
     },
     "Ningún movimiento coincide con la búsqueda." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21415,7 +21498,6 @@
       }
     },
     "Ningún proveedor coincide con la búsqueda o el filtro." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21456,7 +21538,6 @@
       }
     },
     "No aplica" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21617,7 +21698,6 @@
       }
     },
     "No hay cuentas con movimiento al corte." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21688,7 +21768,6 @@
       }
     },
     "No hay una app de correo configurada en este Mac. Usa «Compartir PDF…»." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21800,7 +21879,6 @@
       }
     },
     "No queda nada por revisar. Importa el próximo extracto cuando lo tengas." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21821,7 +21899,6 @@
       }
     },
     "No requiere 1099" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22302,7 +22379,6 @@
       }
     },
     "Nombre o categoría" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22333,7 +22409,6 @@
       }
     },
     "Nombre o texto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22745,7 +22820,6 @@
       }
     },
     "Número o nombre" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22806,7 +22880,6 @@
       }
     },
     "Ocultar inspector" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22817,7 +22890,6 @@
       }
     },
     "Ocultar inspector (⌥⌘I)" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22898,7 +22970,6 @@
       }
     },
     "Orden: %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23219,7 +23290,6 @@
       }
     },
     "PDF guardado con el gasto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23812,7 +23882,6 @@
       }
     },
     "Pagos en %@: %@, por encima del mínimo de %@. Envíale el 1099-NEC antes del 31 de enero." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23823,7 +23892,6 @@
       }
     },
     "Pagos programados" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23964,7 +24032,6 @@
       }
     },
     "Para poner tus citas en Calendario, permite el acceso en Ajustes del Sistema › Privacidad y seguridad › Calendarios." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24036,7 +24103,6 @@
       }
     },
     "Parcial · %@ pend." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24047,7 +24113,6 @@
       }
     },
     "Parte" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24148,7 +24213,6 @@
       }
     },
     "Pasivos %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24159,7 +24223,6 @@
       }
     },
     "Pasivos %@, patrimonio %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24170,7 +24233,6 @@
       }
     },
     "Pasivos y patrimonio" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24211,7 +24273,6 @@
       }
     },
     "Patrimonio %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24282,7 +24343,6 @@
       }
     },
     "Pendientes" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24383,7 +24443,6 @@
       }
     },
     "Periodo seleccionado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24655,7 +24714,6 @@
       }
     },
     "Por" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24788,7 +24846,6 @@
       }
     },
     "Por facturar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24880,7 +24937,6 @@
       }
     },
     "Por periodo" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24901,7 +24957,6 @@
       }
     },
     "Por responder" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25072,7 +25127,6 @@
       }
     },
     "Predeterminada" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25414,7 +25468,6 @@
       }
     },
     "Programado · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25475,7 +25528,6 @@
       }
     },
     "Proporción" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25486,7 +25538,6 @@
       }
     },
     "Propuesta" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25557,7 +25608,6 @@
       }
     },
     "Proveedor · saldo abierto" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25920,7 +25970,6 @@
       }
     },
     "Quitar búsqueda" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26342,7 +26391,6 @@
       }
     },
     "Real · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26555,7 +26603,6 @@
       }
     },
     "Reclasificar…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26786,7 +26833,6 @@
       }
     },
     "Registra todos los movimientos que tienen una propuesta" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26827,7 +26873,6 @@
       }
     },
     "Registrado a mano" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26888,7 +26933,6 @@
       }
     },
     "Registrar cobro…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27249,7 +27293,6 @@
       }
     },
     "Requiere 1099-NEC" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27300,7 +27343,6 @@
       }
     },
     "Restaurando…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27361,7 +27403,6 @@
       }
     },
     "Resultado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27564,7 +27605,6 @@
       }
     },
     "Revertido por" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27595,7 +27635,6 @@
       }
     },
     "Revertir asiento…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27606,7 +27645,6 @@
       }
     },
     "Revierte a" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27848,7 +27886,6 @@
       }
     },
     "Revisar…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27955,7 +27992,6 @@
       }
     },
     "Saldo acreedor al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27966,7 +28002,6 @@
       }
     },
     "Saldo al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28067,7 +28102,6 @@
       }
     },
     "Saldo después" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28078,7 +28112,6 @@
       }
     },
     "Saldo deudor al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28124,6 +28157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Book balance · %@ · %@"
+          }
+        }
+      }
+    },
+    "Saldo en libros · según el banco %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Book balance · per the bank %@"
           }
         }
       }
@@ -28179,7 +28222,6 @@
       }
     },
     "Saldo inicial %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28260,7 +28302,6 @@
       }
     },
     "Saldos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28271,7 +28312,6 @@
       }
     },
     "Saldos al %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28323,7 +28363,6 @@
       }
     },
     "Sale dinero" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29004,6 +29043,16 @@
         }
       }
     },
+    "Según el banco %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per the bank %@"
+          }
+        }
+      }
+    },
     "Según el banco debes %@ más que en tus libros." : {
       "localizations" : {
         "en" : {
@@ -29035,12 +29084,21 @@
       }
     },
     "Selecciona un asiento para ver sus líneas." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Select an entry to see its lines."
+          }
+        }
+      }
+    },
+    "Selecciona un banco para ver su conexión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select a bank to see its connection."
           }
         }
       }
@@ -29057,7 +29115,6 @@
       }
     },
     "Selecciona un cliente para ver su saldo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29068,7 +29125,6 @@
       }
     },
     "Selecciona un estimado para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29079,7 +29135,6 @@
       }
     },
     "Selecciona un gasto para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29090,7 +29145,6 @@
       }
     },
     "Selecciona un movimiento para revisarlo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29101,7 +29155,6 @@
       }
     },
     "Selecciona un movimiento para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29112,7 +29165,6 @@
       }
     },
     "Selecciona un proveedor para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29123,7 +29175,6 @@
       }
     },
     "Selecciona una cuenta para ver su saldo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29134,7 +29185,6 @@
       }
     },
     "Selecciona una cuenta para ver sus conciliaciones." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29145,7 +29195,6 @@
       }
     },
     "Selecciona una factura de proveedor para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29156,7 +29205,6 @@
       }
     },
     "Selecciona una factura para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29167,7 +29215,6 @@
       }
     },
     "Selecciona una regla para ver sus detalles." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29478,7 +29525,6 @@
       }
     },
     "Siguiente cierre" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29740,7 +29786,6 @@
       }
     },
     "Sin cuentas de banco" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29831,7 +29876,6 @@
       }
     },
     "Sin gastos en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29852,7 +29896,6 @@
       }
     },
     "Sin gastos ni ingresos en el periodo." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29873,7 +29916,6 @@
       }
     },
     "Sin impuesto cobrado" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29964,7 +30006,6 @@
       }
     },
     "Sin movimientos en %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29996,16 +30037,16 @@
     },
     "Sin movimientos nuevos de %@ desde el %@." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Sin movimientos nuevos de %1$@ desde el %2$@."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No new transactions from %@ since %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sin movimientos nuevos de %1$@ desde el %2$@."
           }
         }
       }
@@ -30201,7 +30242,6 @@
       }
     },
     "Sin selección" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30227,6 +30267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not signed in on this %@"
+          }
+        }
+      }
+    },
+    "Sin sesión en este Mac: aquí ves tus bancos y adónde va cada cuenta. Los cambios se hacen con sesión iniciada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in on this Mac: here you see your banks and where each account goes. Changes require signing in."
           }
         }
       }
@@ -30387,6 +30437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Read-only. You can change all of this later in “Connected Banks”."
+          }
+        }
+      }
+    },
+    "Solo lectura: Chirogra ve movimientos y saldos, no mueve dinero. Hasta 10 bancos con Chirogra + Bank y 25 con Chirogra para contadores." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only: Chirogra sees transactions and balances, it doesn’t move money. Up to 10 banks with Chirogra + Bank and 25 with Chirogra for Accountants."
           }
         }
       }
@@ -30642,12 +30702,21 @@
       }
     },
     "Subcuentas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subaccounts"
+          }
+        }
+      }
+    },
+    "Subir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Up"
           }
         }
       }
@@ -31115,7 +31184,6 @@
       }
     },
     "Tasa combinada · %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31156,7 +31224,6 @@
       }
     },
     "Tasa de impuesto sobre ventas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31177,7 +31244,6 @@
       }
     },
     "Tasa elegida" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31590,7 +31656,6 @@
       }
     },
     "Todas las cuentas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31601,7 +31666,6 @@
       }
     },
     "Todas las facturas de tus proveedores están pagadas." : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31763,7 +31827,6 @@
       }
     },
     "Todos los meses" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31975,7 +32038,6 @@
       }
     },
     "Total de sección" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32106,7 +32168,6 @@
       }
     },
     "Total por pagar" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -32228,16 +32289,16 @@
     },
     "Traes %lld de %lld cuentas a tus libros." : {
       "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Traes %1$lld de %2$lld cuentas a tus libros."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You’re bringing %lld of %lld accounts into your books."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Traes %1$lld de %2$lld cuentas a tus libros."
           }
         }
       }
@@ -33545,6 +33606,16 @@
         }
       }
     },
+    "Va a, en tus libros" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Goes to, in your books"
+          }
+        }
+      }
+    },
     "Vacío" : {
       "localizations" : {
         "en" : {
@@ -33879,7 +33950,6 @@
       }
     },
     "Vencimiento" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34030,7 +34100,6 @@
       }
     },
     "Ventas · %lld estimados" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -34071,7 +34140,6 @@
       }
     },
     "Ventas · %lld facturas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34111,6 +34179,16 @@
         }
       }
     },
+    "Ver planes…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Plans…"
+          }
+        }
+      }
+    },
     "Ver Por cobrar" : {
       "localizations" : {
         "en" : {
@@ -34122,7 +34200,6 @@
       }
     },
     "Ver asiento" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34133,7 +34210,6 @@
       }
     },
     "Ver asientos" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34144,7 +34220,6 @@
       }
     },
     "Ver balanza" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34155,7 +34230,6 @@
       }
     },
     "Ver cliente" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34186,7 +34260,6 @@
       }
     },
     "Ver en el libro mayor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34197,7 +34270,6 @@
       }
     },
     "Ver en libro mayor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34238,7 +34310,6 @@
       }
     },
     "Ver libro mayor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34249,7 +34320,6 @@
       }
     },
     "Ver pagadas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34280,7 +34350,6 @@
       }
     },
     "Ver proveedor" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34321,7 +34390,6 @@
       }
     },
     "Ver tasas" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34362,7 +34430,6 @@
       }
     },
     "Ver todos los meses" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34543,7 +34610,6 @@
       }
     },
     "Volver a la sugerida" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34862,7 +34928,6 @@
       }
     },
     "columna" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35408,7 +35473,6 @@
       }
     },
     "saldo total %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36145,7 +36209,6 @@
       }
     },
     "Última actividad" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36156,7 +36219,6 @@
       }
     },
     "Última compra" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36167,7 +36229,6 @@
       }
     },
     "Última conciliación" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36228,7 +36289,6 @@
       }
     },
     "Último movimiento" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36275,7 +36335,6 @@
       "shouldTranslate" : false
     },
     "▲ %@ vs. %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36286,12 +36345,21 @@
       }
     },
     "▼ %@ vs. %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "▼ %@ vs. %@"
+          }
+        }
+      }
+    },
+    "✓" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓"
           }
         }
       }
@@ -37367,7 +37435,6 @@
       }
     },
     "Cobro anulado de %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

@@ -104,6 +104,8 @@ where Value: Identifiable, Value.ID == UUID,
     let inspectorTitle: (Value?) -> String
     /// Inspector sin nada elegido («Selecciona una factura para ver sus detalles.»).
     let inspectorPlaceholder: String
+    /// Inspector sin nada elegido, en lugar del aviso (1.5: Banca enseña la cuenta elegida, canvas `MacBanca`).
+    let emptyInspector: AnyView?
     private let columns: Columns
     private let filter: Filter
     private let inspector: (Value) -> Inspector
@@ -118,7 +120,7 @@ where Value: Identifiable, Value.ID == UUID,
          selection: Binding<UUID?>, sortOrder: [Sort], kpis: [KPIItem] = [], addTitle: String, onAdd: @escaping () -> Void,
          onOpen: ((Value) -> Void)? = nil, empty: MacTableEmpty, children: KeyPath<Value, [Value]?>? = nil,
          inspectorTitle: @escaping (Value?) -> String,
-         inspectorPlaceholder: String,
+         inspectorPlaceholder: String, emptyInspector: AnyView? = nil,
          @TableColumnBuilder<Value, Sort> columns: () -> Columns,
          @ViewBuilder filter: () -> Filter,
          @ViewBuilder inspector: @escaping (Value) -> Inspector,
@@ -139,6 +141,7 @@ where Value: Identifiable, Value.ID == UUID,
         self.children = children
         self.inspectorTitle = inspectorTitle
         self.inspectorPlaceholder = inspectorPlaceholder
+        self.emptyInspector = emptyInspector
         self.columns = columns()
         self.filter = filter()
         self.inspector = inspector
@@ -281,6 +284,13 @@ where Value: Identifiable, Value.ID == UUID,
                 }
                 VStack(spacing: 8) { actions(selected) }
                     .padding(16)
+            } else if let emptyInspector {
+                ScrollView {
+                    emptyInspector
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
+                }
             } else {
                 ContentUnavailableView {
                     Label("Sin selección", systemImage: "sidebar.trailing")

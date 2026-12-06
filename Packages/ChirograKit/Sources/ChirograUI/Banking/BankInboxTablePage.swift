@@ -27,6 +27,9 @@ struct BankInboxTablePage: View {
     /// «Excluir»: se pregunta el motivo (1.2).
     @State private var excluding: BankTransaction?
     @State private var errorMessage: String?
+    // 1.5: de qué banco llegó cada movimiento (columna «Origen», canvas `MacBanca`).
+    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
 
     var body: some View {
         let context = BankInboxContext(books: Bookkeeper(context: modelContext), accounts: accounts, invoices: invoices, bills: bills)
@@ -34,10 +37,14 @@ struct BankInboxTablePage: View {
         let names = Dictionary(accounts.map { ($0.id, $0.last4.isEmpty ? $0.name : "••\($0.last4)") }, uniquingKeysWith: { first, _ in first })
         let fullNames = Dictionary(accounts.map { ($0.id, $0.maskedName) }, uniquingKeysWith: { first, _ in first })
         let inAccount = transactions.filter { accountID == nil || $0.accountID == accountID }
+        let banks = Dictionary(feeds.compactMap { feed in
+            feed.accountID.flatMap { id in connections.first { $0.id == feed.connectionID }.map { (id, $0) } }
+        }, uniquingKeysWith: { first, _ in first })
         let rows = inAccount.filter { filter.matches($0) && BankInboxSearch.matches($0, query) }.enumerated().map { index, transaction in
             BankInboxRow(transaction: transaction, order: index, accountName: names[transaction.accountID ?? UUID()] ?? "—",
                          accountFullName: fullNames[transaction.accountID ?? UUID()] ?? "—",
-                         suggestion: context.suggestion(for: transaction))
+                         suggestion: context.suggestion(for: transaction),
+                         bank: transaction.source == .plaid ? banks[transaction.accountID ?? UUID()] : nil)
         }
         let pending = inAccount.filter(\.isPending)
         MacTablePage(
@@ -52,13 +59,24 @@ struct BankInboxTablePage: View {
             inspectorTitle: { _ in String(localized: "Movimiento") },
             inspectorPlaceholder: String(localized: "Selecciona un movimiento para revisarlo.")
         ) {
-            TableColumn("Fecha", value: \.order) { MacCellText(text: $0.transaction.date.dayMonth) }.width(min: 50, ideal: 58, max: 90)
-            TableColumn("Descripción", value: \.title) { Text($0.title).lineLimit(1) }.width(min: 120, ideal: 170)
-            TableColumn("Cuenta", value: \.accountName) { MacCellText(text: $0.accountName) }.width(min: 50, ideal: 64, max: 180)
+            TableColumn("Fecha", value: \.order) { MacCellText(text: $0.transaction.date.dayMonth) }.width(min: 46, ideal: 52, max: 90)
+            TableColumn("Descripción", value: \.title) { Text($0.title).lineLimit(1) }.width(min: 110, ideal: 150)
+            TableColumn("Origen", value: \.origin) { row in
+                HStack(spacing: 6) {
+                    if let bank = row.bank {
+                        BankLogo(connection: bank, size: 14)
+                    } else {
+                        Image(systemName: "doc").font(.caption).foregroundStyle(Palette.ink2).accessibilityHidden(true)
+                    }
+                    MacCellText(text: row.origin)
+                }
+            }
+            .width(min: 70, ideal: 100, max: 180)
+            TableColumn("Cuenta", value: \.accountName) { MacCellText(text: $0.accountName) }.width(min: 46, ideal: 56, max: 180)
             TableColumn(filter == .pending ? "Propuesta" : "Estado", value: \.statusText) { row in
                 MacCellStatus(chip: StatusChip(text: row.statusText, foreground: row.statusColor, compact: true, dot: row.dot))
             }
-            .width(min: 110, ideal: 150)
+            .width(min: 100, ideal: 140)
             TableColumn("Importe", value: \.amount) { row in
                 MacCellText(text: row.transaction.signedAmount, color: row.transaction.amountColor).monospacedDigit()
             }
@@ -194,10 +212,22 @@ nonisolated struct BankInboxRow: Identifiable {
     let statusColor: Color
     let dot: Color
     let suggestion: BankSuggestion
+    /// 1.5: el banco conectado del que llegó, o `nil` si vino de un archivo o se escribió a mano.
+    let bank: BankConnection?
+    /// «Ribera Bank», «Archivo OFX», «Archivo CSV» o «A mano».
+    let origin: String
 
     @MainActor
-    init(transaction: BankTransaction, order: Int, accountName: String, accountFullName: String, suggestion: BankSuggestion) {
+    init(transaction: BankTransaction, order: Int, accountName: String, accountFullName: String, suggestion: BankSuggestion,
+         bank: BankConnection? = nil) {
         self.transaction = transaction
+        self.bank = bank
+        origin = switch transaction.source {
+        case .plaid: bank?.institutionName ?? String(localized: "Banco conectado")
+        case .ofx: String(localized: "Archivo OFX")
+        case .csv: String(localized: "Archivo CSV")
+        case .manual: String(localized: "A mano")
+        }
         id = transaction.id
         self.order = order
         title = transaction.shownTitle

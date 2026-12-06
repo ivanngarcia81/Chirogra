@@ -3,6 +3,31 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, mediodía): la forma propia del Mac (canvas `MacBanca`, `MacBancos`, `MacHoja`, `MacCuenta`)
+
+- **Banca › Cuentas:** sin movimiento elegido, el inspector enseña la cuenta de la tarjeta elegida
+  (`BankAccountInspector`): saldo en libros, «Saldo según el banco» con su estado, la diferencia explicada (la misma
+  frase que la ficha del iPhone, ahora en `BankBalanceGap`) y el banco conectado con «Trae desde» y «Gestionar
+  bancos…»; si entra por archivo, hasta qué día llega el último y «Conectar banco…». `MacTablePage` acepta
+  `emptyInspector`. Las tarjetas dicen «Saldo en libros · según el banco $X» (o «Según el banco $X» si no cabe).
+- **Por revisar:** columna «Origen» (logo y nombre del banco, «Archivo OFX/CSV» o «A mano»).
+- **Bancos conectados:** `MacConnectedBanksPage` (en `BankingPage.destination` del Mac): tabla jerárquica, cada banco
+  con su estado y «Volver a entrar», y sus cuentas con «Va a, en tus libros» (menú) y «Traer desde» (calendario con
+  «Listo»: cada día de más volvería a traer todo), que se guardan al momento (`BankFeedChoices`, `restart` si hace
+  falta), y el saldo según el banco. Inspector: el banco (sin elegir, el primero) con su conexión, «Actualizar ahora»,
+  «Elegir otras cuentas…» y «Desconectar…»; sin sesión o de otra cuenta, `BankAccessCard`. Pie y subtítulo del canvas.
+- **Hojas de conectar:** en el Mac, los botones en fila abajo a la derecha (`BankSheetFooter`), «Cancelar» en la fila
+  en los pasos donde tiene sentido (`Step.cancelsInFooter`, `\.bankSheetCancel`) y Esc cierra siempre; sin la barra
+  de abajo con «Cancelar». «Conecta tu banco» y «Elige las cuentas» con el icono junto al título; «Termina de conectar
+  en el navegador» con «Cancelar» y «Abrir otra vez». «Elige las cuentas» sigue con las tarjetas (el canvas la dibuja
+  como tabla: pendiente si el usuario lo pide).
+- **Ajustes › Cuenta de Chirogra:** tarjetas de Ajustes del Mac con los botones a la derecha (cerrar sesión, ver
+  planes, gestionar bancos, borrar la cuenta).
+- **Textos:** `scripts/sync-strings.sh` compila también el Mac y sincroniza con los dos: con solo el iPhone, 257
+  textos que solo usa el Mac estaban como sin uso. Los 30 nuevos del Mac, en inglés.
+- Visto en la copia de pruebas del Mac (`com.chirogra.qa.banco`) con First Platypus: Banca, Por revisar, Bancos
+  conectados con y sin sesión, las hojas y la cuenta; y la ficha del iPhone después del cambio.
+
 ## Dónde va (6-dic, mañana): BUILD 76 SUBIDO (iOS y Mac) con el alta con «Conectar mi banco al terminar», textos en inglés y el error del servidor
 
 - **Primera prueba con su banco real (build 75):** salió «El banco no responde ahora» porque en Supabase faltaba

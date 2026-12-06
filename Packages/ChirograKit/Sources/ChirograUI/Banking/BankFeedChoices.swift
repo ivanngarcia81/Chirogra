@@ -385,6 +385,20 @@ struct BankAccountsChoiceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                #if os(macOS)
+                // Mac (canvas `MacHoja`, cuentas): el logo a la izquierda del título.
+                HStack(alignment: .top, spacing: 14) {
+                    BankLogo(connection: connection, size: 40)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(isNewOnly ? String(localized: "Elige las cuentas nuevas") : String(localized: "Elige las cuentas"))
+                            .font(.title3.bold()).foregroundStyle(Palette.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(verbatim: lead).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 4)
+                #else
                 VStack(alignment: .leading, spacing: 6) {
                     BankLogo(connection: connection, size: 48).padding(.bottom, 6)
                     Text(isNewOnly ? String(localized: "Elige las cuentas nuevas") : String(localized: "Elige las cuentas"))
@@ -394,6 +408,7 @@ struct BankAccountsChoiceView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 4)
+                #endif
 
                 BankFeedCards(model: model).padding(.horizontal, Metrics.gutter)
 

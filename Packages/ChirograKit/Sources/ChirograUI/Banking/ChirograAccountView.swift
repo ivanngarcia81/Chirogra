@@ -33,7 +33,146 @@ struct ChirograAccountView: View {
         return email.isEmpty || email.hasSuffix("privaterelay.appleid.com")
     }
 
+    #if os(macOS)
+    @Environment(\.openSidebarItem) private var openSidebarItem
+    #endif
+
     var body: some View {
+        content
+            .failureAlert($errorMessage)
+            .alert("¿Borrar tu cuenta de Chirogra?", isPresented: $asksDelete) {
+                Button("Borrar la cuenta", role: .destructive) { Task { await deleteAccount() } }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text(banks.count == 1
+                     ? String(localized: "Se desconecta tu banco y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID.")
+                     : String(localized: "Se desconectan tus \(banks.count) bancos y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID."))
+            }
+            .sheet(isPresented: $showsPlans) {
+                NavigationStack {
+                    BankPlansView(origin: .settings) { showsPlans = false }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
+                            }
+                        }
+                }
+                #if os(macOS)
+                .frame(minWidth: 460, idealWidth: 520, minHeight: 560, idealHeight: 680)
+                #endif
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        #if os(macOS)
+        macContent
+        #else
+        list
+        #endif
+    }
+
+    #if os(macOS)
+    /// Mac (canvas `MacCuenta`): las tarjetas de Ajustes, con los botones a la derecha de cada fila.
+    private var macContent: some View {
+        SettingsForm {
+            SettingsSection(plain: true) {
+                Text("Solo sirve para el banco conectado. Tus libros no viven aquí: están en tu iCloud.")
+                    .font(.subheadline).foregroundStyle(Palette.ink2)
+            }
+            SettingsSection {
+                HStack(spacing: 12) {
+                    IconTile(systemImage: "apple.logo", foreground: Palette.ink, symbol: Palette.surface)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: hiddenEmail ? String(localized: "Correo oculto de Apple") : (account.session?.email ?? ""))
+                            .foregroundStyle(Palette.ink)
+                        Text(verbatim: hiddenEmail
+                             ? String(localized: "Apple no le pasa tu correo a Chirogra · sesión iniciada en este \(device)")
+                             : String(localized: "Sesión iniciada con Apple en este \(device)"))
+                            .font(.subheadline).foregroundStyle(Palette.ink2)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 8)
+                    Button(String(localized: "Cerrar sesión en este \(device)")) { signOut() }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                }
+            } footer: {
+                Text("Los bancos dejan de actualizarse en este \(device) hasta que vuelvas a entrar. Tus libros se quedan como están.")
+            }
+            SettingsSection {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: planName).fontWeight(.semibold).foregroundStyle(Palette.ink)
+                        if !planPrice.isEmpty {
+                            Text(verbatim: planPrice).font(.subheadline).foregroundStyle(Palette.ink2)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Button("Ver planes…") { showsPlans = true }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                }
+            } header: {
+                SectionLabel(text: String(localized: "Plan"))
+            }
+            SettingsSection {
+                ForEach(banks) { connection in
+                    macBankRow(connection)
+                }
+                Button("Gestionar bancos…") { openSidebarItem?(.banking(.connected)) }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            } header: {
+                SectionLabel(text: String(localized: "Bancos conectados · \(banks.count) de \(limit)"))
+            }
+            SettingsSection {
+                HStack(spacing: 12) {
+                    Text("Desconecta todos los bancos y borra tu cuenta de Chirogra. Tus libros no se tocan: siguen en tu iCloud.")
+                        .foregroundStyle(Palette.ink2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button("Borrar la cuenta…", role: .destructive) { asksDelete = true }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .foregroundStyle(Palette.negative)
+                        .disabled(working)
+                }
+            } header: {
+                SectionLabel(text: String(localized: "Borrar la cuenta"))
+            }
+        }
+        .screenBackground()
+        .navigationTitle("Cuenta de Chirogra")
+    }
+
+    /// «Ribera Bank · 2 cuentas» con el estado a la derecha.
+    private func macBankRow(_ connection: BankConnection) -> some View {
+        let state = sync.liveState(of: connection)
+        let count = feeds.filter { $0.connectionID == connection.id && $0.accountID != nil }.count
+        return HStack(spacing: 10) {
+            BankLogo(connection: connection, size: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: connection.institutionName).foregroundStyle(Palette.ink)
+                Text(verbatim: count == 1 ? String(localized: "1 cuenta") : String(localized: "\(count) cuentas"))
+                    .font(.subheadline).foregroundStyle(Palette.ink2)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 5) {
+                StatusDot(color: state.dot)
+                Text(verbatim: state.word).foregroundStyle(state.textColor)
+            }
+            .font(.subheadline)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    #endif
+
+    private func signOut() {
+        Task {
+            await BankPush.forget()
+            await account.signOut()
+            dismiss()
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
                 Text("Solo sirve para el banco conectado. Tus libros no viven aquí: están en tu iCloud.")
@@ -80,13 +219,7 @@ struct ChirograAccountView: View {
                 SectionLabel(text: String(localized: "Bancos conectados · \(banks.count) de \(limit)"))
             }
             Section {
-                Button(String(localized: "Cerrar sesión en este \(device)")) {
-                    Task {
-                        await BankPush.forget()
-                        await account.signOut()
-                        dismiss()
-                    }
-                }
+                Button(String(localized: "Cerrar sesión en este \(device)")) { signOut() }
                 .foregroundStyle(Palette.brand)
                 .frame(maxWidth: .infinity)
             } footer: {
@@ -105,25 +238,6 @@ struct ChirograAccountView: View {
         .screenBackground()
         .navigationTitle("Cuenta de Chirogra")
         .headerTitle()
-        .failureAlert($errorMessage)
-        .alert("¿Borrar tu cuenta de Chirogra?", isPresented: $asksDelete) {
-            Button("Borrar la cuenta", role: .destructive) { Task { await deleteAccount() } }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text(banks.count == 1
-                 ? String(localized: "Se desconecta tu banco y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID.")
-                 : String(localized: "Se desconectan tus \(banks.count) bancos y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID."))
-        }
-        .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .settings) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                        }
-                    }
-            }
-        }
     }
 
     private var planName: String {
