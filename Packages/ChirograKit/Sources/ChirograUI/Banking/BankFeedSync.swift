@@ -74,6 +74,38 @@ final class BankFeedSync {
         didSet { UserDefaults.standard.set(noSessionNoticeHidden, forKey: "banca.avisoSinSesion.oculto") }
     }
 
+    // MARK: Lo que dice el servidor además del estado (canvas 1.5, páginas 5.3 y 5.7)
+
+    /// Bancos (`serverID`) con cuentas que aún no se compartieron (aviso de Plaid).
+    private(set) var newAccounts: Set<String> = []
+    /// QA: forzados por `-qa.bancoCuentaNueva` y `-qa.bancoPlanVence` (mandan sobre lo que diga el servidor).
+    @ObservationIgnored private var qaNewAccounts = false
+    @ObservationIgnored private var qaPlanExpires: Date?
+    /// «Ahora no» en el aviso de cuenta nueva: no vuelve a salir para ese banco en este aparato.
+    var hiddenNewAccounts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "banca.cuentaNueva.oculta") ?? []) {
+        didSet { UserDefaults.standard.set(Array(hiddenNewAccounts), forKey: "banca.cuentaNueva.oculta") }
+    }
+    /// Cuándo venció el último plan con banco que vio el servidor (`nil` si nunca lo vio).
+    private(set) var planExpires: Date?
+    /// Bancos (`serverID`) que el servidor desconectó por pasar 30 días sin plan con banco, y cuándo. Se guarda en el
+    /// aparato: el servidor solo los recuerda unos meses.
+    private(set) var planDisconnectedAt: [String: Date] = (UserDefaults.standard.dictionary(forKey: "banca.desconectadosSinPlan")
+        as? [String: Date]) ?? [:] {
+        didSet { UserDefaults.standard.set(planDisconnectedAt, forKey: "banca.desconectadosSinPlan") }
+    }
+
+    /// Días sin plan con banco hasta que el servidor desconecta los bancos (decisión del usuario del 6-dic).
+    static let daysWithoutPlan = 30
+
+    /// Cuándo se desconectan los bancos si no vuelve a un plan con banco (`nil` si no se sabe).
+    var disconnectDate: Date? {
+        (qaPlanExpires ?? planExpires).flatMap { Calendar.current.date(byAdding: .day, value: Self.daysWithoutPlan, to: $0) }
+    }
+
+    func hasNewAccounts(_ connection: BankConnection) -> Bool {
+        access(to: connection) == .full && (qaNewAccounts || newAccounts.contains(connection.serverID))
+    }
+
     /// Trae lo nuevo de todos los bancos conectados de la empresa abierta. Va en su propia tarea: si la pantalla que lo
     /// pidió se va (su `.task` se cancela), la sincronización sigue (si no, la cancelación salía como «Sin conexión»).
     func syncAll(context: ModelContext, automatic: Bool = false) async {
@@ -122,8 +154,17 @@ final class BankFeedSync {
     /// como promete «Trayendo…», si Chirogra ya no está a la vista y llegó algo. Al tocarla, Banca › Por revisar.
     static let arrivedPrefix = "chirogra.banco.llegaron."
 
-    private static func notifyArrived(_ count: Int, connection: BankConnection, books: Bookkeeper) async {
-        guard count > 0, !appIsActive else { return }
+    /// Como mucho un aviso al día por banco (canvas `Notis`).
+    private static func notifiedToday(_ connection: BankConnection) -> Bool {
+        let key = "banca.avisoLlegaron.\(connection.serverID)"
+        let today = Calendar.current.startOfDay(for: .now)
+        if let last = UserDefaults.standard.object(forKey: key) as? Date, last >= today { return true }
+        UserDefaults.standard.set(Date.now, forKey: key)
+        return false
+    }
+
+    static func notifyArrived(_ count: Int, connection: BankConnection, books: Bookkeeper) async {
+        guard count > 0, !appIsActive, !notifiedToday(connection) else { return }
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
@@ -195,16 +236,85 @@ final class BankFeedSync {
     /// Lo que dice el servidor de cada banco de esta cuenta: estado y cómo va el historial. Los que el servidor ya no
     /// tiene se desconectaron desde otro aparato.
     func refreshStatuses(books: Bookkeeper) async {
-        guard let infos = try? await BankServer.connections() else { return }
-        let byID = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        #if DEBUG
+        // Con `-qa.bancoDesconectados 1`, lo que dice el servidor no devuelve los bancos a activos.
+        if UserDefaults.standard.bool(forKey: "qa.bancoDesconectados") { return }
+        #endif
+        guard let snapshot = try? await BankServer.snapshot() else { return }
+        let byID = Dictionary(snapshot.connections.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        newAccounts = snapshot.newAccounts
+        hiddenNewAccounts.formIntersection(snapshot.newAccounts)
+        planExpires = snapshot.planExpires
+        for (id, date) in snapshot.planDisconnected { planDisconnectedAt[id] = date }
         for connection in (try? books.bankConnections()) ?? [] where isMine(connection) {
             if let info = byID[connection.serverID] {
                 try? books.updateBankConnection(connection, from: info)
             } else {
                 try? books.disconnectBankConnection(connection)
+                // Por pasar 30 días sin plan con banco (canvas `BancaDesconectados`).
+                if snapshot.planDisconnected[connection.serverID] != nil {
+                    try? books.markBankConnection(connection, status: .disconnected, errorCode: Self.noPlanCode)
+                }
             }
         }
     }
+
+    /// `lastErrorCode` de un banco desconectado por pasar 30 días sin plan con banco.
+    static let noPlanCode = "SIN_PLAN"
+
+    /// El servidor lo desconectó por pasar 30 días sin plan con banco (lo sabe cualquier aparato por iCloud).
+    func isPlanDisconnected(_ connection: BankConnection) -> Bool {
+        connection.status == .disconnected
+            && (connection.lastErrorCode == Self.noPlanCode || planDisconnectedAt[connection.serverID] != nil)
+    }
+
+    /// Cuándo se desconectó por falta de plan, si este aparato lo supo del servidor.
+    func planDisconnectionDate(of connection: BankConnection) -> Date? {
+        isPlanDisconnected(connection) ? planDisconnectedAt[connection.serverID] : nil
+    }
+
+    /// Vuelve a traer todo el historial de un banco y lo escribe (la app salta lo que ya tiene): al traer una cuenta que
+    /// antes no se traía o al poner «Traer desde» más atrás.
+    func restart(_ connection: BankConnection, accountsSeen: Bool = false, books: Bookkeeper) async {
+        guard isMine(connection) else { return }
+        do {
+            try await BankServer.restart(serverID: connection.serverID, accountsSeen: accountsSeen)
+            if accountsSeen { newAccounts.remove(connection.serverID) }
+        } catch let error as BankServerError {
+            problems[connection.serverID] = error
+            return
+        } catch {
+            return
+        }
+        await sync(connection, books: books)
+    }
+
+    /// Se eligieron las cuentas nuevas sin traer ninguna: se quita el aviso.
+    func markAccountsSeen(_ connection: BankConnection) async {
+        newAccounts.remove(connection.serverID)
+        try? await BankServer.accountsSeen(serverID: connection.serverID)
+    }
+
+    #if DEBUG
+    /// QA (`-qa.bancoCuentaNueva 1`, `-qa.bancoPlanVence <días>`, `-qa.bancoDesconectados 1`): los avisos de la página
+    /// 5 sin esperar a Plaid ni a 30 días (el último deja los bancos desconectados en los libros del simulador).
+    func applyQA(connections: [BankConnection], books: Bookkeeper) {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "qa.bancoDesconectados") {
+            let date = Calendar.current.date(byAdding: .day, value: -6, to: .now) ?? .now
+            for connection in connections where connection.status != .disconnected {
+                try? books.disconnectBankConnection(connection)
+                try? books.markBankConnection(connection, status: .disconnected, errorCode: Self.noPlanCode)
+                planDisconnectedAt[connection.serverID] = date
+            }
+        }
+        if defaults.bool(forKey: "qa.bancoCuentaNueva") { qaNewAccounts = true }
+        if defaults.object(forKey: "qa.bancoPlanVence") != nil {
+            qaPlanExpires = Calendar.current.date(byAdding: .day, value: -defaults.integer(forKey: "qa.bancoPlanVence"), to: .now)
+            planExpires = qaPlanExpires
+        }
+    }
+    #endif
 
     /// Desconecta un banco en el servidor (y en Plaid) y en los libros. Lo traído se queda. Uno conectado con otra
     /// cuenta de Chirogra no se puede desconectar desde aquí: en los libros dejaría de verse, pero Plaid lo seguiría

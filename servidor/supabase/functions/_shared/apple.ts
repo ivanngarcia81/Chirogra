@@ -70,8 +70,26 @@ const TOPES_DEL_BANCO: Record<string, number> = {
   "com.chirogra.app.contador.mensual": 25,
 };
 
-/// El plan con banco vigente de esta compra firmada, o `null`. `tope` = bancos conectados que admite.
-export async function planDelBanco(compra: unknown): Promise<{ producto: string; tope: number; clave: string } | null> {
+/// El plan trae el banco.
+export function productoConBanco(producto: string): boolean {
+  return !!TOPES_DEL_BANCO[producto];
+}
+
+export type PlanDelBanco = {
+  producto: string;
+  /// Bancos conectados que admite.
+  tope: number;
+  clave: string;
+  /// `originalTransactionId`: para preguntar a la App Store Server API.
+  original: string;
+  /// Cuándo vence, en milisegundos.
+  vence: number;
+  /// La tienda de la compra: `sandbox` (Xcode y TestFlight) o `production`.
+  tienda: "sandbox" | "production";
+};
+
+/// El plan con banco vigente de esta compra firmada, o `null`.
+export async function planDelBanco(compra: unknown): Promise<PlanDelBanco | null> {
   if (typeof compra !== "string" || compra.length === 0) return null;
   try {
     const t = await verificarJWS(compra);
@@ -79,7 +97,10 @@ export async function planDelBanco(compra: unknown): Promise<{ producto: string;
     const tope = TOPES_DEL_BANCO[producto];
     const vence = typeof t.expiresDate === "number" ? t.expiresDate : 0;
     if (t.bundleId === BUNDLE_ID && tope && !t.revocationDate && vence > Date.now()) {
-      return { producto, tope, clave: `sub:${t.originalTransactionId}` };
+      return {
+        producto, tope, clave: `sub:${t.originalTransactionId}`, original: String(t.originalTransactionId), vence,
+        tienda: t.environment === "Production" ? "production" : "sandbox",
+      };
     }
   } catch (_) {
     // Una compra que no se puede comprobar no da el banco.

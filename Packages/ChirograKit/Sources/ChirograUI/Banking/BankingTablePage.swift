@@ -1,6 +1,7 @@
 #if os(macOS)
 import ChirograCore
 import ChirograData
+import SwiftData
 import SwiftUI
 
 /// Mac: Banca como tabla + inspector (canvas `BancaCuentas`). Arriba, las cuentas de dinero como tarjetas que se eligen
@@ -40,7 +41,7 @@ struct BankingTablePage: View {
     var body: some View {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
         let connections = allConnections.filter { $0.status != .disconnected }
-        let banner = BankBanner.current(connections, sync: sync)
+        let banner = BankBanner.current(connections, disconnected: allConnections.filter { $0.status == .disconnected }, sync: sync)
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
         let account = shown.first { $0.id == accountID } ?? shown[safe: Self.initialAccountIndex] ?? shown.first
         let month = DateInterval.month(containing: .now, offset: monthOffset)

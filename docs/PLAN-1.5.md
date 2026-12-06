@@ -3,6 +3,52 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, madrugada): servidor de la página 5 — cuentas nuevas, avisos push y los 30 días
+
+El usuario dijo «sí» a las tres (6-dic): desplegar `banco` para cuentas nuevas, la regla de los 30 días y las
+notificaciones push en esta 1.5. **Commiteado** encima de a777440 (sin empujar).
+
+- **Servidor (DESPLEGADO, función `banco` v7; migración `banco_avisos` APLICADA).** Columnas nuevas en
+  `banco.conexiones` (`cuentas_nuevas`, `webhook_puesto`, `login_avisos`, `login_avisado`, `movimientos_avisado`,
+  `desconectada_el`), tablas `banco.planes` (el último plan con banco visto, desde la compra firmada) y
+  `banco.aparatos` (tokens de APNs). Webhooks de Plaid en `/functions/v1/banco/webhook`, **firmados** (se comprueba
+  `Plaid-Verification`): NEW_ACCOUNTS_AVAILABLE → `cuentas_nuevas`; ITEM_LOGIN_REQUIRED / PENDING_EXPIRATION /
+  PENDING_DISCONNECT → `pide_login` y aviso push; LOGIN_REPAIRED; SYNC_UPDATES_AVAILABLE → aviso silencioso (como
+  mucho uno por hora y banco). Los Items de antes reciben la dirección al sincronizar (`/item/webhook/update`).
+  Acciones nuevas: `reiniciar` (cursor a cero: vuelve a traer todo y la app salta lo que tiene), `cuentas-vistas`,
+  `aparato`, `quitar-aparato`, `prueba-aviso` (solo sandbox) y `enlace` con `cuentas: true` (Plaid en modo actualizar
+  con `account_selection_enabled`). `conexiones` trae `cuentas_nuevas`, `plan_vence` y `desconectadas`.
+  **Barrido diario** (pg_cron `banco-barrido`, 15:00 UTC, con un secreto que solo vive en el Vault): recordatorios de
+  «pide volver a entrar» a los 3 y 7 días, y a los 30 días sin plan con banco quita los bancos en Plaid y los deja como
+  `desconectada` (con fecha, 120 días). Antes pregunta a la App Store Server API; **sin su llave no desconecta a nadie**.
+- **Probado en sandbox:** el webhook firmado llega y se aplica (SYNC_UPDATES_AVAILABLE → hora apuntada;
+  `reset_login` → `pide_login` en 5 s); el barrido contesta 200; webhook y barrido sin firma/secreto → 401.
+  NEW_ACCOUNTS_AVAILABLE no se puede disparar en sandbox sin «Account Select v2» encendido en Plaid.
+- **App (hecho):** 5.3 «Cuenta nueva» en Banca (con «Ahora no») y en el detalle, la fila «Elegir otras cuentas», el
+  camino Plaid → «Elige las cuentas nuevas» → `reiniciar` + «Trayendo»; cambiar en el detalle una cuenta que no se
+  traía (o «Traer desde» más atrás) vuelve a traer el historial. 5.5 `BankPush`: token de APNs al servidor con sesión
+  (se quita al cerrar sesión), el aviso silencioso trae lo nuevo y avisa «Llegaron N…» (una vez al día por banco), tocar
+  «pide volver a entrar» abre Bancos conectados de esa empresa; delegados en `App/ChirograApp.swift` (iPhone/iPad
+  nuevo, Mac ampliado). 5.7 «En pausa · faltan N días / Tus bancos se desconectan el 30 dic» en Banca, Inicio y la
+  fila «Bancos conectados» («Hasta el 30 dic»), y después «Tus bancos se desconectaron el…» con cada cuenta
+  «Desconectada · el…». Arreglo: una sincronización que termina después de desconectar ya no reactiva el banco
+  (prueba nueva en `PlaidSyncTests`). QA: `-qa.bancoCuentaNueva 1`, `-qa.bancoPlanVence <días>`,
+  `-qa.bancoDesconectados 1` (este deja desconectado el banco del simulador: volver a ponerlo con sqlite).
+- **Le toca al usuario** (sin esto, lo nuevo queda dormido y la app sigue como antes):
+  1. **CloudKit:** «Deploy Schema Changes…» del esquema 7 a Producción (creado en Desarrollo el 6-dic, «listo»). Antes
+     de instalar la 1.5 en sus aparatos.
+  2. **APNs:** en developer.apple.com › Keys, una llave con «Apple Push Notifications service»; en Supabase › Edge
+     Functions › Secrets, `APNS_KEY` (el .p8 entero) y `APNS_KEY_ID`.
+  3. **App Store Server API:** en App Store Connect › Users and Access › Integrations › In-App Purchase, una llave;
+     secretos `APPSTORE_KEY`, `APPSTORE_KEY_ID` y `APPSTORE_ISSUER_ID`. Sin ella el barrido nunca desconecta.
+  4. **Plaid:** encender «Account Select v2» (Link › Customization) para «Elegir otras cuentas».
+  5. **App Store Connect:** crear «Chirogra + Bank» (`com.chirogra.app.banco.mensual`), pendiente de antes.
+- **Instalar en sus aparatos:** copias listas (iPhone Debug y Mac Release, iCloud de Producción) en el scratchpad
+  (`inst/`); él eligió esperar. Ojo: la copia de Xcode usa la tienda de prueba (sus libros en solo lectura sin comprar
+  en sandbox) y, abierta la 1.5, la 1.4 ya no abre esos libros.
+- **Sigue sin hacer:** el interruptor «Conectar mi banco al terminar» del alta (saldo inicial desde el banco),
+  extractos, la forma propia del Mac, textos en inglés.
+
 ## Dónde va (5-dic, noche, segundo chat, después): la página 5 del canvas («Casos que faltan»)
 
 Sin commitear, encima de lo de abajo. Compila en iPhone, iPad y Mac; pruebas del paquete en verde (129 + 271 + 80).

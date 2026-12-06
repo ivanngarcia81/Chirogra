@@ -44,7 +44,7 @@ struct BankingView: View {
         // En la fila del iPhone, la cuenta corta («••4821»): el nombre completo no cabía junto a la propuesta.
         let names = Dictionary(accounts.map { ($0.id, $0.last4.isEmpty ? $0.name : "••\($0.last4)") }, uniquingKeysWith: { first, _ in first })
         let connections = allConnections.filter { $0.status != .disconnected }
-        let banner = BankBanner.current(connections, sync: sync)
+        let banner = BankBanner.current(connections, disconnected: allConnections.filter { $0.status == .disconnected }, sync: sync)
         List {
             if let banner {
                 Section {
@@ -168,6 +168,7 @@ struct BankingView: View {
         #if DEBUG
         .task {
             try? await Task.sleep(for: .seconds(1))
+            sync.applyQA(connections: allConnections, books: Bookkeeper(context: modelContext))
             if let file = QABanking.importFile { importing = BankImportRequest(file: file); return }
             if let index = QABanking.reviewIndex, pending.indices.contains(index) { reviewing = pending[index] }
             let bankAccounts = shown.filter { $0.subtype == .bank || $0.subtype == .creditCard }
@@ -201,6 +202,9 @@ struct BankingView: View {
     private func accountRow(_ account: Account, balance: Int64, connections: [BankConnection]) -> some View {
         let connection = feeds.first { $0.accountID == account.id }
             .flatMap { feed in connections.first { $0.id == feed.connectionID } }
+        // 1.5 (canvas `BancaDesconectados`): desconectado por pasar 30 días sin plan con banco.
+        let gone = connection == nil ? feeds.first { $0.accountID == account.id }
+            .flatMap { feed in allConnections.first { $0.id == feed.connectionID && sync.isPlanDisconnected($0) } } : nil
         let lastImport = connection == nil ? lastImportedDate(of: account) : nil
         let count = pending.filter { $0.accountID == account.id }.count
         let status = ReconciliationText.status(of: account, reconciliations: reconciliations)
@@ -210,7 +214,7 @@ struct BankingView: View {
         return HStack(spacing: 12) {
             if let connection {
                 BankLogo(connection: connection, size: Metrics.iconTile)
-            } else if lastImport != nil {
+            } else if lastImport != nil || gone != nil {
                 IconTile(systemImage: "doc", foreground: Palette.gray)
             } else {
                 IconTile(systemImage: account.bankSymbol, foreground: account.bankColor)
@@ -228,6 +232,14 @@ struct BankingView: View {
                 }
                 if let connection {
                     BankStateLine(state: sync.liveState(of: connection), bankName: isAX ? nil : connection.institutionName)
+                } else if let gone {
+                    HStack(spacing: 5) {
+                        StatusDot(color: Palette.gray)
+                        Text(sync.planDisconnectionDate(of: gone).map { String(localized: "Desconectada · el \($0.dayMonth)") }
+                             ?? String(localized: "Desconectada"))
+                    }
+                    .font(.footnote).foregroundStyle(Palette.ink2).lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 } else if let lastImport {
                     HStack(spacing: 5) {
                         StatusDot(color: Palette.gray)

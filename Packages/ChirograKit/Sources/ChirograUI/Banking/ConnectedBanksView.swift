@@ -202,6 +202,7 @@ struct BankDetailView: View {
     @State private var sync = BankFeedSync.shared
     @State private var model: BankFeedChoices
     @State private var reconnecting = false
+    @State private var choosingAccounts = false
     @State private var asksDisconnect = false
     @State private var errorMessage: String?
     @CompanyQuery(filter: #Predicate<BankTransaction> { $0.sourceRaw == "plaid" }) private var plaid: [BankTransaction]
@@ -280,9 +281,25 @@ struct BankDetailView: View {
                 SectionLabel(text: String(localized: "Cuentas de este banco"))
                     .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 7)
                 VStack(spacing: 12) {
+                    if sync.hasNewAccounts(connection) { newAccountCard }
                     BankFeedCards(model: model, balanceOnRight: true, readOnly: !mine)
                 }
                 .padding(.horizontal, Metrics.gutter)
+                if mine, !sync.hasNewAccounts(connection) {
+                    // «Elegir otras cuentas» (canvas `BancoOtras`): compartir más cuentas de este banco.
+                    Button { choosingAccounts = true } label: {
+                        Text("Elegir otras cuentas").foregroundStyle(Palette.brand)
+                            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .bankCard()
+                    .padding(.horizontal, Metrics.gutter).padding(.top, 12)
+                    Text("Abre la ventana de Plaid para compartir más cuentas de este banco. Las que ya traes no cambian.")
+                        .font(.footnote).foregroundStyle(Palette.ink2)
+                        .padding(.horizontal, 32).padding(.top, 7)
+                }
 
                 SectionLabel(text: String(localized: "Conexión"))
                     .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 7)
@@ -318,12 +335,41 @@ struct BankDetailView: View {
         .failureAlert($model.errorMessage)
         .failureAlert($errorMessage)
         .sheet(isPresented: $reconnecting) { BankConnectFlow(reconnect: connection) }
+        .sheet(isPresented: $choosingAccounts) { BankConnectFlow(newAccountsFor: connection) }
+        // Traer una cuenta que no se traía o «Traer desde» más atrás: lo de antes ya pasó sin entrar; se vuelve a traer.
+        .onChange(of: model.refetchRequests) {
+            Task { await sync.restart(connection, books: Bookkeeper(context: modelContext)) }
+        }
         .alert(Text("¿Desconectar \(connection.institutionName)?"), isPresented: $asksDisconnect) {
             Button("Desconectar", role: .destructive) { Task { await disconnect() } }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Chirogra deja de leer este banco. Los \(broughtCount) movimientos ya traídos se quedan en tus libros.")
         }
+    }
+
+    /// «Cuenta nueva» (canvas `BancoCuentaNueva`): el banco avisó de una cuenta que aún no se compartió.
+    private var newAccountCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                IconTile(systemImage: "creditcard", foreground: Palette.surface2, symbol: Palette.ink)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        StatusDot(color: Palette.blue)
+                        Text("Cuenta nueva").foregroundStyle(Palette.info)
+                    }
+                    .font(.footnote)
+                    Text("\(connection.institutionName) tiene una cuenta nueva").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text("\(connection.institutionName) avisó de esta cuenta. Todavía no entra en tus libros.")
+                        .font(.subheadline).foregroundStyle(Palette.ink2)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+            }
+            Button("Elegir otras cuentas") { choosingAccounts = true }.buttonStyle(.primary)
+        }
+        .padding(16)
+        .bankCard()
     }
 
     /// «5 dic 2026»; el de otra cuenta, «12 nov 2026 · por otra cuenta».

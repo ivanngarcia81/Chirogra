@@ -231,8 +231,12 @@ extension Bookkeeper {
             }
         }
 
-        connection.status = .active
-        connection.lastErrorCode = ""
+        // Una sincronización que terminó después de desconectar el banco (aquí, en otro aparato o por el servidor) no lo
+        // vuelve a dejar conectado.
+        if connection.status != .disconnected {
+            connection.status = .active
+            connection.lastErrorCode = ""
+        }
         connection.history = BankHistoryStatus(server: page.history)
         connection.lastSyncAt = now
         if summary.updated + summary.removed > 0 {

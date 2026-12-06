@@ -82,6 +82,7 @@ struct ChirograAccountView: View {
             Section {
                 Button(String(localized: "Cerrar sesión en este \(device)")) {
                     Task {
+                        await BankPush.forget()
                         await account.signOut()
                         dismiss()
                     }

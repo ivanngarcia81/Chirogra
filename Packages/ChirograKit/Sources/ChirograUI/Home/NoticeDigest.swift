@@ -140,10 +140,13 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let request = response.notification.request
-        // 1.5: «Llegaron N movimientos…» abre Banca › Por revisar de esa empresa.
-        if request.identifier.hasPrefix(BankFeedSync.arrivedPrefix) {
+        // 1.5: «Llegaron N movimientos…» abre Banca › Por revisar de esa empresa; «pide volver a entrar» (push del
+        // servidor), sus bancos conectados con el botón «Volver a entrar».
+        let kind = request.content.userInfo["chirogra"] as? String
+        if request.identifier.hasPrefix(BankFeedSync.arrivedPrefix) || kind == "banco-entrar" {
             let company = (request.content.userInfo["empresa"] as? String).flatMap(UUID.init(uuidString:))
-            if let company { await MainActor.run { ClientsRouter.shared.open(company, route: .bankInbox) } }
+            let route: ClientRoute = kind == "banco-entrar" ? .connectedBanks : .bankInbox
+            if let company { await MainActor.run { ClientsRouter.shared.open(company, route: route) } }
             return
         }
         guard request.identifier.hasPrefix(NoticeDigest.identifierPrefix) else { return }

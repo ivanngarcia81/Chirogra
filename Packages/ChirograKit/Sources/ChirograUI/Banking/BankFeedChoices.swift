@@ -30,15 +30,22 @@ final class BankFeedChoices {
     var open: UUID?
     var errorMessage: String?
 
-    init(connection: BankConnection, autosave: Bool) {
+    /// Solo estas cuentas del banco («Elige las cuentas nuevas», canvas 5.3).
+    let only: Set<UUID>?
+    /// En el detalle: un cambio que necesita volver a traer el historial (traer una cuenta que no se traía o «Traer
+    /// desde» más atrás). Lo mira la pantalla para pedirlo.
+    private(set) var refetchRequests = 0
+
+    init(connection: BankConnection, autosave: Bool, only: Set<UUID>? = nil) {
         self.connection = connection
         self.autosave = autosave
+        self.only = only
     }
 
     var broughtCount: Int { feeds.filter { (choices[$0.id] ?? .skip) != .skip }.count }
 
     func load(books: Bookkeeper, isNew: Bool) {
-        feeds = (try? books.bankFeeds(of: connection)) ?? []
+        feeds = ((try? books.bankFeeds(of: connection)) ?? []).filter { only?.contains($0.id) ?? true }
         for feed in feeds where choices[feed.id] == nil {
             let suggestion = try? books.suggestedLedgerAccount(for: feed)
             if let id = feed.accountID {
@@ -83,6 +90,12 @@ final class BankFeedChoices {
     @discardableResult
     private func save(_ feed: BankFeed, books: Bookkeeper) -> Bool {
         let date = dates[feed.id] ?? feed.importFrom
+        let wasBrought = feed.accountID != nil
+        let previousStart = feed.importFrom
+        defer {
+            // Lo de antes ya pasó por la sincronización sin entrar: hay que volver a traerlo.
+            if autosave, feed.accountID != nil, !wasBrought || feed.importFrom < previousStart { refetchRequests += 1 }
+        }
         do {
             switch choices[feed.id] ?? .skip {
             case .skip:
@@ -354,27 +367,30 @@ struct BankFeedCards: View {
 
 struct BankAccountsChoiceView: View {
     let connection: BankConnection
+    /// Solo las cuentas nuevas de un banco ya conectado («Elige las cuentas nuevas», canvas `CuentasNuevas`).
+    var only: Set<UUID>? = nil
     let onSaved: () -> Void
     @Environment(\.modelContext) private var modelContext
     @State private var model: BankFeedChoices
 
-    init(connection: BankConnection, onSaved: @escaping () -> Void) {
+    init(connection: BankConnection, only: Set<UUID>? = nil, onSaved: @escaping () -> Void) {
         self.connection = connection
+        self.only = only
         self.onSaved = onSaved
-        _model = State(initialValue: BankFeedChoices(connection: connection, autosave: false))
+        _model = State(initialValue: BankFeedChoices(connection: connection, autosave: false, only: only))
     }
+
+    private var isNewOnly: Bool { only != nil }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     BankLogo(connection: connection, size: 48).padding(.bottom, 6)
-                    Text("Elige las cuentas").font(.title.bold()).foregroundStyle(Palette.ink)
+                    Text(isNewOnly ? String(localized: "Elige las cuentas nuevas") : String(localized: "Elige las cuentas"))
+                        .font(.title.bold()).foregroundStyle(Palette.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text(model.feeds.count == 1
-                         ? String(localized: "\(connection.institutionName) compartió 1 cuenta. Di adónde va en tus libros y desde cuándo traer sus movimientos.")
-                         : String(localized: "\(connection.institutionName) compartió \(model.feeds.count) cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos."))
-                        .font(.subheadline).foregroundStyle(Palette.ink2)
+                    Text(verbatim: lead).font(.subheadline).foregroundStyle(Palette.ink2)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 4)
@@ -405,8 +421,28 @@ struct BankAccountsChoiceView: View {
         #endif
     }
 
+    private var lead: String {
+        let bank = connection.institutionName, count = model.feeds.count
+        if isNewOnly {
+            return count == 1
+                ? String(localized: "\(bank) compartió 1 cuenta nueva. Di adónde va en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian.")
+                : String(localized: "\(bank) compartió \(count) cuentas nuevas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos. Las que ya traes no cambian.")
+        }
+        return count == 1
+            ? String(localized: "\(bank) compartió 1 cuenta. Di adónde va en tus libros y desde cuándo traer sus movimientos.")
+            : String(localized: "\(bank) compartió \(count) cuentas. Di adónde va cada una en tus libros y desde cuándo traer sus movimientos.")
+    }
+
     private var summary: String {
         let brought = model.broughtCount
+        if isNewOnly {
+            if brought == 0 {
+                return model.feeds.count == 1 ? String(localized: "No traes la cuenta nueva. Puedes traerla después.")
+                    : String(localized: "No traes las cuentas nuevas. Puedes traerlas después.")
+            }
+            return brought == 1 ? String(localized: "Traes 1 cuenta nueva a tus libros.")
+                : String(localized: "Traes \(brought) cuentas nuevas a tus libros.")
+        }
         if brought == 0 { return String(localized: "No traes ninguna cuenta: el banco queda conectado, sin movimientos.") }
         return String(localized: "Traes \(brought) de \(model.feeds.count) cuentas a tus libros.")
     }

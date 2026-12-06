@@ -7,7 +7,7 @@
 //   SANDBOX, sin compra, con la persona de la sesión o, sin sesión, con un usuario fijo de pruebas.
 
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@6.2.18";
-import { planDelBanco } from "../_shared/apple.ts";
+import { type PlanDelBanco, planDelBanco } from "../_shared/apple.ts";
 import { type Ambiente, Fallo } from "./plaid.ts";
 
 const PROYECTO = "https://nybetiuxfzkbfoijssfo.supabase.co";
@@ -56,10 +56,11 @@ export async function quienLlama(req: Request): Promise<Quien> {
   return { usuario: sesion, ambiente: "production", prueba: false };
 }
 
-/// Cuántos bancos puede tener conectados quien llama; lanza `sin_plan` si su compra no trae el banco.
-export async function topeDelPlan(quien: Quien, compra: unknown): Promise<number> {
-  if (quien.prueba) return TOPE_DE_PRUEBA;
+/// El plan con banco de quien llama (`null` en las pruebas, que no lo necesitan) y cuántos bancos puede tener
+/// conectados; lanza `sin_plan` si su compra no trae el banco.
+export async function planDe(quien: Quien, compra: unknown): Promise<{ tope: number; plan: PlanDelBanco | null }> {
+  if (quien.prueba) return { tope: TOPE_DE_PRUEBA, plan: null };
   const plan = await planDelBanco(compra);
   if (!plan) throw new Fallo("sin_plan", "hace falta el plan con banco vigente", 402);
-  return plan.tope;
+  return { tope: plan.tope, plan };
 }

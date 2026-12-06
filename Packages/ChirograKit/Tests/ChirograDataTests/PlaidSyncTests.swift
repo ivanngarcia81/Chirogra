@@ -221,4 +221,14 @@ struct PlaidSyncTests {
         #expect(try books.bankTransactions(account: account("1010")).count == 1)
         #expect(try books.bankFeed(for: account("1010")) == nil)
     }
+
+    @Test("Una sincronización que termina después de desconectar no vuelve a dejar el banco conectado")
+    func syncAfterDisconnect() throws {
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: account("1010"), importFrom: day(-30))
+        try books.disconnectBankConnection(connection)
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [transaction("p1", -3, -2_500)]), to: connection, now: today)
+        #expect(connection.status == .disconnected)
+        #expect(try books.bankConnections().isEmpty)
+    }
 }

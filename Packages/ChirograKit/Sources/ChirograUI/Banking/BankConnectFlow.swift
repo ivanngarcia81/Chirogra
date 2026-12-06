@@ -37,6 +37,9 @@ struct BankConnectFlow: View {
     /// «Iniciar sesión en este iPad» (canvas `AppleAparato`): solo la sesión, para tocar los bancos que ya llegan por
     /// iCloud; luego se actualizan.
     var signInOnly = false
+    /// «Elegir otras cuentas» de un banco ya conectado (canvas 5.3): Plaid para compartir más cuentas y «Elige las cuentas
+    /// nuevas» solo con ellas.
+    var newAccountsFor: BankConnection? = nil
     /// «Gestionar bancos» desde el aviso del tope.
     var onManageBanks: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -50,12 +53,16 @@ struct BankConnectFlow: View {
     @State private var plaidRequest: PlaidLinkRequest?
     /// El `link_token` de la última ventana de Plaid (el servidor lo pide al conectar).
     @State private var lastLinkToken: String?
+    /// Cuentas del banco que ya había antes de «Elegir otras cuentas»: las demás son las nuevas.
+    @State private var feedsBefore: Set<UUID> = []
 
-    init(reconnect: BankConnection? = nil, signInOnly: Bool = false, onManageBanks: (() -> Void)? = nil) {
-        self.reconnect = reconnect
+    init(reconnect: BankConnection? = nil, signInOnly: Bool = false, newAccountsFor: BankConnection? = nil,
+         onManageBanks: (() -> Void)? = nil) {
+        self.reconnect = reconnect ?? newAccountsFor
         self.signInOnly = signInOnly
+        self.newAccountsFor = newAccountsFor
         self.onManageBanks = onManageBanks
-        var first: Step = signInOnly ? .apple : reconnect == nil ? .explain : .opening
+        var first: Step = signInOnly ? .apple : reconnect == nil && newAccountsFor == nil ? .explain : .opening
         #if DEBUG
         if reconnect == nil, !signInOnly, let qa = QABankConnect.firstStep { first = qa }
         if first == .opening, reconnect == nil, BankServer.testSecret == nil { first = .explain }
@@ -71,6 +78,8 @@ struct BankConnectFlow: View {
         /// Mac: Plaid está abierto en el navegador.
         case browser(link: String, url: URL?)
         case accounts(BankConnection)
+        /// Solo las cuentas nuevas de un banco ya conectado.
+        case newAccounts(BankConnection, Set<UUID>)
         case fetching(BankConnection)
         case problem(BankConnectProblem)
         /// «Importar CSV u OFX» desde un aviso (el banco no responde, falló el servidor): mientras tanto, un archivo.
@@ -145,6 +154,8 @@ struct BankConnectFlow: View {
                 BankFeedSync.shared.fetchFirstHistory(connection, context: modelContext)
                 withAnimation { step = .fetching(connection) }
             }
+        case .newAccounts(let connection, let feeds):
+            BankAccountsChoiceView(connection: connection, only: feeds) { Task { await newAccountsSaved(connection, feeds: feeds) } }
         case .fetching(let connection):
             BankFetchingStep(connection: connection, onDone: close)
         case .problem(let problem):
@@ -183,6 +194,8 @@ struct BankConnectFlow: View {
         do {
             try await account.signIn(identityToken: token, nonce: nonce)
             appleFailed = false
+            BankPush.start()
+            Task { await BankPush.sendToken() }
             if signInOnly {
                 dismiss()
                 await BankFeedSync.shared.syncAll(context: modelContext)
@@ -200,6 +213,9 @@ struct BankConnectFlow: View {
     private func openPlaid() async {
         working = true
         defer { working = false }
+        if let newAccountsFor {
+            feedsBefore = Set(((try? Bookkeeper(context: modelContext).bankFeeds(of: newAccountsFor)) ?? []).map(\.id))
+        }
         do {
             #if DEBUG
             // `-qa.bancoSinVentana 1`: el banco de prueba de Plaid sin su ventana (en el simulador no se puede escribir en ella).
@@ -209,14 +225,14 @@ struct BankConnectFlow: View {
             }
             #endif
             #if os(macOS)
-            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID, browser: true,
-                                                       language: language)
+            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
+                                                       newAccounts: newAccountsFor != nil, browser: true, language: language)
             guard let url = token.url else { throw BankServerError.server }
             NSWorkspace.shared.open(url)
             withAnimation { step = .browser(link: token.link_token, url: url) }
             #else
-            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID, browser: false,
-                                                       language: language)
+            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
+                                                       newAccounts: newAccountsFor != nil, browser: false, language: language)
             lastLinkToken = token.link_token
             plaidRequest = PlaidLinkRequest(linkToken: token.link_token)
             #endif
@@ -273,8 +289,41 @@ struct BankConnectFlow: View {
     private func reconnected(_ connection: BankConnection) async {
         let books = Bookkeeper(context: modelContext)
         try? books.markBankConnection(connection, status: .active)
+        if newAccountsFor != nil {
+            await newAccountsShared(connection, books: books)
+            return
+        }
         dismiss()
         await BankFeedSync.shared.sync(connection, books: books)
+    }
+
+    /// Plaid terminó «Elegir otras cuentas»: una sincronización trae las cuentas que ahora comparte el banco y quedan
+    /// como nuevas las que no estaban. Sin ninguna nueva, se cierra.
+    private func newAccountsShared(_ connection: BankConnection, books: Bookkeeper) async {
+        withAnimation { step = .opening }
+        await BankFeedSync.shared.sync(connection, books: books)
+        let new = Set(((try? books.bankFeeds(of: connection)) ?? []).map(\.id)).subtracting(feedsBefore)
+        if new.isEmpty {
+            await BankFeedSync.shared.markAccountsSeen(connection)
+            dismiss()
+        } else {
+            withAnimation { step = .newAccounts(connection, new) }
+        }
+    }
+
+    /// «Listo» en «Elige las cuentas nuevas»: si se trae alguna, se vuelve a traer el historial del banco (lo de la cuenta
+    /// nueva quedó atrás en la sincronización anterior; lo demás, la app lo salta).
+    private func newAccountsSaved(_ connection: BankConnection, feeds: Set<UUID>) async {
+        let books = Bookkeeper(context: modelContext)
+        let brought = ((try? books.bankFeeds(of: connection)) ?? []).contains { feeds.contains($0.id) && $0.accountID != nil }
+        guard brought else {
+            await BankFeedSync.shared.markAccountsSeen(connection)
+            dismiss()
+            return
+        }
+        withAnimation { step = .fetching(connection) }
+        await BankFeedSync.shared.restart(connection, accountsSeen: true, books: books)
+        BankFeedSync.shared.fetchFirstHistory(connection, context: modelContext)
     }
 
     private func browserFinished(_ state: BankServer.BrowserState) async {
@@ -711,6 +760,8 @@ private struct BankFetchingStep: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.background)
+        // «Te avisamos cuando lleguen»: el permiso para avisar, la primera vez.
+        .onAppear { BankPush.askPermission() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if done && !arrived.isEmpty {
                 BankSheetFooter(title: String(localized: "Revisar ahora"), action: onDone) {

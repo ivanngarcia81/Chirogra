@@ -17,6 +17,15 @@
 //   saldo        { conexion, compra }              → { cuentas }
 //   desconectar  { conexion }                      → { ok }
 //   borrar-cuenta                                  → { ok }
+//   reiniciar    { conexion, compra, cuentas_vistas? } → { ok }  (vuelve a traer todo: la app salta lo que ya tiene)
+//   cuentas-vistas { conexion }                    → { ok }   (quita el aviso de cuentas nuevas sin volver a traer)
+//   prueba-aviso { conexion, codigo }              → { ok }   (solo pruebas, sandbox: Plaid manda ese webhook)
+//   aparato      { token, apns, plataforma, idioma } → { ok }   (para las notificaciones push)
+//   quitar-aparato { token }                       → { ok }
+// `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas).
+// `conexiones` trae también `cuentas_nuevas` de cada una, `plan_vence` (el último plan con banco visto) y
+// `desconectadas` (las que se desconectaron por pasar 30 días sin plan, con su fecha).
+// Sin sesión: `/banco/webhook` (los avisos de Plaid, firmados) y `/banco/barrido` (pg_cron, cada día, con su secreto).
 // Errores: { error: <código> } con el estado HTTP del caso; los de Plaid, { error: "plaid", plaid, solicitud }.
 
 import postgres from "npm:postgres@3.4.9";
@@ -33,7 +42,10 @@ import {
   plaid,
   quitarItem,
 } from "./plaid.ts";
-import { type Quien, quienLlama, topeDelPlan, USUARIO_DE_PRUEBA } from "./quien.ts";
+import { type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
+import { avisar, avisoPideEntrar } from "./avisos.ts";
+import { estadoDeLaSuscripcion, tiendaEncendida } from "./tienda.ts";
+import { DIRECCION_WEBHOOK, recibirWebhook, webhookAutentico } from "./webhook.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 3, prepare: false });
 
@@ -43,6 +55,10 @@ const MAX_BYTES = 20_000;
 const TURNO_MINUTOS = 3;
 /// Historia que se pide a Plaid al conectar (no cuesta más). La app descarta lo anterior a «Traer desde» de cada cuenta.
 const DIAS_DE_HISTORIA = 730;
+/// Sin plan con banco, los bancos quedan en pausa y a los 30 días se desconectan (decisión del usuario del 6-dic).
+const DIAS_SIN_PLAN = 30;
+/// Las desconectadas por falta de plan se recuerdan este tiempo (la app dice «se desconectaron el 30 dic»).
+const DIAS_DE_RECUERDO = 120;
 /// El banco falso de sandbox para `conectar-prueba` (First Platypus Bank, sin OAuth).
 const BANCO_DE_PRUEBA = "ins_109508";
 
@@ -75,7 +91,25 @@ const conexionParaLaApp = (c: Fila) => ({
   historial: c.historial,
   creada: c.creada,
   sincronizada: c.sincronizada,
+  cuentas_nuevas: !!c.cuentas_nuevas,
 });
+
+/// Cuántos bancos puede tener conectados quien llama (lanza `sin_plan` sin un plan con banco). Apunta el plan visto:
+/// el barrido de cada día sabe así desde cuándo no lo tiene.
+async function topeDelPlan(quien: Quien, compra: unknown): Promise<number> {
+  const { tope, plan } = await planDe(quien, compra);
+  if (plan) {
+    const vence = new Date(plan.vence);
+    await sql`
+      insert into banco.planes as p (usuario, ambiente, producto, transaccion_original, vence, tienda)
+      values (${quien.usuario}, ${quien.ambiente}, ${plan.producto}, ${plan.original}, ${vence}, ${plan.tienda})
+      on conflict (usuario, ambiente) do update
+        set producto = excluded.producto, transaccion_original = excluded.transaccion_original,
+            vence = greatest(p.vence, excluded.vence), tienda = excluded.tienda, visto = now()
+        where p.vence < excluded.vence or p.producto <> excluded.producto`;
+  }
+  return tope;
+}
 
 async function conexionDe(quien: Quien, id: unknown): Promise<Fila> {
   const conexion = uuid(id);
@@ -120,11 +154,14 @@ async function enlace(quien: Quien, cuerpo: Cuerpo) {
   let reparar: string | null = null;
   if (cuerpo.conexion) {
     // Modo actualizar («volver a entrar al banco»): la llave, sin productos ni `account_filters` (Plaid los rechaza).
+    // Con `cuentas`, para elegir otras cuentas del banco (las nuevas o las que no se compartieron al conectar).
     await topeDelPlan(quien, cuerpo.compra);
     const c = await conexionDe(quien, cuerpo.conexion);
     peticion.access_token = await llaveDe(c);
+    if (cuerpo.cuentas === true) peticion.update = { account_selection_enabled: true };
     reparar = c.id;
   } else {
+    peticion.webhook = DIRECCION_WEBHOOK;
     await cabeOtra(quien, cuerpo.compra);
     peticion.products = ["transactions"];
     peticion.transactions = { days_requested: DIAS_DE_HISTORIA };
@@ -172,8 +209,9 @@ async function conectarCon(quien: Quien, publicToken: string, empresa: string | 
     const [s] = await sql`select vault.create_secret(${access_token}, ${"plaid-" + item_id}) as id`;
     llave = s.id;
     const [c] = await sql`
-      insert into banco.conexiones (usuario, empresa, ambiente, item_id, llave, institucion_id, institucion)
-      values (${quien.usuario}, ${empresa}, ${amb}, ${item_id}, ${llave}, ${item?.institution_id ?? ""}, ${banco.nombre})
+      insert into banco.conexiones (usuario, empresa, ambiente, item_id, llave, institucion_id, institucion, webhook_puesto)
+      values (${quien.usuario}, ${empresa}, ${amb}, ${item_id}, ${llave}, ${item?.institution_id ?? ""}, ${banco.nombre},
+              ${item?.webhook === DIRECCION_WEBHOOK})
       returning *`;
     id = c.id;
     const { accounts } = await plaid(amb, "/accounts/get", { access_token });
@@ -237,6 +275,7 @@ async function conectarPrueba(quien: Quien, cuerpo: Cuerpo) {
       override_username: texto(cuerpo.usuario_prueba, 60) || "user_transactions_dynamic",
       override_password: "pass_good",
       transactions: { days_requested: DIAS_DE_HISTORIA },
+      webhook: DIRECCION_WEBHOOK,
     },
   });
   return json(await conectarCon(quien, public_token, uuid(cuerpo.empresa)));
@@ -282,15 +321,30 @@ async function traerCambios(amb: Ambiente, accessToken: string, cursorInicial: s
   }
 }
 
-/// Apunta el error de Plaid en la conexión; si se arregla volviendo a entrar, la deja en `pide_login`.
+/// Apunta el error de Plaid en la conexión; si se arregla volviendo a entrar, la deja en `pide_login`. Lo vio la
+/// persona en la app: cuenta como el primer aviso (los recordatorios push salen a los 3 y a los 7 días).
 async function anotarError(id: string, e: unknown) {
   if (!(e instanceof FalloPlaid)) return;
   const pideEntrar = PIDEN_ENTRAR.has(e.codigoPlaid);
   await sql`
     update banco.conexiones
-       set error = ${e.codigoPlaid}, estado = case when ${pideEntrar} then 'pide_login' else estado end
+       set error = ${e.codigoPlaid},
+           login_avisos = case when ${pideEntrar} and estado <> 'pide_login' then 1 else login_avisos end,
+           login_avisado = case when ${pideEntrar} and estado <> 'pide_login' then now() else login_avisado end,
+           estado = case when ${pideEntrar} then 'pide_login' else estado end
      where id = ${id}`;
   if (pideEntrar) throw new Fallo("pide_login", e.message, 409);
+}
+
+/// Los Items conectados antes de los webhooks: se les pone la dirección la primera vez que se sincronizan.
+async function ponerWebhook(c: Fila, llave: string) {
+  if (c.webhook_puesto) return;
+  try {
+    await plaid(c.ambiente, "/item/webhook/update", { access_token: llave, webhook: DIRECCION_WEBHOOK });
+    await sql`update banco.conexiones set webhook_puesto = true where id = ${c.id}`;
+  } catch (e) {
+    console.error("webhook", String(e));
+  }
 }
 
 async function sincronizar(quien: Quien, cuerpo: Cuerpo) {
@@ -310,7 +364,9 @@ async function sincronizar(quien: Quien, cuerpo: Cuerpo) {
   }
 
   try {
-    const r = await traerCambios(quien.ambiente, await llaveDe(c), c.cursor);
+    const llave = await llaveDe(c);
+    await ponerWebhook(c, llave);
+    const r = await traerCambios(quien.ambiente, llave, c.cursor);
     const permitidas = new Set(
       r.cuentas.filter((a) => cuentaPermitida(a.type, a.subtype)).map((a) => String(a.account_id)),
     );
@@ -322,7 +378,7 @@ async function sincronizar(quien: Quien, cuerpo: Cuerpo) {
     const avanza = historial && HISTORIAL.indexOf(historial) > HISTORIAL.indexOf(c.historial) ? historial : c.historial;
     await sql`
       update banco.conexiones
-         set cursor_pendiente = ${r.cursor}, estado = 'activa', error = null, historial = ${avanza}
+         set cursor_pendiente = ${r.cursor}, estado = 'activa', error = null, historial = ${avanza}, login_avisos = 0
        where id = ${c.id} and turno = ${c.turno}`;
     return json({
       turno: c.turno,
@@ -368,6 +424,159 @@ async function saldo(quien: Quien, cuerpo: Cuerpo) {
   }
 }
 
+/// Vuelve a traer todo desde el principio (el cursor a cero): al traer una cuenta que antes no se traía, al elegir
+/// cuentas nuevas o al poner «Traer desde» más atrás. La app salta lo que ya tiene. Suelta el turno: si otro aparato
+/// estaba sincronizando, su confirmación ya no mueve el cursor. Con `cuentas_vistas`, se quita el aviso de cuentas nuevas.
+async function reiniciar(quien: Quien, cuerpo: Cuerpo) {
+  await topeDelPlan(quien, cuerpo.compra);
+  const c = await conexionDe(quien, cuerpo.conexion);
+  await sql`
+    update banco.conexiones
+       set cursor = '', cursor_pendiente = null, turno = null, turno_hasta = null,
+           cuentas_nuevas = case when ${cuerpo.cuentas_vistas === true} then false else cuentas_nuevas end
+     where id = ${c.id}`;
+  return json({ ok: true });
+}
+
+/// Se eligieron las cuentas nuevas sin traer ninguna: se quita el aviso sin volver a traer nada.
+async function cuentasVistas(quien: Quien, cuerpo: Cuerpo) {
+  const c = await conexionDe(quien, cuerpo.conexion);
+  await sql`update banco.conexiones set cuentas_nuevas = false where id = ${c.id}`;
+  return json({ ok: true });
+}
+
+const AVISOS_DE_PRUEBA = new Set(["NEW_ACCOUNTS_AVAILABLE", "SYNC_UPDATES_AVAILABLE", "LOGIN_REPAIRED", "ERROR"]);
+
+/// Solo pruebas (sandbox): que Plaid mande un aviso (webhook) de este banco, como si pasara de verdad.
+async function pruebaAviso(quien: Quien, cuerpo: Cuerpo) {
+  if (!quien.prueba || quien.ambiente !== "sandbox") throw new Fallo("solo_pruebas", "solo en las pruebas", 403);
+  const codigo = texto(cuerpo.codigo, 60);
+  if (!AVISOS_DE_PRUEBA.has(codigo)) throw new Fallo("peticion", "aviso desconocido");
+  const c = await conexionDe(quien, cuerpo.conexion);
+  const llave = await llaveDe(c);
+  await ponerWebhook(c, llave);
+  if (codigo === "ERROR") {
+    // «Pide volver a entrar»: Plaid pone el banco en ITEM_LOGIN_REQUIRED y manda el aviso él mismo.
+    await plaid("sandbox", "/sandbox/item/reset_login", { access_token: llave });
+    return json({ ok: true });
+  }
+  const peticion: Record<string, unknown> = { access_token: llave, webhook_code: codigo };
+  if (codigo === "SYNC_UPDATES_AVAILABLE") peticion.webhook_type = "TRANSACTIONS";
+  await plaid("sandbox", "/sandbox/item/fire_webhook", peticion);
+  return json({ ok: true });
+}
+
+const TOKEN_APARATO = /^[0-9a-f]{32,200}$/i;
+
+/// El aparato para las notificaciones push. Si el token era de otra persona (otro Apple ID en el mismo aparato), pasa a
+/// esta.
+async function aparato(quien: Quien, cuerpo: Cuerpo) {
+  const token = texto(cuerpo.token, 200).toLowerCase();
+  if (!TOKEN_APARATO.test(token)) throw new Fallo("peticion", "token de aparato no válido");
+  const apns = cuerpo.apns === "sandbox" ? "sandbox" : "production";
+  const plataforma = cuerpo.plataforma === "macos" ? "macos" : "ios";
+  const idioma = cuerpo.idioma === "en" ? "en" : "es";
+  await sql`
+    insert into banco.aparatos (token, usuario, apns, plataforma, idioma)
+    values (${token}, ${quien.usuario}, ${apns}, ${plataforma}, ${idioma})
+    on conflict (token) do update
+      set usuario = excluded.usuario, apns = excluded.apns, plataforma = excluded.plataforma,
+          idioma = excluded.idioma, actualizado = now()`;
+  return json({ ok: true });
+}
+
+async function quitarAparato(quien: Quien, cuerpo: Cuerpo) {
+  const token = texto(cuerpo.token, 200).toLowerCase();
+  await sql`delete from banco.aparatos where token = ${token} and usuario = ${quien.usuario}`;
+  return json({ ok: true });
+}
+
+async function conexiones(quien: Quien) {
+  const filas = await sql`
+    select * from banco.conexiones
+     where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'
+     order by creada`;
+  const [plan] = await sql`select vence from banco.planes where usuario = ${quien.usuario} and ambiente = ${quien.ambiente}`;
+  const sinPlan = await sql`
+    select id, institucion, desconectada_el from banco.conexiones
+     where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado = 'desconectada'
+       and desconectada_el is not null
+     order by desconectada_el desc`;
+  return json({
+    conexiones: filas.map(conexionParaLaApp),
+    plan_vence: plan?.vence ?? null,
+    desconectadas: sinPlan.map((c) => ({ id: c.id, institucion: c.institucion, desconectada_el: c.desconectada_el })),
+  });
+}
+
+// ===========================================================================
+// El barrido de cada día (pg_cron): recordatorios y los 30 días sin plan
+// ===========================================================================
+
+async function secretoDelBarrido(): Promise<string> {
+  const [s] = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'banco_barrido'`;
+  return (s?.decrypted_secret as string | undefined) ?? "";
+}
+
+async function barrido() {
+  const hecho = { recordatorios: 0, desconectadas: 0, revisadas: 0 };
+
+  // «Pide volver a entrar» sin arreglar: recordatorio a los 3 días y otro a los 7; nunca más.
+  const pendientes = await sql`
+    select * from banco.conexiones
+     where estado = 'pide_login'
+       and ((login_avisos = 1 and login_avisado < now() - interval '3 days')
+         or (login_avisos = 2 and login_avisado < now() - interval '4 days'))`;
+  for (const c of pendientes) {
+    await sql`update banco.conexiones set login_avisos = login_avisos + 1, login_avisado = now() where id = ${c.id}`;
+    if (await avisar(sql, c.usuario, avisoPideEntrar(c))) hecho.recordatorios++;
+  }
+
+  // 30 días sin plan con banco: se quitan en Plaid (dejan de cobrarse). Antes se pregunta a la App Store: la
+  // suscripción pudo renovarse sin que la app lo mandara. Sin la llave de la App Store no se desconecta a nadie.
+  if (tiendaEncendida()) {
+    const vencidos = await sql`
+      select p.* from banco.planes p
+       where p.vence < now()
+         and exists (select 1 from banco.conexiones c
+                      where c.usuario = p.usuario and c.ambiente = p.ambiente and c.estado <> 'desconectada')`;
+    for (const p of vencidos) {
+      hecho.revisadas++;
+      const estado = await estadoDeLaSuscripcion(p.transaccion_original, p.tienda);
+      if (!estado) continue;
+      if (estado.vigente && estado.conBanco) {
+        await sql`update banco.planes set vence = ${new Date(estado.vence)}, visto = now() where usuario = ${p.usuario} and ambiente = ${p.ambiente}`;
+        continue;
+      }
+      const sinBancoDesde = Math.max(new Date(p.vence).getTime(), estado.conBanco ? estado.vence : 0);
+      if (Date.now() - sinBancoDesde < DIAS_SIN_PLAN * 86_400_000) continue;
+      const filas = await sql`
+        select * from banco.conexiones where usuario = ${p.usuario} and ambiente = ${p.ambiente} and estado <> 'desconectada'`;
+      for (const c of filas) {
+        try {
+          if (c.llave) {
+            await quitarItem(c.ambiente, await llaveDe(c));
+            await sql`delete from vault.secrets where id = ${c.llave}`;
+          }
+          await sql`
+            update banco.conexiones
+               set estado = 'desconectada', llave = null, error = 'SIN_PLAN', desconectada_el = now(),
+                   turno = null, turno_hasta = null, cursor_pendiente = null
+             where id = ${c.id}`;
+          hecho.desconectadas++;
+        } catch (e) {
+          console.error("barrido", c.id, String(e));
+        }
+      }
+    }
+  }
+  await sql`
+    delete from banco.conexiones
+     where estado = 'desconectada' and desconectada_el < now() - make_interval(days => ${DIAS_DE_RECUERDO})`;
+  console.log("barrido", JSON.stringify(hecho));
+  return json(hecho);
+}
+
 // ===========================================================================
 // Desconectar y borrar la cuenta
 // ===========================================================================
@@ -396,6 +605,8 @@ async function borrarCuenta(quien: Quien) {
   const filas = await sql`select * from banco.conexiones where usuario = ${quien.usuario}`;
   for (const c of filas) await quitarConexion(c);
   await sql`delete from banco.enlaces where usuario = ${quien.usuario}`;
+  await sql`delete from banco.aparatos where usuario = ${quien.usuario}`;
+  await sql`delete from banco.planes where usuario = ${quien.usuario}`;
   if (UUID.test(quien.usuario) && quien.usuario !== USUARIO_DE_PRUEBA) {
     const servicio = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const r = await fetch(`https://nybetiuxfzkbfoijssfo.supabase.co/auth/v1/admin/users/${quien.usuario}`, {
@@ -422,16 +633,47 @@ Deno.serve(async (req) => {
     return json({ error: "peticion" }, 400);
   }
 
+  const ruta = new URL(req.url).pathname;
+  if (ruta.endsWith("/webhook")) {
+    // Los avisos de Plaid: sin sesión, pero firmados por Plaid.
+    const ambiente = cuerpo.environment === "sandbox" ? "sandbox" : "production";
+    if (!(await webhookAutentico(req, crudo, ambiente))) return json({ error: "firma" }, 401);
+    try {
+      await recibirWebhook(sql, cuerpo);
+    } catch (e) {
+      console.error("webhook", String(e));
+    }
+    return json({ ok: true });
+  }
+  if (ruta.endsWith("/barrido")) {
+    const secreto = await secretoDelBarrido();
+    const dado = req.headers.get("x-chirogra-barrido") ?? "";
+    let distinto = secreto.length === 0 || dado.length !== secreto.length ? 1 : 0;
+    for (let i = 0; i < Math.min(dado.length, secreto.length); i++) distinto |= dado.charCodeAt(i) ^ secreto.charCodeAt(i);
+    if (distinto) return json({ error: "sin_sesion" }, 401);
+    try {
+      return await barrido();
+    } catch (e) {
+      console.error("barrido", String(e));
+      return json({ error: "servidor" }, 500);
+    }
+  }
+
   try {
     const quien = await quienLlama(req);
     switch (cuerpo.accion) {
-      case "conexiones": {
-        const filas = await sql`
-          select * from banco.conexiones
-           where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'
-           order by creada`;
-        return json({ conexiones: filas.map(conexionParaLaApp) });
-      }
+      case "conexiones":
+        return await conexiones(quien);
+      case "reiniciar":
+        return await reiniciar(quien, cuerpo);
+      case "cuentas-vistas":
+        return await cuentasVistas(quien, cuerpo);
+      case "prueba-aviso":
+        return await pruebaAviso(quien, cuerpo);
+      case "aparato":
+        return await aparato(quien, cuerpo);
+      case "quitar-aparato":
+        return await quitarAparato(quien, cuerpo);
       case "enlace":
         return await enlace(quien, cuerpo);
       case "conectar":

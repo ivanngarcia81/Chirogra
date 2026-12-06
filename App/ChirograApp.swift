@@ -12,6 +12,8 @@ struct ChirograApp: App {
     @State private var books: BooksStore
     #if os(macOS)
     @NSApplicationDelegateAdaptor(ChirograAppDelegate.self) private var appDelegate
+    #else
+    @UIApplicationDelegateAdaptor(ChirograPhoneDelegate.self) private var phoneDelegate
     #endif
 
     init() {
@@ -148,6 +150,31 @@ final class ChirograAppDelegate: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.bool(forKey: ChirograStore.syncEnabledKey) {
             NSApplication.shared.registerForRemoteNotifications()
         }
+    }
+
+    /// 1.5: el token de este Mac para los avisos de los bancos (canvas, página 5.5).
+    func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        BankPush.registered(deviceToken: deviceToken)
+    }
+
+    /// 1.5: «hay movimientos nuevos» de un banco: se traen (los de iCloud los atiende CloudKit por su cuenta).
+    func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        Task { @MainActor in _ = await BankPush.handle(userInfo) }
+    }
+}
+#else
+import UIKit
+
+/// 1.5: los avisos push de los bancos en el iPhone y el iPad (canvas, página 5.5). Los de iCloud los atiende CloudKit por
+/// su cuenta; aquí solo los de Chirogra.
+final class ChirograPhoneDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        BankPush.registered(deviceToken: deviceToken)
+    }
+
+    func application(_ application: UIApplication,
+                     didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        await BankPush.handle(userInfo) ? .newData : .noData
     }
 }
 #endif

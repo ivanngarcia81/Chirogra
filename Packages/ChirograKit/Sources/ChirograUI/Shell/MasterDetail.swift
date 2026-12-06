@@ -903,7 +903,7 @@ private struct BankingMasterList: View {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
         let connections = allConnections.filter { $0.status != .disconnected }
-        let banner = BankBanner.current(connections, sync: sync)
+        let banner = BankBanner.current(connections, disconnected: allConnections.filter { $0.status == .disconnected }, sync: sync)
         List(selection: $selection) {
             Group {
                 if let banner {

@@ -80,7 +80,12 @@ extension BankFeedSync {
         }
         if connection.status == .needsLogin || problems[id] == .needsLogin { return .needsLogin }
         let store = SubscriptionStore.shared
-        if BankServer.testSecret == nil, !store.includesBank, store.status != .notConfigured, store.status != .unknown {
+        var checksPlan = BankServer.testSecret == nil
+        #if DEBUG
+        // `-qa.bancoPlanVence <días>`: también con los bancos de prueba, para ver «En pausa» y «se desconectan el…».
+        if UserDefaults.standard.object(forKey: "qa.bancoPlanVence") != nil { checksPlan = true }
+        #endif
+        if checksPlan, !store.includesBank, store.status != .notConfigured, store.status != .unknown {
             return .paused(connection.lastSyncAt)
         }
         if isFetchingHistory(connection) { return .fetchingHistory }
@@ -114,6 +119,8 @@ struct BankStateLine: View {
                 Text(verbatim: state.word).foregroundStyle(isSelected ? colors.secondary : state.textColor).lineLimit(1).layoutPriority(1)
                 Text(verbatim: detail ?? state.when).foregroundStyle(colors.secondary).lineLimit(1)
             }
+            // El estado antes que el nombre del banco (si no caben, se corta el banco).
+            .layoutPriority(1)
             if let bankName {
                 Spacer(minLength: 6)
                 Text(verbatim: bankName).foregroundStyle(colors.secondary).lineLimit(1)
@@ -165,7 +172,13 @@ struct BankBanner: Equatable {
         case noSession
         case needsLogin(BankConnection)
         case fetching(BankConnection)
+        /// El banco tiene una cuenta que aún no se compartió (canvas `BancaCuentaNueva`).
+        case newAccount(BankConnection)
         case paused
+        /// Sin plan con banco, con la fecha en que se desconectan (canvas `BancaSinPlan30`).
+        case planEnding(Date)
+        /// Se desconectaron por pasar 30 días sin plan con banco (canvas `BancaDesconectados`).
+        case planDisconnected(Date?)
         case offline
     }
 
@@ -173,7 +186,11 @@ struct BankBanner: Equatable {
 
     /// El aviso que toca con estos bancos (`nil` si todo va bien).
     @MainActor
-    static func current(_ connections: [BankConnection], sync: BankFeedSync) -> BankBanner? {
+    static func current(_ connections: [BankConnection], disconnected: [BankConnection] = [], sync: BankFeedSync) -> BankBanner? {
+        // Sin ningún banco activo, los que el servidor desconectó por falta de plan.
+        if connections.isEmpty, let gone = disconnected.first(where: { sync.isPlanDisconnected($0) }) {
+            return BankBanner(kind: .planDisconnected(sync.planDisconnectionDate(of: gone)))
+        }
         let access = connections.map { sync.access(to: $0) }
         if !sync.noSessionNoticeHidden, access.contains(.noSession) { return BankBanner(kind: .noSession) }
         // Los de otra cuenta no avisan aquí: desde este aparato no se puede hacer nada con ellos.
@@ -183,7 +200,13 @@ struct BankBanner: Equatable {
         }
         let states = connections.filter { sync.access(to: $0) == .full }.map { ($0, sync.liveState(of: $0)) }
         if let (connection, _) = states.first(where: { $0.1 == .fetchingHistory }) { return BankBanner(kind: .fetching(connection)) }
-        if states.contains(where: { if case .paused = $0.1 { true } else { false } }) { return BankBanner(kind: .paused) }
+        if let connection = connections.first(where: { sync.hasNewAccounts($0) && !sync.hiddenNewAccounts.contains($0.serverID) }) {
+            return BankBanner(kind: .newAccount(connection))
+        }
+        if states.contains(where: { if case .paused = $0.1 { true } else { false } }) {
+            if let date = sync.disconnectDate { return BankBanner(kind: .planEnding(date)) }
+            return BankBanner(kind: .paused)
+        }
         if states.contains(where: { if case .offline = $0.1 { true } else { false } }) { return BankBanner(kind: .offline) }
         return nil
     }
@@ -195,6 +218,7 @@ struct BankBannerCard: View {
     let showPlans: () -> Void
     let retry: () -> Void
     @State private var signingIn = false
+    @State private var choosingAccounts: BankConnection?
 
     var body: some View {
         let texts = texts
@@ -235,15 +259,18 @@ struct BankBannerCard: View {
         }
         .padding(16)
         .sheet(isPresented: $signingIn) { BankConnectFlow(signInOnly: true) }
+        .sheet(item: $choosingAccounts) { BankConnectFlow(newAccountsFor: $0) }
     }
 
     @ViewBuilder private var leading: some View {
         switch banner.kind {
-        case .needsLogin(let connection), .fetching(let connection):
+        case .needsLogin(let connection), .fetching(let connection), .newAccount(let connection):
             BankLogo(connection: connection, size: 36)
         case .noSession:
             IconTile(systemImage: "person.fill", foreground: Palette.gray)
-        case .paused:
+        case .planDisconnected:
+            IconTile(systemImage: "powerplug", foreground: Palette.gray)
+        case .paused, .planEnding:
             IconTile(systemImage: "pause", foreground: Palette.gray)
         case .offline:
             IconTile(systemImage: "wifi.slash", foreground: Palette.gray)
@@ -268,6 +295,10 @@ struct BankBannerCard: View {
         init(_ state: BankLiveState, _ kicker: String, _ title: String, _ body: String, action: Action? = nil) {
             (dot, color, self.kicker, self.title, self.body, self.action) = (state.dot, state.textColor, kicker, title, body, action)
         }
+
+        init(dot: Color, color: Color, _ kicker: String, _ title: String, _ body: String, action: Action? = nil) {
+            (self.dot, self.color, self.kicker, self.title, self.body, self.action) = (dot, color, kicker, title, body, action)
+        }
     }
 
     private var texts: Texts {
@@ -291,6 +322,28 @@ struct BankBannerCard: View {
                              String(localized: "Pasa cuando cambias la contraseña, o cada cierto tiempo porque el banco lo pide. Desde el \($0.dayMonth) no llega nada nuevo; lo que ya tienes no se toca.")
                          } ?? String(localized: "Pasa cuando cambias la contraseña, o cada cierto tiempo porque el banco lo pide. Lo que ya tienes no se toca."),
                          action: Action(title: String(localized: "Volver a entrar")) { reconnect(connection) })
+        case .newAccount(let connection):
+            var texts = Texts(dot: Palette.blue, color: Palette.info, String(localized: "Cuenta nueva"),
+                              String(localized: "\(connection.institutionName) tiene una cuenta nueva"),
+                              String(localized: "Todavía no entra en tus libros. Elige si la traes y adónde va."),
+                              action: Action(title: String(localized: "Elegir cuentas")) { choosingAccounts = connection })
+            texts.later = { withAnimation { _ = BankFeedSync.shared.hiddenNewAccounts.insert(connection.serverID) } }
+            return texts
+        case .planEnding(let date):
+            let days = max(0, Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now),
+                                                              to: Calendar.current.startOfDay(for: date)).day ?? 0)
+            let since = Calendar.current.date(byAdding: .day, value: -BankFeedSync.daysWithoutPlan, to: date)?.dayMonth ?? ""
+            return Texts(dot: Palette.orange, color: Palette.warning,
+                         days == 1 ? String(localized: "En pausa · falta 1 día") : String(localized: "En pausa · faltan \(days) días"),
+                         String(localized: "Tus bancos se desconectan el \(date.dayMonth)"),
+                         String(localized: "Lo que ya llegó se queda en tus libros. Están en pausa desde el \(since); si vuelves a un plan con banco antes del \(date.dayMonth), siguen conectados y se ponen al día solos."),
+                         action: Action(title: String(localized: "Ver planes"), run: showPlans))
+        case .planDisconnected(let date):
+            return Texts(dot: Palette.gray, color: Palette.ink2, String(localized: "Bancos desconectados"),
+                         date.map { String(localized: "Tus bancos se desconectaron el \($0.dayMonth)") }
+                            ?? String(localized: "Tus bancos se desconectaron"),
+                         String(localized: "Pasaron 30 días sin plan con banco. Lo que ya llegó sigue en tus libros. Para que vuelvan a llegar movimientos, elige un plan con banco y conéctalos otra vez; o sigue importando CSV u OFX."),
+                         action: Action(title: String(localized: "Ver planes"), run: showPlans))
         case .paused:
             return Texts(.paused(nil), String(localized: "Sin plan con banco"), String(localized: "Tus bancos están en pausa"),
                          String(localized: "Tu plan con banco terminó. Lo que ya llegó se queda en tus libros; lo nuevo no llega. Puedes seguir importando CSV u OFX."),
@@ -521,46 +574,85 @@ struct BankEmptyCard: View {
 
 // MARK: - Inicio: un banco pide volver a entrar (canvas `InicioAviso`)
 
-/// Tarjeta de Inicio cuando un banco dejó de traer movimientos porque pide volver a entrar: sin eso no llega nada nuevo.
+/// Tarjeta de Inicio cuando un banco dejó de traer movimientos porque pide volver a entrar (sin eso no llega nada nuevo)
+/// o, sin plan con banco, cuándo se desconectan (canvas `InicioAviso` e `InicioSinPlan30`).
 struct BankLoginHomeCard: View {
     /// Márgenes de la tarjeta (solo cuando se ve: sin aviso no ocupa nada).
     var insets = EdgeInsets(top: 8, leading: Metrics.gutter, bottom: 0, trailing: Metrics.gutter)
     @CompanyQuery(filter: #Predicate<BankConnection> { $0.statusRaw == "needsLogin" }, sort: \BankConnection.connectedAt)
     private var waiting: [BankConnection]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @State private var sync = BankFeedSync.shared
     @State private var reconnecting: BankConnection?
     @State private var showsBanking = false
+    @State private var showsPlans = false
+
+    /// Sin plan con banco y con la fecha en que se desconectan.
+    private var planEnds: Date? {
+        guard let date = sync.disconnectDate else { return nil }
+        let paused = connections.contains { connection in
+            guard connection.status != .disconnected, sync.access(to: connection) == .full else { return false }
+            if case .paused = sync.liveState(of: connection) { return true }
+            return false
+        }
+        return paused ? date : nil
+    }
 
     var body: some View {
         if let connection = waiting.first(where: { sync.isMine($0) }) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
-                    BankLogo(connection: connection, size: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 5) {
-                            StatusDot(color: Palette.orange)
-                            Text("Pide volver a entrar").foregroundStyle(Palette.warning)
-                        }
-                        .font(.footnote)
-                        Text("\(connection.institutionName) dejó de enviar movimientos").font(.body.weight(.semibold))
-                            .foregroundStyle(Palette.ink)
-                        Text(verbatim: detail(connection)).font(.subheadline).foregroundStyle(Palette.ink2)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                Button("Volver a entrar") { reconnecting = connection }.buttonStyle(.primary)
-                Button("Ver en Banca") { showsBanking = true }
-                    .buttonStyle(.plain).foregroundStyle(Palette.brand)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.target)
-            }
-            .padding(16)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-            .padding(insets)
-            .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
-            .navigationDestination(isPresented: $showsBanking) { ConnectedBanksView() }
+            card(leading: AnyView(BankLogo(connection: connection, size: 36)), dot: Palette.orange, color: Palette.warning,
+                 kicker: String(localized: "Pide volver a entrar"),
+                 title: String(localized: "\(connection.institutionName) dejó de enviar movimientos"),
+                 detail: detail(connection), action: String(localized: "Volver a entrar")) { reconnecting = connection }
+        } else if let date = planEnds {
+            let days = max(0, Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now),
+                                                              to: Calendar.current.startOfDay(for: date)).day ?? 0)
+            card(leading: AnyView(IconTile(systemImage: "pause", foreground: Palette.gray)), dot: Palette.orange, color: Palette.warning,
+                 kicker: days == 1 ? String(localized: "En pausa · falta 1 día") : String(localized: "En pausa · faltan \(days) días"),
+                 title: String(localized: "Tus bancos se desconectan el \(date.dayMonth)"),
+                 detail: String(localized: "Lo que ya llegó se queda en tus libros. Si vuelves a un plan con banco antes, siguen conectados."),
+                 action: String(localized: "Ver planes")) { showsPlans = true }
         }
+    }
+
+    private func card(leading: AnyView, dot: Color, color: Color, kicker: String, title: String, detail: String,
+                      action: String, run: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                leading
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        StatusDot(color: dot)
+                        Text(verbatim: kicker).foregroundStyle(color)
+                    }
+                    .font(.footnote)
+                    Text(verbatim: title).font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text(verbatim: detail).font(.subheadline).foregroundStyle(Palette.ink2)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Button(action, action: run).buttonStyle(.primary)
+            Button("Ver en Banca") { showsBanking = true }
+                .buttonStyle(.plain).foregroundStyle(Palette.brand)
+                .frame(maxWidth: .infinity, minHeight: Metrics.target)
+        }
+        .padding(16)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+        .padding(insets)
+        .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
+        .sheet(isPresented: $showsPlans) {
+            NavigationStack {
+                BankPlansView(origin: .connect) { showsPlans = false }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
+                        }
+                    }
+            }
+        }
+        .navigationDestination(isPresented: $showsBanking) { ConnectedBanksView() }
     }
 
     /// «Desde el 28 nov no llega nada nuevo de Tarjeta ••1177. Entra otra vez y se pone al día sola.»
@@ -767,7 +859,14 @@ struct BankConnectionsSummary {
         } else if reentry > 0 {
             (color, text) = (Palette.orange, String(localized: "\(reentry) pide entrar"))
         } else if states.contains(where: { if case .paused = $0 { true } else { false } }) {
-            (color, text) = (Palette.gray, String(localized: "En pausa"))
+            // Con la fecha en que se desconectan (canvas `BancaSinPlan30`: «● Hasta el 30 dic»).
+            if let date = sync.disconnectDate {
+                (color, text) = (Palette.orange, String(localized: "Hasta el \(date.dayMonth)"))
+            } else {
+                (color, text) = (Palette.gray, String(localized: "En pausa"))
+            }
+        } else if let count = Optional(connections.filter { sync.hasNewAccounts($0) }.count), count > 0 {
+            (color, text) = (Palette.blue, count == 1 ? String(localized: "1 cuenta nueva") : String(localized: "\(count) cuentas nuevas"))
         } else if states.allSatisfy({ if case .upToDate = $0 { true } else { false } }) {
             (color, text) = (Palette.green, String(localized: "\(connections.count) · Al día"))
         } else {

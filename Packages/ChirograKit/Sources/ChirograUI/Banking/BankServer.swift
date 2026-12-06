@@ -45,10 +45,41 @@ enum BankServer {
 
     // MARK: Acciones
 
+    /// Lo que el servidor sabe de los bancos de esta persona (de todas sus empresas): cada conexión, cuáles tienen cuentas
+    /// nuevas, hasta cuándo se vio su plan con banco y cuáles se desconectaron por pasar 30 días sin él (canvas 1.5, 5.3
+    /// y 5.7).
+    struct Snapshot: Sendable {
+        let connections: [PlaidConnectionInfo]
+        /// `serverID` de las conexiones cuyo banco tiene cuentas que aún no se compartieron.
+        let newAccounts: Set<String>
+        /// Cuándo venció (o vence) el último plan con banco que se vio.
+        let planExpires: Date?
+        /// `serverID` → cuándo se desconectó por pasar 30 días sin plan con banco.
+        let planDisconnected: [String: Date]
+    }
+
+    static func snapshot() async throws -> Snapshot {
+        struct Flag: Decodable { let id: String; let cuentas_nuevas: Bool? }
+        struct Gone: Decodable { let id: String; let desconectada_el: Date }
+        struct Reply: Decodable {
+            let conexiones: [PlaidConnectionInfo]
+            let plan_vence: Date?
+            let desconectadas: [Gone]?
+        }
+        struct Flags: Decodable { let conexiones: [Flag] }
+        let data = try await raw("conexiones", [:])
+        guard let reply = try? decoder.decode(Reply.self, from: data) else { throw BankServerError.server }
+        let flags = (try? decoder.decode(Flags.self, from: data))?.conexiones ?? []
+        return Snapshot(connections: reply.conexiones,
+                        newAccounts: Set(flags.filter { $0.cuentas_nuevas == true }.map(\.id)),
+                        planExpires: reply.plan_vence,
+                        planDisconnected: Dictionary((reply.desconectadas ?? []).map { ($0.id, $0.desconectada_el) },
+                                                     uniquingKeysWith: { first, _ in first }))
+    }
+
     /// Los bancos conectados de esta persona (de todas sus empresas).
     static func connections() async throws -> [PlaidConnectionInfo] {
-        struct Reply: Decodable { let conexiones: [PlaidConnectionInfo] }
-        return try await call("conexiones", as: Reply.self).conexiones
+        try await snapshot().connections
     }
 
     struct LinkToken: Decodable, Sendable {
@@ -57,13 +88,44 @@ enum BankServer {
         let url: URL?
     }
 
-    /// Abre una ventana de Plaid: para conectar un banco nuevo a `company`, o para volver a entrar a `reconnect`.
-    static func linkToken(company: UUID?, reconnect serverID: String? = nil, browser: Bool, language: String) async throws -> LinkToken {
+    /// Abre una ventana de Plaid: para conectar un banco nuevo a `company`, para volver a entrar a `reconnect` o, con
+    /// `newAccounts`, para elegir otras cuentas de ese banco (canvas 5.3).
+    static func linkToken(company: UUID?, reconnect serverID: String? = nil, newAccounts: Bool = false, browser: Bool,
+                          language: String) async throws -> LinkToken {
         var body: [String: Any] = ["idioma": language, "navegador": browser]
         if let company { body["empresa"] = company.uuidString.lowercased() }
         if let serverID { body["conexion"] = serverID }
+        if newAccounts { body["cuentas"] = true }
         return try await call("enlace", body, purchase: true, as: LinkToken.self)
     }
+
+    /// Vuelve a traer todo el historial de un banco (al traer una cuenta que antes no se traía o al poner «Traer desde»
+    /// más atrás): la app salta lo que ya tiene. Con `accountsSeen`, quita el aviso de cuentas nuevas.
+    static func restart(serverID: String, accountsSeen: Bool = false) async throws {
+        _ = try await raw("reiniciar", ["conexion": serverID, "cuentas_vistas": accountsSeen], purchase: true)
+    }
+
+    /// Ya se eligieron las cuentas nuevas (sin traer ninguna): quita el aviso sin volver a traer nada.
+    static func accountsSeen(serverID: String) async throws {
+        _ = try await raw("cuentas-vistas", ["conexion": serverID])
+    }
+
+    /// Este aparato, para las notificaciones push de los bancos.
+    static func registerDevice(token: String, sandbox: Bool, platform: String, language: String) async throws {
+        _ = try await raw("aparato", ["token": token, "apns": sandbox ? "sandbox" : "production", "plataforma": platform,
+                                      "idioma": language])
+    }
+
+    static func forgetDevice(token: String) async throws {
+        _ = try await raw("quitar-aparato", ["token": token])
+    }
+
+    #if DEBUG
+    /// Solo pruebas (sandbox): que Plaid mande un aviso (webhook) de este banco, como si pasara de verdad.
+    static func fireTestWebhook(serverID: String, code: String) async throws {
+        _ = try await raw("prueba-aviso", ["conexion": serverID, "codigo": code])
+    }
+    #endif
 
     /// iPhone y iPad: Plaid terminó en la app con este `public_token`.
     static func connect(linkToken: String, publicToken: String) async throws -> PlaidConnectResult {

@@ -239,6 +239,11 @@ public struct ChirograRootView: View {
             skipsSyncWait = true
         }
         .task { subscription.start() }
+        // 1.5: los avisos push de los bancos (con sesión de Chirogra).
+        .task {
+            BankPush.container = modelContext.container
+            BankPush.start()
+        }
         // La primera lectura de un recibo tras instalar tarda (el sistema prepara su modelo de texto): se adelanta en segundo
         // plano poco después de abrir, para que al escanear ya esté listo (decisión del usuario, 8-nov).
         .task {
