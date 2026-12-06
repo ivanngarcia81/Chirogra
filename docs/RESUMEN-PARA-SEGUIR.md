@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (5-dic-2026 noche, rama **`version-1.5`** EMPUJADA; último build 74; **1.4.0 EN REVISIÓN iOS y Mac con el 74**; 1.3.0 EN LA TIENDA con el 64; **1.5 con Plaid EMPEZADA: sandbox probado de punta a punta**, ver «Siguiente chat»)
+# Chirogra: resumen para empezar el siguiente chat (6-dic-2026, rama **`version-1.5`** EMPUJADA; último build 77 (1.5.0, TestFlight); **1.4.0 APROBADA por Apple (iOS y Mac, build 74; lo dijo el usuario el 6-dic)**, `version-1.4` = `main`; 1.3.0 EN LA TIENDA con el 64; **1.5 con Plaid: ver PLAN-1.5 «Dónde va»**, ver «Siguiente chat»)
 
 Lee esto primero y después [CONTEXTO.md](CONTEXTO.md), que tiene el detalle («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
@@ -136,7 +136,8 @@ Más del iPhone y los de «Lo siguiente» 2 y 3.
   (`-qa.esquemaCloudKit 1` → «listo») y DESPLEGADO A PRODUCCIÓN por el usuario el 25-nov** («Deploy Schema Changes…»):
   el 66 ya se puede usar con libros reales.
   Antes: 65 (1.3.0, 23-nov, `00ace74`): auditoría técnica y pruebas de interfaz. Antes: 64 (21-nov noche, icono «chirogra pencils»); del 22 al 63, en la tabla.
-- **En App Store Connect:** la **1.0 quedó aprobada el 22-nov con el build 15**, y **la 1.3.0 (iOS y macOS, build 64,
+- **En App Store Connect:** la **1.4.0 (iOS y macOS, build 74) quedó APROBADA el 6-dic** (lo dijo el usuario; se
+  envió el 5-dic). Antes: la **1.0 quedó aprobada el 22-nov con el build 15**, y **la 1.3.0 (iOS y macOS, build 64,
   con la suscripción «Chirogra para contadores») está APROBADA y EN LA TIENDA** (lo dijo el usuario el 25-nov; textos en
   APP-STORE.md, «Envío de la 1.3.0 tras aprobarse la 1.0»). El 65 (auditoría técnica) solo está en TestFlight: sus
   arreglos y los de los testers salen con la siguiente versión (1.4, o una 1.3.1 si algo es grave). Se saltaron la 1.0.1, la 1.1 y la 1.2 (decidido el 13-nov): el «What's
