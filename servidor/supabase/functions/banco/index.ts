@@ -17,10 +17,11 @@
 //   saldo        { conexion, compra }              → { cuentas }
 //   extracto     { conexion, cuenta, fecha, pedir?, compra } → { estado, pdf?, id?, mes?, anio?, publicado? }
 //   desconectar  { conexion }                      → { ok }
-//   borrar-cuenta                                  → { ok }
+//   borrar-cuenta { apple_codigo? }                → { ok, apple }   (`apple`: si se revocó Iniciar sesión con Apple)
 //   reiniciar    { conexion, compra, cuentas_vistas? } → { ok }  (vuelve a traer todo: la app salta lo que ya tiene)
 //   cuentas-vistas { conexion }                    → { ok }   (quita el aviso de cuentas nuevas sin volver a traer)
 //   prueba-aviso { conexion, codigo }              → { ok }   (solo pruebas, sandbox: Plaid manda ese webhook)
+//   prueba-apple                                   → { llave, apple? } (solo pruebas: ¿Apple acepta la llave?)
 //   aparato      { token, apns, plataforma, idioma } → { ok }   (para las notificaciones push)
 //   quitar-aparato { token }                       → { ok }
 // `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas); con
@@ -47,6 +48,7 @@ import {
 } from "./plaid.ts";
 import { type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
 import { avisar, avisoPideEntrar } from "./avisos.ts";
+import { comprobarLlave, revocarApple } from "./apple-id.ts";
 import { estadoDeLaSuscripcion, tiendaEncendida } from "./tienda.ts";
 import { DIRECCION_WEBHOOK, recibirWebhook, webhookAutentico } from "./webhook.ts";
 
@@ -734,7 +736,16 @@ async function desconectar(quien: Quien, cuerpo: Cuerpo) {
 
 /// Borra todo lo de esta persona: sus bancos (también en Plaid, de los dos ambientes) y su usuario de Chirogra. Si
 /// Plaid no contesta, para antes de borrar al usuario: que no queden bancos cobrándose sin dueño.
-async function borrarCuenta(quien: Quien) {
+/// Con `apple_codigo` (el código que Apple le acaba de dar a la app), revoca antes el permiso de Iniciar sesión con
+/// Apple (`apple-id.ts`); si Apple falla, la cuenta se borra igual.
+async function borrarCuenta(quien: Quien, cuerpo: Cuerpo) {
+  const codigo = typeof cuerpo.apple_codigo === "string" ? cuerpo.apple_codigo.trim().slice(0, 1000) : "";
+  let apple = false;
+  if (codigo && UUID.test(quien.usuario)) {
+    const [identidad] = await sql`
+      select provider_id from auth.identities where user_id = ${quien.usuario} and provider = 'apple' limit 1`;
+    apple = await revocarApple(codigo, identidad?.provider_id ?? undefined);
+  }
   const filas = await sql`select * from banco.conexiones where usuario = ${quien.usuario}`;
   for (const c of filas) await quitarConexion(c);
   await sql`delete from banco.enlaces where usuario = ${quien.usuario}`;
@@ -748,7 +759,7 @@ async function borrarCuenta(quien: Quien) {
     });
     if (!r.ok && r.status !== 404) throw new Fallo("servidor", `no se pudo borrar el usuario (${r.status})`, 500);
   }
-  return json({ ok: true });
+  return json({ ok: true, apple });
 }
 
 // ===========================================================================
@@ -803,6 +814,9 @@ Deno.serve(async (req) => {
         return await cuentasVistas(quien, cuerpo);
       case "prueba-aviso":
         return await pruebaAviso(quien, cuerpo);
+      case "prueba-apple":
+        if (!quien.prueba) throw new Fallo("solo_pruebas", "solo en las pruebas", 403);
+        return json(await comprobarLlave());
       case "aparato":
         return await aparato(quien, cuerpo);
       case "quitar-aparato":
@@ -826,7 +840,7 @@ Deno.serve(async (req) => {
       case "desconectar":
         return await desconectar(quien, cuerpo);
       case "borrar-cuenta":
-        return await borrarCuenta(quien);
+        return await borrarCuenta(quien, cuerpo);
       default:
         return json({ error: "accion" }, 400);
     }

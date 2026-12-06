@@ -3746,6 +3746,16 @@
         }
       }
     },
+    "Apple no pudo confirmarlo. Inténtalo otra vez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple couldn’t confirm it. Try again."
+          }
+        }
+      }
+    },
     "actualizado %@" : {
       "localizations" : {
         "en" : {

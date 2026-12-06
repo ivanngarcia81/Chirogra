@@ -273,18 +273,27 @@ struct ChirograAccountView: View {
     }
 
     /// Borra la cuenta en el servidor (que desconecta todos los bancos en Plaid) y deja los bancos de esta cuenta como
-    /// desconectados en los libros; lo traído se queda.
+    /// desconectados en los libros; lo traído se queda. Antes, Apple pide confirmarlo (Face ID o contraseña) y da el
+    /// código con el que el servidor revoca Iniciar sesión con Apple; si la persona cancela, no se borra nada. Las
+    /// pruebas de la app Debug (`-qa.bancoPrueba`, sin Apple ID en el simulador) se lo saltan.
     private func deleteAccount() async {
         working = true
         defer { working = false }
         do {
-            try await BankServer.deleteAccount()
+            var appleCode: String?
+            if BankServer.testSecret == nil {
+                guard let code = try await AppleAuthorizationCode.request() else { return }
+                appleCode = code
+            }
+            try await BankServer.deleteAccount(appleCode: appleCode)
             let books = Bookkeeper(context: modelContext)
             for connection in (try? books.bankConnections()) ?? [] where sync.isMine(connection) {
                 try? books.disconnectBankConnection(connection)
             }
             account.forget()
             dismiss()
+        } catch ChirograAccountError.apple {
+            errorMessage = String(localized: "Apple no pudo confirmarlo. Inténtalo otra vez.")
         } catch {
             errorMessage = BankText.message(for: error)
         }

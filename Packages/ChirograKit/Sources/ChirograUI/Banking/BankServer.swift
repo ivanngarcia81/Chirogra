@@ -224,8 +224,12 @@ enum BankServer {
     }
 
     /// Desconecta todos los bancos (también en Plaid) y borra la cuenta de Chirogra. Los libros no se tocan.
-    static func deleteAccount() async throws {
-        _ = try await raw("borrar-cuenta", [:])
+    /// `appleCode`: el código que Apple acaba de dar (`AppleAuthorizationCode`), para que el servidor revoque Iniciar
+    /// sesión con Apple.
+    static func deleteAccount(appleCode: String?) async throws {
+        var body: [String: Any] = [:]
+        if let appleCode { body["apple_codigo"] = appleCode }
+        _ = try await raw("borrar-cuenta", body)
     }
 
     // MARK: Llamada
