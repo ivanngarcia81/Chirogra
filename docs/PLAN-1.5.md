@@ -34,6 +34,12 @@ Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco,
   planes pasan por `BankPlansSheet` («Cancelar» en la fila de botones y Esc). Los textos de cada cuenta del banco, en
   `BankFeedWording` (los usan las tarjetas y la tabla).
 - **Inglés:** los 49 textos nuevos.
+- **Queda para enviar la 1.5** (lista completa en RESUMEN, «Siguiente chat»):
+  - volver a desplegar `asistente` con `_shared/apple.ts` (la desplegada no conoce el plan con banco);
+  - revocar el token de Apple en `borrarCuenta` (falta la llave .p8 de «Sign in with Apple»);
+  - privacidad con Plaid en la web, App Privacy, textos y notas de la tienda, guía;
+  - «Saldo de ahora» (la acción `saldo` y `BankServer.balances` existen, pero nada las llama);
+  - QA completa y envío.
 
 ## Dónde va (6-dic, mediodía): BUILD 77 SUBIDO (iOS y Mac) con la forma propia del Mac (canvas `MacBanca`, `MacBancos`, `MacHoja`, `MacCuenta`)
 
