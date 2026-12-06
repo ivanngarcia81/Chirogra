@@ -374,6 +374,7 @@ struct ReconciliationView: View {
         ReconciliationMacSession(account: account, snapshot: snapshot, finish: finish, cancel: { confirmingCancel = true },
                                  toggle: toggle, update: update)
         #else
+        ScrollViewReader { proxy in
         List {
             Section {
                 differenceCard(snapshot.summary)
@@ -386,6 +387,11 @@ struct ReconciliationView: View {
             } header: {
                 SectionLabel(text: String(localized: "\(account.maskedName) · extracto al \(snapshot.reconciliation.statementDate.dayMonth)"))
             }
+            // 1.5 (canvas `Conciliar`): el saldo de hoy según el banco y el PDF del extracto del mes.
+            BankBalanceSections(account: account, booksBalance: LedgerView.ledger(for: account, from: nil, to: nil).closingBalance,
+                                todayOnly: true)
+            ReconciliationStatementSection(account: account, closing: snapshot.reconciliation.statementDate)
+                .id("extracto")
             Section {
                 if snapshot.items.isEmpty {
                     Text("No hay movimientos de esta cuenta hasta la fecha del extracto.").foregroundStyle(Palette.ink2)
@@ -415,6 +421,15 @@ struct ReconciliationView: View {
             } footer: {
                 Text("Tus marcas se guardan al momento: puedes salir y seguir después.")
             }
+        }
+        #if DEBUG
+        // `-qa.extracto …`: baja hasta «Extracto de …» (capturas; en el simulador no se puede desplazar).
+        .task {
+            guard UserDefaults.standard.string(forKey: "qa.extracto") != nil else { return }
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation { proxy.scrollTo("extracto", anchor: .center) }
+        }
+        #endif
         }
         .groupedList()
         .screenBackground()
@@ -709,6 +724,10 @@ private struct ReconciliationMacSession: View {
                         MacInspectorRow(String(localized: "Marcadas que restan"), value: summary.clearedDecreases.money)
                         MacInspectorRow(String(localized: "Saldo conciliado"), value: summary.clearedBalance.money, bold: true)
                     }
+                    // 1.5 (canvas `Conciliar`): el saldo de hoy según el banco y el PDF del extracto del mes.
+                    BankTodayInspectorSection(account: account,
+                                              booksBalance: LedgerView.ledger(for: account, from: nil, to: nil).closingBalance)
+                    ReconciliationStatementSection(account: account, closing: snapshot.reconciliation.statementDate)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)

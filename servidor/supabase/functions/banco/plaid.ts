@@ -35,14 +35,27 @@ function secreto(ambiente: Ambiente): string {
 
 // deno-lint-ignore no-explicit-any
 export async function plaid(ambiente: Ambiente, ruta: string, cuerpo: Record<string, unknown>): Promise<any> {
+  const r = await pedirAPlaid(ambiente, ruta, cuerpo);
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) throw falloDe(r, datos);
+  return datos;
+}
+
+/// Como `plaid`, para `/statements/download`: Plaid contesta el PDF tal cual (o un error en JSON).
+export async function plaidPDF(ambiente: Ambiente, ruta: string, cuerpo: Record<string, unknown>): Promise<Uint8Array> {
+  const r = await pedirAPlaid(ambiente, ruta, cuerpo);
+  if (!r.ok) throw falloDe(r, await r.json().catch(() => ({})));
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+async function pedirAPlaid(ambiente: Ambiente, ruta: string, cuerpo: Record<string, unknown>): Promise<Response> {
   const id = (Deno.env.get("PLAID_CLIENT_ID") ?? "").trim();
   const clave = secreto(ambiente);
   if (!id || !clave) throw new Fallo("banco_apagado", `faltan las llaves de Plaid (${ambiente})`, 503);
 
   const base = ambiente === "production" ? "https://production.plaid.com" : "https://sandbox.plaid.com";
-  let r: Response;
   try {
-    r = await fetch(base + ruta, {
+    return await fetch(base + ruta, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -55,15 +68,15 @@ export async function plaid(ambiente: Ambiente, ruta: string, cuerpo: Record<str
   } catch (e) {
     throw new Fallo("plaid_sin_conexion", `no se pudo hablar con Plaid: ${e}`, 502);
   }
-  const datos = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    throw new FalloPlaid(
-      datos.error_code ?? `HTTP_${r.status}`,
-      datos.error_message ?? `Plaid contestó ${r.status}`,
-      datos.request_id ?? "",
-    );
-  }
-  return datos;
+}
+
+// deno-lint-ignore no-explicit-any
+function falloDe(r: Response, datos: any): FalloPlaid {
+  return new FalloPlaid(
+    datos?.error_code ?? `HTTP_${r.status}`,
+    datos?.error_message ?? `Plaid contestó ${r.status}`,
+    datos?.request_id ?? "",
+  );
 }
 
 /// Dólares de Plaid (positivo = sale de la cuenta) → centavos de Chirogra (debe − haber: positivo = entra en el banco,

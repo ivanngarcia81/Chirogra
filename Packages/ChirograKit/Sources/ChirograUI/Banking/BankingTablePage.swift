@@ -140,13 +140,7 @@ struct BankingTablePage: View {
         .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil, onManageBanks: { openSidebarItem?(.banking(.connected)) }) }
         .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .connect) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { showsPlans = false } }
-                    }
-            }
-            .frame(minWidth: 460, idealWidth: 520, minHeight: 560, idealHeight: 680)
+            BankPlansSheet(origin: .connect) { showsPlans = false }
         }
         .toolbar {
             // 1.5: «Conectar banco» junto a importar (canvas `MacBanca`).

@@ -438,8 +438,11 @@ struct FirstPlanSheet: View {
         NavigationStack {
             BankPlansView(origin: .firstPlan)
                 #if os(macOS)
+                // Mac (canvas `MacHoja`, planes): los tres en fila, «Cancelar» en la fila de botones y Esc.
                 .safeAreaPadding(.top, 20)
-                #endif
+                .environment(\.bankSheetCancel, { dismiss() })
+                .onExitCommand { dismiss() }
+                #else
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancelar", systemImage: "xmark") { dismiss() }.headerButton()
@@ -447,9 +450,10 @@ struct FirstPlanSheet: View {
                     ToolbarItem(placement: .principal) { Text("Planes").font(.headline) }
                 }
                 .inlineTitle()
+                #endif
         }
         #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 540, minHeight: 600, idealHeight: 720)
+        .frame(minWidth: 760, idealWidth: 760, minHeight: 400, idealHeight: 420)
         #endif
     }
 }

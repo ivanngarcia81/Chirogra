@@ -643,14 +643,7 @@ struct BankLoginHomeCard: View {
         .padding(insets)
         .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .connect) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                        }
-                    }
-            }
+            BankPlansSheet(origin: .connect) { showsPlans = false }
         }
         .navigationDestination(isPresented: $showsBanking) { ConnectedBanksView() }
     }
@@ -675,6 +668,8 @@ struct BankBalanceSections: View {
     let account: Account
     /// Saldo en libros con el signo de la cuenta (lo que se debe, en positivo, en la tarjeta), como el de la ficha.
     let booksBalance: Int64
+    /// En la conciliación (canvas `Conciliar`, «Hoy»): solo el saldo según el banco, el de los libros y la diferencia.
+    var todayOnly = false
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
     @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
@@ -685,7 +680,16 @@ struct BankBalanceSections: View {
 
     var body: some View {
         let feed = feeds.first { $0.accountID == account.id }
-        if let feed, let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }) {
+        if todayOnly {
+            if let feed, let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }),
+               let bank = feed.currentBalance {
+                Section {
+                    balanceRows(bank: bank, gap: gap(bank: bank), feed: feed, connection: connection)
+                } header: {
+                    SectionLabel(text: String(localized: "Hoy"))
+                }
+            }
+        } else if let feed, let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }) {
             let gap = feed.currentBalance.map { gap(bank: $0) }
             Section {
                 if let bank = feed.currentBalance, let gap {
@@ -730,6 +734,9 @@ struct BankBalanceSections: View {
             Text(Money(minorUnits: bank).formatted()).monospacedDigit().foregroundStyle(Palette.ink)
         }
         .accessibilityElement(children: .combine)
+        if todayOnly {
+            LabeledContent("Saldo en libros", value: Money(minorUnits: booksBalance).formatted()).monospacedDigit()
+        }
         if gap.difference == 0 {
             HStack(spacing: 5) {
                 StatusDot(color: Palette.green)
@@ -798,6 +805,52 @@ struct BankBalanceSections: View {
 
 /// Lo que dice el banco frente a los libros de una cuenta conectada y cuánto de eso explica «Por revisar». Lo usan la
 /// ficha de la cuenta (`BankBalanceSections`) y el inspector de la cuenta del Mac (`BankAccountInspector`).
+#if os(macOS)
+/// Mac: «Hoy» en el inspector de la conciliación (canvas `Conciliar`): el saldo según el banco con su estado, el de los
+/// libros y la diferencia explicada. Sin banco conectado, nada.
+struct BankTodayInspectorSection: View {
+    let account: Account
+    let booksBalance: Int64
+    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
+    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @State private var sync = BankFeedSync.shared
+
+    var body: some View {
+        if let feed = feeds.first(where: { $0.accountID == account.id }),
+           let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }),
+           let bank = feed.currentBalance {
+            let gap = BankBalanceGap(account: account, booksBalance: booksBalance, bank: bank, pending: pending)
+            MacInspectorSection(title: String(localized: "Hoy")) {
+                VStack(alignment: .leading, spacing: 2) {
+                    MacInspectorRow(label: account.type == .liability ? String(localized: "Debes, según el banco")
+                                    : String(localized: "Saldo según el banco")) {
+                        Text(Money(minorUnits: bank).formatted())
+                    }
+                    BankStateLine(state: sync.liveState(of: connection))
+                }
+                MacInspectorRow(String(localized: "Saldo en libros"), value: Money(minorUnits: booksBalance).formatted())
+                if gap.difference == 0 {
+                    HStack(spacing: 5) {
+                        StatusDot(color: Palette.green)
+                        Text("Tus libros y el banco coinciden").foregroundStyle(Palette.positive)
+                    }
+                    .font(.subheadline)
+                    .frame(minHeight: 26)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        MacInspectorRow(String(localized: "Diferencia"), value: Money(minorUnits: abs(gap.difference)).formatted(), bold: true)
+                        Text(verbatim: gap.explanation(from: feed.importFrom))
+                            .font(.subheadline).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.bottom, 4)
+                }
+            }
+        }
+    }
+}
+#endif
+
 struct BankBalanceGap {
     /// Banco − libros, con el signo de la cuenta (en la tarjeta, lo que se debe).
     let difference: Int64

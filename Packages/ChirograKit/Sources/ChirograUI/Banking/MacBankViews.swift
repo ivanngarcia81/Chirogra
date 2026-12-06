@@ -320,13 +320,7 @@ struct MacConnectedBanksPage: View {
             NavigationStack { BankImportView(initialFile: request.file) }.editorSheetSizing()
         }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .settings) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { showsPlans = false } }
-                    }
-            }
-            .frame(minWidth: 460, idealWidth: 520, minHeight: 560, idealHeight: 680)
+            BankPlansSheet(origin: .settings) { showsPlans = false }
         }
         .alert(Text("¿Desconectar \(disconnecting?.institutionName ?? "")?"),
                isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } })) {

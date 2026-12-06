@@ -136,6 +136,9 @@ struct BankFeedCards: View {
     }
 
     private var books: Bookkeeper { Bookkeeper(context: modelContext) }
+    private var wording: BankFeedWording {
+        BankFeedWording(model: model, accounts: accounts, allFeeds: allFeeds, books: books)
+    }
 
     private func card(_ feed: BankFeed) -> some View {
         let choice = model.choices[feed.id] ?? .skip
@@ -146,7 +149,7 @@ struct BankFeedCards: View {
                          symbol: Palette.ink)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: feed.displayName).font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
-                    Text(verbatim: balanceOnRight ? kind(of: feed) : detail(of: feed)).font(.footnote).foregroundStyle(Palette.ink2)
+                    Text(verbatim: balanceOnRight ? wording.kind(of: feed) : wording.detail(of: feed)).font(.footnote).foregroundStyle(Palette.ink2)
                 }
                 Spacer(minLength: 8)
                 // En la tarjeta, lo que se debe en positivo, como lo dice el banco (canvas `FichaTarjeta`).
@@ -166,7 +169,7 @@ struct BankFeedCards: View {
                     HStack(spacing: 10) {
                         Text("Va a").foregroundStyle(Palette.ink)
                         Spacer(minLength: 8)
-                        Text(verbatim: choice == .skip ? String(localized: "No se trae") : label(of: choice))
+                        Text(verbatim: choice == .skip ? String(localized: "No se trae") : wording.label(of: choice))
                             .foregroundStyle(Palette.ink2).lineLimit(1)
                     }
                     .frame(minHeight: 48)
@@ -199,7 +202,7 @@ struct BankFeedCards: View {
                     HStack(spacing: 10) {
                         Text("Va a").foregroundStyle(Palette.ink)
                         Spacer(minLength: 8)
-                        Text(verbatim: label(of: choice)).foregroundStyle(choice == .skip ? Palette.ink2 : Palette.brand)
+                        Text(verbatim: wording.label(of: choice)).foregroundStyle(choice == .skip ? Palette.ink2 : Palette.brand)
                             .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down").font(.footnote.weight(.medium)).foregroundStyle(Palette.ink2)
                     }
@@ -207,7 +210,7 @@ struct BankFeedCards: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(Text(verbatim: label(of: choice)))
+                .accessibilityValue(Text(verbatim: wording.label(of: choice)))
             }
 
             if isOpen {
@@ -238,7 +241,7 @@ struct BankFeedCards: View {
                         .frame(minHeight: 48)
                     }
                     if !model.autosave {
-                        Text(verbatim: why(feed, choice: choice))
+                        Text(verbatim: wording.why(feed, choice: choice))
                             .font(.footnote).foregroundStyle(Palette.ink2)
                             .padding(.horizontal, 16).padding(.bottom, 12)
                     }
@@ -261,7 +264,7 @@ struct BankFeedCards: View {
     /// El menú «Va a» abierto (canvas `CuentasMenu`): las cuentas que cuadran, «Crear cuenta nueva» y «No traer», con
     /// la sugerida explicada.
     private func menu(for feed: BankFeed, selected: BankFeedChoices.Choice) -> some View {
-        let options = candidates(for: feed).map { BankFeedChoices.Choice.account($0.id) } + [.new, .skip]
+        let options = wording.candidates(for: feed).map { BankFeedChoices.Choice.account($0.id) } + [.new, .skip]
         return VStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.element) { index, option in
                 Button {
@@ -271,8 +274,8 @@ struct BankFeedCards: View {
                         Image(systemName: "checkmark").font(.subheadline.weight(.bold)).foregroundStyle(Palette.brand)
                             .opacity(option == selected ? 1 : 0).frame(width: 18)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: label(of: option)).foregroundStyle(Palette.ink)
-                            if let hint = hint(for: feed, option: option) {
+                            Text(verbatim: wording.label(of: option)).foregroundStyle(Palette.ink)
+                            if let hint = wording.hint(for: feed, option: option) {
                                 Text(verbatim: hint).font(.footnote).foregroundStyle(Palette.ink2)
                             }
                         }
@@ -290,10 +293,27 @@ struct BankFeedCards: View {
         .background(Palette.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    // MARK: Datos
+    private func nameBinding(_ feed: BankFeed) -> Binding<String> {
+        Binding(get: { model.names[feed.id] ?? (feed.name.isEmpty ? feed.officialName : feed.name) },
+                set: { model.names[feed.id] = $0 })
+    }
+
+    private func dateBinding(_ feed: BankFeed) -> Binding<Date> {
+        Binding(get: { model.dates[feed.id] ?? feed.importFrom }, set: { model.setDate($0, for: feed, books: books) })
+    }
+}
+
+/// Lo que se dice de cada cuenta del banco: las cuentas de los libros que cuadran, el nombre de cada opción de «Va a»,
+/// la sugerencia y por qué (tarjetas del iPhone y del iPad, tabla del Mac).
+@MainActor
+struct BankFeedWording {
+    let model: BankFeedChoices
+    let accounts: [Account]
+    let allFeeds: [BankFeed]
+    let books: Bookkeeper
 
     /// Cuentas de los libros del mismo tipo (banco o tarjeta) que no reciben ya los movimientos de otra cuenta del banco.
-    private func candidates(for feed: BankFeed) -> [Account] {
+    func candidates(for feed: BankFeed) -> [Account] {
         let subtype: AccountSubtype = feed.isCreditCard ? .creditCard : .bank
         let here = Set(model.feeds.map(\.id))
         let takenElsewhere = Set(allFeeds.filter { !here.contains($0.id) }.compactMap(\.accountID))
@@ -304,7 +324,7 @@ struct BankFeedCards: View {
         return accounts.filter { $0.subtype == subtype && !$0.isArchived && !takenElsewhere.contains($0.id) && !takenHere.contains($0.id) }
     }
 
-    private func label(of choice: BankFeedChoices.Choice) -> String {
+    func label(of choice: BankFeedChoices.Choice) -> String {
         switch choice {
         case .skip: String(localized: "No traer")
         case .new: String(localized: "Crear cuenta nueva")
@@ -312,7 +332,7 @@ struct BankFeedCards: View {
         }
     }
 
-    private func hint(for feed: BankFeed, option: BankFeedChoices.Choice) -> String? {
+    func hint(for feed: BankFeed, option: BankFeedChoices.Choice) -> String? {
         guard model.suggested[feed.id] == option else { return nil }
         switch option {
         case .account(let id):
@@ -325,7 +345,7 @@ struct BankFeedCards: View {
     }
 
     /// «Cheques», «Ahorro», «Tarjeta de crédito».
-    private func kind(of feed: BankFeed) -> String {
+    func kind(of feed: BankFeed) -> String {
         switch (feed.plaidType, feed.plaidSubtype) {
         case ("credit", _): String(localized: "Tarjeta de crédito")
         case (_, "savings"), (_, "money market"), (_, "cd"): String(localized: "Ahorro")
@@ -335,7 +355,7 @@ struct BankFeedCards: View {
     }
 
     /// «Cheques · saldo $12,480.22»; en la tarjeta, lo que se debe: «Tarjeta de crédito · debes $1,284.10».
-    private func detail(of feed: BankFeed) -> String {
+    func detail(of feed: BankFeed) -> String {
         guard let amount = feed.currentBalance else { return kind(of: feed) }
         let balance = Money(minorUnits: amount).formatted()
         return feed.isCreditCard ? String(localized: "\(kind(of: feed)) · debes \(balance)")
@@ -343,7 +363,7 @@ struct BankFeedCards: View {
     }
 
     /// La sugerencia de «Traer desde», explicada.
-    private func why(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
+    func why(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
         let account: Account? = if case .account(let id) = choice { accounts.first { $0.id == id } } else { nil }
         let suggestion = (try? books.suggestedImportStart(for: account)) ?? feed.importFrom
         let startOfYear = Calendar.current.dateInterval(of: .year, for: .now)?.start ?? suggestion
@@ -353,13 +373,38 @@ struct BankFeedCards: View {
         return String(localized: "Sugerido: desde el \(suggestion.dayMonth). Lo anterior ya lo importaste de un archivo.")
     }
 
-    private func nameBinding(_ feed: BankFeed) -> Binding<String> {
-        Binding(get: { model.names[feed.id] ?? (feed.name.isEmpty ? feed.officialName : feed.name) },
-                set: { model.names[feed.id] = $0 })
+    /// Mac (canvas `MacHoja`, cuentas): la línea bajo cada fila de la tabla, con por qué se sugiere y desde cuándo.
+    func line(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
+        let suggested = model.suggested[feed.id] == choice
+        switch choice {
+        case .skip:
+            return String(localized: "No entra en tus libros. Puedes traerla después.")
+        case .new:
+            let typed = (model.names[feed.id] ?? "").trimmingCharacters(in: .whitespaces)
+            let created = String(localized: "Se crea «\(typed.isEmpty ? feed.displayName : typed)».")
+            return [suggested ? String(localized: "Ninguna de tus cuentas cuadra.") : nil, created, since(feed, choice: choice)]
+                .compactMap { $0 }.joined(separator: " ")
+        case .account(let id):
+            let account = accounts.first { $0.id == id }
+            let reason: String? = !suggested ? nil : !feed.mask.isEmpty && account?.last4 == feed.mask
+                ? String(localized: "Sugerida por los mismos últimos dígitos.") : String(localized: "Sugerida por el mismo nombre.")
+            return [reason, since(feed, choice: choice)].compactMap { $0 }.joined(separator: " ")
+        }
     }
 
-    private func dateBinding(_ feed: BankFeed) -> Binding<Date> {
-        Binding(get: { model.dates[feed.id] ?? feed.importFrom }, set: { model.setDate($0, for: feed, books: books) })
+    /// «Desde el 1 de enero, para tener 2026 completo.» o «Desde el 15 nov: lo anterior ya lo importaste de un archivo.»;
+    /// si la persona cambió la fecha, la sugerencia como sugerencia.
+    private func since(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
+        let account: Account? = if case .account(let id) = choice { accounts.first { $0.id == id } } else { nil }
+        let suggestion = (try? books.suggestedImportStart(for: account)) ?? feed.importFrom
+        guard Calendar.current.isDate(model.dates[feed.id] ?? suggestion, inSameDayAs: suggestion) else {
+            return why(feed, choice: choice)
+        }
+        let startOfYear = Calendar.current.dateInterval(of: .year, for: .now)?.start ?? suggestion
+        if Calendar.current.isDate(suggestion, inSameDayAs: startOfYear) {
+            return String(localized: "Desde el 1 de enero, para tener \(String(Calendar.current.component(.year, from: suggestion))) completo.")
+        }
+        return String(localized: "Desde el \(suggestion.dayMonth): lo anterior ya lo importaste de un archivo.")
     }
 }
 
@@ -410,18 +455,27 @@ struct BankAccountsChoiceView: View {
                 .padding(.bottom, 4)
                 #endif
 
+                #if os(macOS)
+                BankFeedTable(model: model).padding(.horizontal, 20)
+                #else
                 BankFeedCards(model: model).padding(.horizontal, Metrics.gutter)
 
                 Text("Solo lectura. Todo esto se puede cambiar después en «Bancos conectados».")
                     .font(.footnote).foregroundStyle(Palette.ink2)
                     .padding(.horizontal, 32)
+                #endif
             }
             .padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.background)
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            #if os(macOS)
+            BankSheetFooter(note: summary + " " + String(localized: "Todo se puede cambiar después en «Bancos conectados»."),
+                            title: String(localized: "Listo"), action: save)
+            #else
             BankSheetFooter(note: summary, title: String(localized: "Listo"), action: save)
+            #endif
         }
         .failureAlert($model.errorMessage)
         .onAppear { model.load(books: Bookkeeper(context: modelContext), isNew: true) }
@@ -466,3 +520,123 @@ struct BankAccountsChoiceView: View {
         if model.saveAll(books: Bookkeeper(context: modelContext)) { onSaved() }
     }
 }
+
+#if os(macOS)
+// MARK: - Mac: la tabla de «Elige las cuentas» (canvas `MacHoja`, cuentas)
+
+/// Una fila por cuenta del banco: su nombre y tipo, el saldo, «Va a, en tus libros» (menú) y «Traer desde» (calendario),
+/// y debajo, en pequeño, por qué se sugiere y desde cuándo.
+struct BankFeedTable: View {
+    @Bindable var model: BankFeedChoices
+    @Environment(\.modelContext) private var modelContext
+    @CompanyQuery(sort: \Account.code) private var accounts: [Account]
+    @CompanyQuery(sort: \BankFeed.createdAt) private var allFeeds: [BankFeed]
+    @State private var editingDate: UUID?
+    @State private var pickedDate = Date.now
+
+    private var books: Bookkeeper { Bookkeeper(context: modelContext) }
+    private var wording: BankFeedWording {
+        BankFeedWording(model: model, accounts: accounts, allFeeds: allFeeds, books: books)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("Cuenta del banco").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Saldo").frame(width: 90, alignment: .trailing)
+                Text("Va a, en tus libros").frame(width: 200, alignment: .leading)
+                Text("Traer desde").frame(width: 124, alignment: .leading)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Palette.ink2)
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.separator).frame(height: 0.5) }
+            .accessibilityHidden(true)
+
+            ForEach(Array(model.feeds.enumerated()), id: \.element.id) { index, feed in
+                row(feed)
+                    .background(Color(nsColor: NSColor.alternatingContentBackgroundColors[index % 2 == 0 ? 0 : 1]))
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.separator, lineWidth: 0.5) }
+    }
+
+    private func row(_ feed: BankFeed) -> some View {
+        let choice = model.choices[feed.id] ?? .skip
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: feed.displayName).fontWeight(.semibold).foregroundStyle(Palette.ink)
+                    Text(verbatim: wording.kind(of: feed)).font(.caption).foregroundStyle(Palette.ink2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .opacity(choice == .skip ? 0.55 : 1)
+                .accessibilityElement(children: .combine)
+                // En la tarjeta, lo que se debe en positivo, como lo dice el banco.
+                Text(verbatim: feed.currentBalance.map { Money(minorUnits: $0).formatted() } ?? "—")
+                    .monospacedDigit().foregroundStyle(Palette.ink)
+                    .frame(width: 90, alignment: .trailing)
+                    .opacity(choice == .skip ? 0.55 : 1)
+                    .accessibilityLabel(Text("Saldo"))
+                    .accessibilityValue(Text(verbatim: feed.currentBalance.map { Money(minorUnits: $0).formatted() } ?? "—"))
+                Picker(selection: Binding(get: { choice }, set: { model.pick($0, for: feed, books: books) })) {
+                    ForEach(wording.candidates(for: feed)) { account in
+                        Text(verbatim: account.maskedName).tag(BankFeedChoices.Choice.account(account.id))
+                    }
+                    Divider()
+                    Text("Crear cuenta nueva").tag(BankFeedChoices.Choice.new)
+                    Text("No traer").tag(BankFeedChoices.Choice.skip)
+                } label: {
+                    Text("Va a, en tus libros")
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 200)
+                Group {
+                    if choice != .skip { dateButton(feed) }
+                }
+                .frame(width: 124, alignment: .leading)
+            }
+            Text(verbatim: wording.line(feed, choice: choice))
+                .font(.caption).foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    /// «Traer desde»: la fecha, que abre un calendario con «Listo».
+    private func dateButton(_ feed: BankFeed) -> some View {
+        let date = (model.dates[feed.id] ?? feed.importFrom).formatted(.appDateTime.day().month(.abbreviated).year())
+        return Button {
+            pickedDate = model.dates[feed.id] ?? feed.importFrom
+            editingDate = feed.id
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: date).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(Palette.ink2)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel(Text("Traer desde"))
+        .accessibilityValue(Text(verbatim: date))
+        .popover(isPresented: Binding(get: { editingDate == feed.id }, set: { if !$0 { editingDate = nil } })) {
+            VStack(alignment: .trailing, spacing: 10) {
+                DatePicker("Traer desde", selection: $pickedDate, in: ...Date.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                Button("Listo") {
+                    editingDate = nil
+                    model.setDate(pickedDate, for: feed, books: books)
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .padding(12)
+        }
+    }
+}
+#endif

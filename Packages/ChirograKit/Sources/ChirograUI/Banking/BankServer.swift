@@ -89,13 +89,15 @@ enum BankServer {
     }
 
     /// Abre una ventana de Plaid: para conectar un banco nuevo a `company`, para volver a entrar a `reconnect` o, con
-    /// `newAccounts`, para elegir otras cuentas de ese banco (canvas 5.3).
-    static func linkToken(company: UUID?, reconnect serverID: String? = nil, newAccounts: Bool = false, browser: Bool,
-                          language: String) async throws -> LinkToken {
+    /// `newAccounts`, para elegir otras cuentas de ese banco (canvas 5.3); con `statements`, para dar permiso de extractos
+    /// a un banco conectado antes de ellos.
+    static func linkToken(company: UUID?, reconnect serverID: String? = nil, newAccounts: Bool = false,
+                          statements: Bool = false, browser: Bool, language: String) async throws -> LinkToken {
         var body: [String: Any] = ["idioma": language, "navegador": browser]
         if let company { body["empresa"] = company.uuidString.lowercased() }
         if let serverID { body["conexion"] = serverID }
         if newAccounts { body["cuentas"] = true }
+        if statements { body["extractos"] = true }
         return try await call("enlace", body, purchase: true, as: LinkToken.self)
     }
 
@@ -178,6 +180,43 @@ enum BankServer {
     static func balances(serverID: String) async throws -> [PlaidAccount] {
         struct Reply: Decodable { let cuentas: [PlaidAccount] }
         return try await call("saldo", ["conexion": serverID], purchase: true, as: Reply.self).cuentas
+    }
+
+    /// Lo que contesta el servidor al pedir el extracto de un mes (canvas 1.5, página 3).
+    enum StatementReply: Sendable {
+        /// El PDF, con su `statement_id` de Plaid.
+        case ready(id: String, pdf: Data)
+        /// Plaid lo está sacando del banco: preguntar otra vez (sin pedirlo) en unos segundos.
+        case requesting
+        /// Plaid terminó y no está: el banco aún no lo publica.
+        case notYet
+        /// Plaid no pudo sacarlo.
+        case failed
+        /// El banco los da, pero se conectó antes de los extractos: hay que dar permiso en la ventana de Plaid.
+        case needsPermission
+        /// El banco no entrega extractos.
+        case notOffered
+    }
+
+    /// El extracto de una cuenta del banco que cierra cerca de `closing` («2026-11-30»). Con `request`, si no está, se le
+    /// pide a Plaid (cobra por extracto: solo cuando la persona lo pide).
+    static func statement(serverID: String, plaidAccountID: String, closing: String, request: Bool) async throws -> StatementReply {
+        struct Reply: Decodable { let estado: String; let id: String?; let pdf: String? }
+        let reply = try await call("extracto", ["conexion": serverID, "cuenta": plaidAccountID, "fecha": closing, "pedir": request],
+                                   purchase: true, as: Reply.self)
+        switch reply.estado {
+        case "listo":
+            guard let id = reply.id, let pdf = reply.pdf.flatMap({ Data(base64Encoded: $0) }), !pdf.isEmpty else {
+                throw BankServerError.server
+            }
+            return .ready(id: id, pdf: pdf)
+        case "pidiendo": return .requesting
+        case "no_esta": return .notYet
+        case "fallo": return .failed
+        case "sin_permiso": return .needsPermission
+        case "no_da": return .notOffered
+        default: throw BankServerError.server
+        }
     }
 
     static func disconnect(serverID: String) async throws {

@@ -105,7 +105,8 @@ enum AccountantPackageWriter {
         let documents = documents(package, cashFlow: cashFlow, currency: currency)
         let range = (package.from..<package.to).formatted(.interval.day().month(.abbreviated).year().locale(.appText))
         let cover = ReportCover(title: String(localized: "Paquete para el contador"), period: range, basis: package.basis.subtitle,
-                                contents: documents.map(\.title) + [String(localized: "CSV: los mismos reportes y el libro diario")],
+                                contents: documents.map(\.title) + [String(localized: "CSV: los mismos reportes y el libro diario")]
+                                    + (package.statements.isEmpty ? [] : [String(localized: "Extractos del banco (PDF)")]),
                                 note: DeductionsText.disclaimer)
         let pdf = ReportPDF.render(documents, companyName: package.companyName, cover: cover)
         var names = [safeName(String(localized: "Reportes") + ".pdf")]
@@ -117,6 +118,17 @@ enum AccountantPackageWriter {
             let contents = name == flowName ? CSVExport.cashFlow(cashFlow) : file.contents
             try Data(contents.utf8).write(to: folder.appending(path: name))
             names.append(name)
+        }
+        // Los extractos del banco en PDF (1.5), en su carpeta.
+        if !package.statements.isEmpty {
+            let sub = safeName(String(localized: "Extractos"))
+            try FileManager.default.createDirectory(at: folder.appending(path: sub, directoryHint: .isDirectory),
+                                                    withIntermediateDirectories: true)
+            for statement in package.statements {
+                let name = sub + "/" + safeName(statement.name)
+                try statement.data.write(to: folder.appending(path: name))
+                names.append(name)
+            }
         }
         return PreparedPackage(folder: folder, zip: try? zip(folder), files: names)
     }

@@ -134,14 +134,7 @@ struct BankingView: View {
         .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil, onManageBanks: { managesBanks = true }) }
         .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .connect) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                        }
-                    }
-            }
+            BankPlansSheet(origin: .connect) { showsPlans = false }
         }
         .stableDestination(isPresented: $managesBanks) { ConnectedBanksView() }
         .sheet(item: $importing) { request in NavigationStack { BankImportView(initialFile: request.file) }.editorSheetSizing() }

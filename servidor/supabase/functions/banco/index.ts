@@ -15,6 +15,7 @@
 //   sincronizar  { conexion, compra }              → { turno, altas, cambios, bajas, cuentas, historial }
 //   confirmar    { conexion, turno }               → { sincronizada }
 //   saldo        { conexion, compra }              → { cuentas }
+//   extracto     { conexion, cuenta, fecha, pedir?, compra } → { estado, pdf?, id?, mes?, anio?, publicado? }
 //   desconectar  { conexion }                      → { ok }
 //   borrar-cuenta                                  → { ok }
 //   reiniciar    { conexion, compra, cuentas_vistas? } → { ok }  (vuelve a traer todo: la app salta lo que ya tiene)
@@ -22,7 +23,8 @@
 //   prueba-aviso { conexion, codigo }              → { ok }   (solo pruebas, sandbox: Plaid manda ese webhook)
 //   aparato      { token, apns, plataforma, idioma } → { ok }   (para las notificaciones push)
 //   quitar-aparato { token }                       → { ok }
-// `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas).
+// `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas); con
+// `conexion` y `extractos: true`, para dar permiso de extractos a un banco conectado antes de ellos.
 // `conexiones` trae también `cuentas_nuevas` de cada una, `plan_vence` (el último plan con banco visto) y
 // `desconectadas` (las que se desconectaron por pasar 30 días sin plan, con su fecha).
 // Sin sesión: `/banco/webhook` (los avisos de Plaid, firmados) y `/banco/barrido` (pg_cron, cada día, con su secreto).
@@ -40,6 +42,7 @@ import {
   movimientoParaLaApp,
   PIDEN_ENTRAR,
   plaid,
+  plaidPDF,
   quitarItem,
 } from "./plaid.ts";
 import { type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
@@ -61,6 +64,13 @@ const DIAS_SIN_PLAN = 30;
 const DIAS_DE_RECUERDO = 120;
 /// El banco falso de sandbox para `conectar-prueba` (First Platypus Bank, sin OAuth).
 const BANCO_DE_PRUEBA = "ins_109508";
+/// Extractos (canvas 1.5, página 3): Plaid cobra cada extracto que saca del banco, así que se piden uno a uno, cuando la
+/// persona lo pide al conciliar, con las fechas de publicación de unos días antes del cierre a unas semanas después.
+const EXTRACTO_DIAS_ANTES = 3;
+const EXTRACTO_DIAS_DESPUES = 21;
+/// Lo que se espera a Plaid mientras saca un extracto (sin volver a pedirlo) antes de darlo por terminado.
+const EXTRACTO_ESPERA_MIN = 10;
+const DIA_MS = 86_400_000;
 
 const HISTORIAL = ["trayendo", "inicial", "completo"] as const;
 type Historial = (typeof HISTORIAL)[number];
@@ -78,6 +88,22 @@ const json = (cuerpo: unknown, estado = 200) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+/// «2026-11-30» de una fecha (en UTC) o de lo que devuelve Postgres para una columna `date`.
+const diaDe = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10));
+
+/// Al conectar, los extractos se piden con un rango de un solo día (hoy): Plaid cobra al conectar los que encuentra en
+/// el rango, y así queda el permiso para pedirlos después sin traer ninguno todavía.
+const extractosAlConectar = () => {
+  const hoy = diaDe(new Date());
+  return { start_date: hoy, end_date: hoy };
+};
+
+function base64(bytes: Uint8Array): string {
+  let texto = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) texto += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(texto);
+}
 const uuid = (v: unknown): string | null => (typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null);
 const texto = (v: unknown, max = 500): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -159,11 +185,19 @@ async function enlace(quien: Quien, cuerpo: Cuerpo) {
     const c = await conexionDe(quien, cuerpo.conexion);
     peticion.access_token = await llaveDe(c);
     if (cuerpo.cuentas === true) peticion.update = { account_selection_enabled: true };
+    if (cuerpo.extractos === true) {
+      // Permiso de extractos para un banco conectado antes de ellos (Plaid: modo actualizar con `products`).
+      peticion.products = ["statements"];
+      peticion.statements = extractosAlConectar();
+    }
     reparar = c.id;
   } else {
     peticion.webhook = DIRECCION_WEBHOOK;
     await cabeOtra(quien, cuerpo.compra);
     peticion.products = ["transactions"];
+    // Los extractos, si el banco los da (los que no, siguen saliendo en la ventana de Plaid).
+    peticion.required_if_supported_products = ["statements"];
+    peticion.statements = extractosAlConectar();
     peticion.transactions = { days_requested: DIAS_DE_HISTORIA };
     peticion.account_filters = Object.fromEntries(
       Object.entries(CUENTAS_PERMITIDAS).map(([tipo, subtipos]) => [tipo, { account_subtypes: subtipos }]),
@@ -177,7 +211,19 @@ async function enlace(quien: Quien, cuerpo: Cuerpo) {
     if (vuelta) peticion.redirect_uri = vuelta;
   }
 
-  const r = await plaid(quien.ambiente, "/link/token/create", peticion);
+  // deno-lint-ignore no-explicit-any
+  let r: any;
+  try {
+    r = await plaid(quien.ambiente, "/link/token/create", peticion);
+  } catch (e) {
+    // Si Plaid no acepta los extractos (el equipo aún no los tiene en este ambiente), se conecta sin ellos: que nunca
+    // dejen a nadie sin poder conectar su banco.
+    if (!(e instanceof FalloPlaid) || !peticion.required_if_supported_products) throw e;
+    console.error("enlace sin extractos", e.codigoPlaid, e.message);
+    delete peticion.required_if_supported_products;
+    delete peticion.statements;
+    r = await plaid(quien.ambiente, "/link/token/create", peticion);
+  }
   await sql`delete from banco.enlaces where creado < now() - interval '2 hours'`;
   await sql`
     insert into banco.enlaces (link_token, usuario, ambiente, conexion, empresa)
@@ -268,13 +314,16 @@ async function terminarNavegador(quien: Quien, cuerpo: Cuerpo) {
 async function conectarPrueba(quien: Quien, cuerpo: Cuerpo) {
   if (!quien.prueba || quien.ambiente !== "sandbox") throw new Fallo("solo_pruebas", "solo en las pruebas", 403);
   await cabeOtra(quien, null);
+  // Con `extractos: false`, como un banco conectado antes de los extractos (para probar «Dar permiso»).
+  const conExtractos = cuerpo.extractos !== false;
   const { public_token } = await plaid("sandbox", "/sandbox/public_token/create", {
     institution_id: BANCO_DE_PRUEBA,
-    initial_products: ["transactions"],
+    initial_products: conExtractos ? ["transactions", "statements"] : ["transactions"],
     options: {
       override_username: texto(cuerpo.usuario_prueba, 60) || "user_transactions_dynamic",
       override_password: "pass_good",
       transactions: { days_requested: DIAS_DE_HISTORIA },
+      ...(conExtractos ? { statements: extractosAlConectar() } : {}),
       webhook: DIRECCION_WEBHOOK,
     },
   });
@@ -422,6 +471,90 @@ async function saldo(quien: Quien, cuerpo: Cuerpo) {
     await anotarError(c.id, e);
     throw e;
   }
+}
+
+/// El extracto en PDF de una cuenta (canvas 1.5, página 3, «Extractos»): el que el banco publicó cerca de `fecha`, el
+/// cierre del extracto que se concilia. Primero se mira si Plaid ya lo tiene (otra cuenta del mismo banco pudo
+/// traerlo); si no, con `pedir` se le pide (`/statements/refresh`, cobra por cada extracto que encuentra) y la app vuelve
+/// a preguntar sin `pedir` hasta que esté. Contesta { estado }:
+///   `listo`       con `pdf` (base64), `id`, `mes`, `anio` y `publicado`;
+///   `pidiendo`    Plaid lo está sacando del banco: preguntar otra vez en unos segundos;
+///   `no_esta`     Plaid terminó y no está (el banco aún no lo publica);
+///   `fallo`       Plaid no pudo sacarlo;
+///   `sin_permiso` el banco los da, pero se conectó antes de los extractos: dar permiso en la ventana de Plaid;
+///   `no_da`       el banco no entrega extractos.
+async function extracto(quien: Quien, cuerpo: Cuerpo) {
+  await topeDelPlan(quien, cuerpo.compra);
+  const c = await conexionDe(quien, cuerpo.conexion);
+  const cuenta = texto(cuerpo.cuenta, 200);
+  const fecha = texto(cuerpo.fecha, 10);
+  const cierre = Date.parse(fecha + "T00:00:00Z");
+  if (!cuenta || !FECHA.test(fecha) || isNaN(cierre)) throw new Fallo("peticion", "faltan la cuenta o la fecha");
+  const desde = diaDe(new Date(cierre - EXTRACTO_DIAS_ANTES * DIA_MS));
+  const hasta = diaDe(new Date(Math.min(cierre + EXTRACTO_DIAS_DESPUES * DIA_MS, Date.now())));
+  const amb = quien.ambiente;
+  const llave = await llaveDe(c);
+  try {
+    const { item } = await plaid(amb, "/item/get", { access_token: llave });
+    const tiene = [...(item?.products ?? []), ...(item?.billed_products ?? [])].includes("statements");
+    if (!tiene) {
+      return json({ estado: (item?.available_products ?? []).includes("statements") ? "sin_permiso" : "no_da" });
+    }
+
+    const hallado = await buscarExtracto(amb, llave, cuenta, fecha, desde, hasta);
+    if (hallado) {
+      const pdf = await plaidPDF(amb, "/statements/download", { access_token: llave, statement_id: hallado.statement_id });
+      return json({
+        estado: "listo",
+        id: String(hallado.statement_id),
+        mes: typeof hallado.month === "number" ? hallado.month : null,
+        anio: typeof hallado.year === "number" ? hallado.year : null,
+        publicado: typeof hallado.date_posted === "string" ? hallado.date_posted : null,
+        pdf: base64(pdf),
+      });
+    }
+    // El cierre aún no llega (o fue hoy): no hay nada que pedir.
+    if (hasta < desde) return json({ estado: "no_esta" });
+
+    const cubre = !!c.extractos_pedido && diaDe(c.extractos_desde) <= desde && diaDe(c.extractos_hasta) >= hasta;
+    const esperando = cubre && c.extractos_resultado === null &&
+      Date.now() - new Date(c.extractos_pedido).getTime() < EXTRACTO_ESPERA_MIN * 60_000;
+    if (esperando) return json({ estado: "pidiendo" });
+    if (cuerpo.pedir !== true) return json({ estado: cubre && c.extractos_resultado === "FAILURE" ? "fallo" : "no_esta" });
+
+    await plaid(amb, "/statements/refresh", { access_token: llave, start_date: desde, end_date: hasta });
+    await sql`
+      update banco.conexiones
+         set extractos_pedido = now(), extractos_desde = ${desde}, extractos_hasta = ${hasta}, extractos_resultado = null
+       where id = ${c.id}`;
+    return json({ estado: "pidiendo" });
+  } catch (e) {
+    if (e instanceof FalloPlaid && e.codigoPlaid === "PRODUCTS_NOT_SUPPORTED") return json({ estado: "no_da" });
+    if (e instanceof FalloPlaid && ["PRODUCT_NOT_ENABLED", "ADDITIONAL_CONSENT_REQUIRED"].includes(e.codigoPlaid)) {
+      return json({ estado: "sin_permiso" });
+    }
+    await anotarError(c.id, e);
+    throw e;
+  }
+}
+
+/// El extracto de la cuenta publicado entre `desde` y `hasta` más cerca del cierre (sin fecha de publicación, el del
+/// mismo mes y año).
+async function buscarExtracto(amb: Ambiente, llave: string, cuenta: string, fecha: string, desde: string, hasta: string) {
+  const r = await plaid(amb, "/statements/list", { access_token: llave });
+  const [anio, mes] = fecha.split("-").map(Number);
+  // deno-lint-ignore no-explicit-any
+  const todos = ((r.accounts ?? []).find((a: any) => a.account_id === cuenta)?.statements ?? []) as any[];
+  const publicado = (s: { date_posted?: unknown }) => (typeof s.date_posted === "string" ? s.date_posted : null);
+  const cerca = todos.filter((s) => {
+    const dia = publicado(s);
+    return dia ? dia >= desde && dia <= hasta : s.year === anio && s.month === mes;
+  });
+  const distancia = (s: { date_posted?: unknown }) => {
+    const dia = publicado(s);
+    return dia ? Math.abs(Date.parse(dia) - Date.parse(fecha)) : 0;
+  };
+  return cerca.sort((a, b) => distancia(a) - distancia(b))[0] ?? null;
 }
 
 /// Vuelve a traer todo desde el principio (el cursor a cero): al traer una cuenta que antes no se traía, al elegir
@@ -688,6 +821,8 @@ Deno.serve(async (req) => {
         return await confirmar(quien, cuerpo);
       case "saldo":
         return await saldo(quien, cuerpo);
+      case "extracto":
+        return await extracto(quien, cuerpo);
       case "desconectar":
         return await desconectar(quien, cuerpo);
       case "borrar-cuenta":

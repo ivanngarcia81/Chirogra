@@ -295,6 +295,14 @@ public struct AccountantPackage {
     /// Conciliaciones bancarias al final del periodo (H19).
     public var reconciliations: ReconciliationReport
     public var files: [File]
+    /// Los extractos del banco en PDF con cierre en el periodo (1.5): van en la carpeta «Extractos» del paquete.
+    public var statements: [Statement] = []
+
+    public struct Statement: Sendable, Equatable {
+        /// Nombre sugerido («Extracto - Corriente 4821 - 2026-11.pdf»).
+        public var name: String
+        public var data: Data
+    }
 }
 
 extension Bookkeeper {
@@ -350,9 +358,20 @@ extension Bookkeeper {
                      change.reason, change.actor, change.device]
                 })))
         }
+        // Los extractos del banco del periodo, con el nombre de su cuenta y su mes (1.5).
+        let byID = Dictionary(try self.accounts(includeArchived: true).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let month = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month()
+        let statements = try bankStatements(from: from, to: to).compactMap { document -> AccountantPackage.Statement? in
+            guard let data = document.data, let id = document.accountID else { return nil }
+            let account = [byID[id]?.name ?? "", byID[id]?.last4 ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+            let name = [String(localized: "Extracto"), account, document.periodEnd.formatted(month)]
+                .filter { !$0.isEmpty }.joined(separator: " - ") + ".pdf"
+            return AccountantPackage.Statement(name: name, data: data)
+        }
         return AccountantPackage(companyName: try company()?.name ?? "", from: from, to: to, basis: basis, incomeStatement: income,
                                  balanceSheet: balance, trialBalance: trial, cashFlow: cashFlow, taxSummary: taxes,
-                                 receivables: receivables, payables: payables, reconciliations: reconciliations, files: files)
+                                 receivables: receivables, payables: payables, reconciliations: reconciliations, files: files,
+                                 statements: statements)
     }
 }
 

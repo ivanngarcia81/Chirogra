@@ -3,6 +3,7 @@
 // - ITEM · ERROR (ITEM_LOGIN_REQUIRED), PENDING_EXPIRATION, PENDING_DISCONNECT: «pide volver a entrar», con aviso push.
 // - ITEM · LOGIN_REPAIRED: se arregló (p. ej. desde otra app con Plaid).
 // - TRANSACTIONS · SYNC_UPDATES_AVAILABLE: hay movimientos nuevos; aviso silencioso para que la app los traiga.
+// - STATEMENTS · STATEMENTS_REFRESH_COMPLETE: Plaid terminó de sacar los extractos que se le pidieron (`extracto`).
 //
 // Cada webhook viene firmado por Plaid (`Plaid-Verification`, un JWT ES256 con el SHA-256 del cuerpo): se comprueba
 // antes de hacer nada. Se contesta 200 siempre que la firma valga, para que Plaid no reintente.
@@ -58,6 +59,12 @@ export async function recibirWebhook(sql: Sql, cuerpo: Record<string, any>) {
   const tipo = String(cuerpo.webhook_type ?? ""), codigo = String(cuerpo.webhook_code ?? "");
   const [c] = await sql`select * from banco.conexiones where item_id = ${String(cuerpo.item_id ?? "")}`;
   if (!c || c.estado === "desconectada") return;
+
+  if (tipo === "STATEMENTS" && codigo === "STATEMENTS_REFRESH_COMPLETE") {
+    const resultado = cuerpo.result === "SUCCESS" ? "SUCCESS" : "FAILURE";
+    await sql`update banco.conexiones set extractos_resultado = ${resultado} where id = ${c.id}`;
+    return;
+  }
 
   if (tipo === "ITEM" && codigo === "NEW_ACCOUNTS_AVAILABLE") {
     await sql`update banco.conexiones set cuentas_nuevas = true where id = ${c.id}`;

@@ -40,6 +40,9 @@ struct BankConnectFlow: View {
     /// «Elegir otras cuentas» de un banco ya conectado (canvas 5.3): Plaid para compartir más cuentas y «Elige las cuentas
     /// nuevas» solo con ellas.
     var newAccountsFor: BankConnection? = nil
+    /// «Dar permiso para extractos» de un banco conectado antes de ellos (canvas 1.5, página 3): Plaid en modo actualizar
+    /// con los extractos; al terminar se cierra.
+    var statementsFor: BankConnection? = nil
     /// «Gestionar bancos» desde el aviso del tope.
     var onManageBanks: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -57,12 +60,13 @@ struct BankConnectFlow: View {
     @State private var feedsBefore: Set<UUID> = []
 
     init(reconnect: BankConnection? = nil, signInOnly: Bool = false, newAccountsFor: BankConnection? = nil,
-         onManageBanks: (() -> Void)? = nil) {
-        self.reconnect = reconnect ?? newAccountsFor
+         statementsFor: BankConnection? = nil, onManageBanks: (() -> Void)? = nil) {
+        self.reconnect = reconnect ?? newAccountsFor ?? statementsFor
         self.signInOnly = signInOnly
         self.newAccountsFor = newAccountsFor
+        self.statementsFor = statementsFor
         self.onManageBanks = onManageBanks
-        var first: Step = signInOnly ? .apple : reconnect == nil && newAccountsFor == nil ? .explain : .opening
+        var first: Step = signInOnly ? .apple : reconnect == nil && newAccountsFor == nil && statementsFor == nil ? .explain : .opening
         #if DEBUG
         if reconnect == nil, !signInOnly, let qa = QABankConnect.firstStep { first = qa }
         if first == .opening, reconnect == nil, BankServer.testSecret == nil { first = .explain }
@@ -90,6 +94,14 @@ struct BankConnectFlow: View {
         var cancelsInFooter: Bool {
             switch self {
             case .explain, .plans, .browser, .accounts, .newAccounts: true
+            default: false
+            }
+        }
+
+        /// Mac (canvas `MacHoja`): «Elige las cuentas» y los planes, a 760 de ancho (la tabla y los tres planes en fila).
+        var isWide: Bool {
+            switch self {
+            case .plans, .accounts, .newAccounts: true
             default: false
             }
         }
@@ -135,8 +147,9 @@ struct BankConnectFlow: View {
         .presentationDetents(step.isCompact ? [.medium] : [.large])
         #else
         // «Conecta tu banco» a la medida de lo que dice (canvas `MacHoja`): con 560 sobraba media hoja.
-        .frame(minWidth: 460, idealWidth: 520, minHeight: step.isCompact ? 360 : step == .explain ? 480 : 560,
-               idealHeight: step.isCompact ? 380 : step == .explain ? 490 : 680)
+        .frame(minWidth: step.isWide ? 760 : 460, idealWidth: step.isWide ? 760 : 520,
+               minHeight: step.isCompact ? 360 : step == .explain ? 480 : step == .plans ? 380 : step.isWide ? 420 : 560,
+               idealHeight: step.isCompact ? 380 : step == .explain ? 490 : step == .plans ? 380 : step.isWide ? 480 : 680)
         #endif
         .interactiveDismissDisabled(working)
         .plaidLink($plaidRequest) { publicToken in
@@ -245,13 +258,15 @@ struct BankConnectFlow: View {
             #endif
             #if os(macOS)
             let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
-                                                       newAccounts: newAccountsFor != nil, browser: true, language: language)
+                                                       newAccounts: newAccountsFor != nil, statements: statementsFor != nil,
+                                                       browser: true, language: language)
             guard let url = token.url else { throw BankServerError.server }
             NSWorkspace.shared.open(url)
             withAnimation { step = .browser(link: token.link_token, url: url) }
             #else
             let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
-                                                       newAccounts: newAccountsFor != nil, browser: false, language: language)
+                                                       newAccounts: newAccountsFor != nil, statements: statementsFor != nil,
+                                                       browser: false, language: language)
             lastLinkToken = token.link_token
             plaidRequest = PlaidLinkRequest(linkToken: token.link_token)
             #endif
@@ -428,21 +443,25 @@ struct BankSheetFooter<Secondary: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            secondary
-            if let cancel {
-                Button("Cancelar", action: cancel)
-                    .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-                    .keyboardShortcut(.cancelAction)
-            }
-            Button(action: action) {
-                HStack(spacing: 6) {
-                    if working { ProgressView().controlSize(.small) }
-                    Text(title)
+            // Los botones no se cortan: si falta sitio, la nota baja de línea.
+            HStack(spacing: 8) {
+                secondary
+                if let cancel {
+                    Button("Cancelar", action: cancel)
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                        .keyboardShortcut(.cancelAction)
                 }
+                Button(action: action) {
+                    HStack(spacing: 6) {
+                        if working { ProgressView().controlSize(.small) }
+                        Text(title)
+                    }
+                }
+                .buttonStyle(.primaryCompact)
+                .keyboardShortcut(.defaultAction)
+                .disabled(working || disabled)
             }
-            .buttonStyle(.primaryCompact)
-            .keyboardShortcut(.defaultAction)
-            .disabled(working || disabled)
+            .fixedSize()
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
@@ -1072,6 +1091,9 @@ struct BankPlansView: View {
     var body: some View {
         let chosen = options.first { $0.plan == selected } ?? options[1]
         let same = moment == .change && selected == current
+        #if os(macOS)
+        macBody(chosen, same: same)
+        #else
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1123,18 +1145,113 @@ struct BankPlansView: View {
             }
             .background(Palette.background)
         }
-        .failureAlert($errorMessage)
-        .offerCodeRedemption(isPresented: $redeeming) { _ in
-            Task {
-                await store.refresh()
-                if origin == .firstPlan, !store.isReadOnly { dismiss() }
-            }
-        }
-        .onAppear {
-            if let current, origin == .settings { selected = current }
-            if origin == .firstPlan { selected = .standard }
+        .modifier(PlansBehavior(view: self))
+        #endif
+    }
+
+    /// Lo que va igual en las dos formas: el aviso de error, canjear un código y el plan elegido al abrir.
+    private struct PlansBehavior: ViewModifier {
+        let view: BankPlansView
+        func body(content: Content) -> some View {
+            content
+                .failureAlert(view.$errorMessage)
+                .offerCodeRedemption(isPresented: view.$redeeming) { _ in
+                    Task {
+                        await view.store.refresh()
+                        if view.origin == .firstPlan, !view.store.isReadOnly { view.dismiss() }
+                    }
+                }
+                .onAppear {
+                    if let current = view.current, view.origin == .settings { view.selected = current }
+                    if view.origin == .firstPlan { view.selected = .standard }
+                }
         }
     }
+
+    #if os(macOS)
+    /// Mac (canvas `MacHoja`, planes): el título, los tres planes en fila y abajo la nota con los botones.
+    private func macBody(_ chosen: Option, same: Bool) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(heading).font(.title3.bold()).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                    Text(lead).foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(options, id: \.name) { option in macPlanCard(option) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                // Lo que pide Apple en la hoja de compra: canjear un código, términos y privacidad.
+                HStack(spacing: 18) {
+                    if origin == .firstPlan { Button("Canjear código") { redeeming = true } }
+                    Link("Términos", destination: ChirograLinks.termsOfUse)
+                    if let privacy = ChirograLinks.privacyPolicy { Link("Privacidad", destination: privacy) }
+                }
+                .font(.footnote)
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.brand)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Palette.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            BankSheetFooter(note: note(chosen), title: ctaTitle(chosen, same: same), working: buying, disabled: same,
+                            action: { Task { await buy() } }) {
+                BankSheetLink(title: String(localized: "Restaurar compras")) { Task { await restore() } }
+                if moment == .lapsed {
+                    BankSheetLink(title: String(localized: "Seguir en solo lectura")) { dismiss() }
+                }
+            }
+        }
+        .modifier(PlansBehavior(view: self))
+    }
+
+    private func macPlanCard(_ option: Option) -> some View {
+        let isOn = option.plan == selected
+        return Button {
+            selected = option.plan
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .strokeBorder(isOn ? Palette.brandFill : Palette.chevron, lineWidth: isOn ? 4.5 : 1)
+                        .background(Circle().fill(Palette.surface))
+                        .frame(width: 14, height: 14)
+                        .accessibilityHidden(true)
+                    Text(verbatim: option.name).fontWeight(.semibold).foregroundStyle(Palette.ink)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(verbatim: price(option)).font(.title2.bold()).foregroundStyle(Palette.ink)
+                    Text(" al mes").font(.caption).foregroundStyle(Palette.ink2)
+                }
+                .padding(.top, 4)
+                Text(verbatim: option.line).font(.callout).foregroundStyle(Palette.ink2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if moment == .trial, hasTrial(option.plan) {
+                    HStack(spacing: 5) { StatusDot(color: Palette.green); Text("14 días gratis") }
+                        .font(.caption).foregroundStyle(Palette.positive).padding(.top, 2)
+                } else if moment == .change, option.plan == current {
+                    HStack(spacing: 5) { StatusDot(color: Palette.green); Text("Tu plan actual") }
+                        .font(.caption).foregroundStyle(Palette.positive).padding(.top, 2)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isOn ? Palette.brand : Palette.separator, lineWidth: isOn ? 2 : 0.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+    #endif
 
     @ViewBuilder private var storeLinks: some View {
         Button("Restaurar compras") { Task { await restore() } }
@@ -1250,5 +1367,33 @@ struct BankPlansView: View {
         await store.refresh()
         if origin == .firstPlan, !store.isReadOnly { dismiss() }
         if store.includesBank, origin == .connect { onBankPlan() }
+    }
+}
+
+/// La hoja de planes fuera de «Conectar banco» (Banca, Bancos conectados, la cuenta): en el iPhone y el iPad con la «X»
+/// arriba; en el Mac (canvas `MacHoja`, planes), a 760 de ancho, con «Cancelar» en la fila de botones y Esc.
+struct BankPlansSheet: View {
+    let origin: BankPlansView.Origin
+    var onBankPlan: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            BankPlansView(origin: origin, onBankPlan: onBankPlan)
+                #if os(macOS)
+                .safeAreaPadding(.top, 20)
+                .environment(\.bankSheetCancel, { dismiss() })
+                .onExitCommand { dismiss() }
+                #else
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancelar", systemImage: "xmark") { dismiss() }.headerButton()
+                    }
+                }
+                #endif
+        }
+        #if os(macOS)
+        .frame(minWidth: 760, idealWidth: 760, minHeight: 380, idealHeight: 380)
+        #endif
     }
 }

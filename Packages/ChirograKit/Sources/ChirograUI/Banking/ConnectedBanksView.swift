@@ -108,14 +108,7 @@ struct ConnectedBanksView: View {
         .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil) }
         .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .settings) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                        }
-                    }
-            }
+            BankPlansSheet(origin: .settings) { showsPlans = false }
         }
         .navigationDestination(item: $detail) { BankDetailView(connection: $0) }
         #if DEBUG

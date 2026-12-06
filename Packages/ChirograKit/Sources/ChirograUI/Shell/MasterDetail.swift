@@ -964,14 +964,7 @@ private struct BankingMasterList: View {
         .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil) }
         .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
         .sheet(isPresented: $showsPlans) {
-            NavigationStack {
-                BankPlansView(origin: .connect) { showsPlans = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                        }
-                    }
-            }
+            BankPlansSheet(origin: .connect) { showsPlans = false }
         }
         .toolbar {
             // 1.5: «Conectar banco» (canvas `iPadBanca`); con un banco ya conectado, solo el eslabón.

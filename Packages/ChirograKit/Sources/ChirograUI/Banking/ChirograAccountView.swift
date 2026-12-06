@@ -49,17 +49,7 @@ struct ChirograAccountView: View {
                      : String(localized: "Se desconectan tus \(banks.count) bancos y se borra la cuenta. Tus libros siguen en tu iCloud. La suscripción no se cancela sola: se cancela en los ajustes de tu Apple ID."))
             }
             .sheet(isPresented: $showsPlans) {
-                NavigationStack {
-                    BankPlansView(origin: .settings) { showsPlans = false }
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
-                            }
-                        }
-                }
-                #if os(macOS)
-                .frame(minWidth: 460, idealWidth: 520, minHeight: 560, idealHeight: 680)
-                #endif
+                BankPlansSheet(origin: .settings) { showsPlans = false }
             }
     }
 
