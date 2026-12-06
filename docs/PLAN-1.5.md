@@ -3,7 +3,7 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
-## Dónde va (6-dic, mañana): el alta con «Conectar mi banco al terminar», textos en inglés y el error del servidor
+## Dónde va (6-dic, mañana): BUILD 76 SUBIDO (iOS y Mac) con el alta con «Conectar mi banco al terminar», textos en inglés y el error del servidor
 
 - **Primera prueba con su banco real (build 75):** salió «El banco no responde ahora» porque en Supabase faltaba
   `PLAID_SECRET_PRODUCTION` (registro: `banco_apagado faltan las llaves de Plaid (production)`). Él lo puso y la ventana
