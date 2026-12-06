@@ -327,7 +327,41 @@
     que no resta las tarjetas.</li>
   </ul>
 
+  <h3 id="conectar-banco">Conectar tu banco</h3>
+  <p>Con el plan <strong>Chirogra + Bank</strong> (el de contadores ya lo incluye) los movimientos de tu banco llegan
+  solos a <em>Por revisar</em>, sin bajar archivos. La conexión la hace <strong>Plaid</strong> y es de solo lectura:
+  Chirogra ve movimientos y saldos, no mueve dinero.</p>
+  <ol>
+    <li>En Banca, toca <strong>Conectar banco</strong>. Si tu plan no trae el banco, primero se abren los planes.</li>
+    <li>La primera vez en cada aparato, <strong>inicia sesión con Apple</strong>. Solo sirve para el banco: tus libros
+    siguen en tu iCloud y, si no usas el banco, Chirogra sigue sin cuenta.</li>
+    <li>Se abre la ventana de <strong>Plaid</strong> (en el Mac, en tu navegador): busca tu banco, entra con tu usuario y
+    contraseña del banco y elige las cuentas que compartes. Chirogra nunca ve tu contraseña.</li>
+    <li>En <strong>Elige las cuentas</strong>, di a qué cuenta de tus libros va cada una (una que ya tienes,
+    <em>Cuenta nueva</em> o <em>No traer</em>) y desde cuándo traer sus movimientos. Chirogra propone el día siguiente al
+    último movimiento que importaste de un archivo, para no duplicar nada, o el 1 de enero.</li>
+    <li>Los movimientos llegan a <strong>Por revisar</strong> en unos segundos o minutos. No hace falta esperar: te
+    avisamos cuando lleguen.</li>
+  </ol>
+  <ul>
+    <li>Después llegan solos al abrir Banca, al tirar hacia abajo y en segundo plano. Solo entran los movimientos que el
+    banco ya asentó, no los pendientes. En el Mac, la columna <strong>Origen</strong> de <em>Por revisar</em> dice si
+    cada uno vino del banco o de un archivo.</li>
+    <li><strong>Bancos conectados</strong>, en Banca, enseña el estado de cada banco: <em>Al día</em>,
+    <em>Trayendo</em> o <em>Pide volver a entrar</em> (a veces el banco pide tu contraseña otra vez: toca
+    <strong>Volver a entrar</strong>). Toca un banco para cambiar adónde va cada cuenta, <strong>Elegir otras
+    cuentas</strong> o <strong>Desconectar</strong>. Al desconectar, lo ya traído se queda en tus libros.</li>
+    <li>Si el banco comparte una cuenta nueva, Chirogra te avisa para que digas adónde va.</li>
+    <li>Tus otros aparatos reciben los movimientos por iCloud. Un banco solo lo cambia o lo desconecta quien lo conectó,
+    con su Apple ID.</li>
+    <li>Chirogra + Bank llega a 10 bancos y el plan para contadores a 25. Si pasan 30 días sin un plan con banco, los
+    bancos se desconectan; Chirogra te avisa antes.</li>
+    <li>Al crear tu empresa puedes marcar <strong>Conectar mi banco al terminar</strong>: el saldo inicial de la cuenta
+    lo da el banco.</li>
+  </ul>
+
   <h3>Importar el extracto del banco</h3>
+  <p>Con cualquier plan, y también para los bancos que no conectes.</p>
   <ol>
     <li>Descarga de la web de tu banco el extracto del mes en <strong>CSV</strong> u <strong>OFX/QFX</strong>.</li>
     <li>En Banca, abre la cuenta y toca <strong>Importar extracto</strong>. Elige el archivo. Con un CSV, Chirogra
@@ -351,6 +385,12 @@
   tarjeta, lo que debes según el extracto) y marca las partidas que aparecen en él. Lo emparejado ya sale marcado.
   Cuando la diferencia llega a $0.00, toca <strong>Terminar conciliación</strong>. La cuenta queda <em>Conciliada al</em>
   esa fecha y la siguiente conciliación empieza donde terminó esta.</p>
+  <p>Con el banco conectado, la conciliación enseña arriba <strong>Hoy</strong>: el saldo según el banco, el saldo en
+  libros y la diferencia. Y en <strong>Extracto de [mes]</strong>, <strong>Bajar el extracto de [mes]</strong> se lo
+  pide a tu banco: el PDF queda en esa conciliación y entra en el paquete del contador. Si tu banco se conectó antes de
+  que Chirogra trajera extractos, toca primero <strong>Dar permiso para extractos</strong>. Sin banco conectado, o si tu
+  banco no los da, usa <strong>Adjuntar el PDF del extracto</strong> con el que bajes de su web. Sin el extracto también
+  puedes terminar la conciliación.</p>
 
   <h3>Mover dinero entre cuentas, pagar la tarjeta o sacar dinero para ti</h3>
   <p>Estos movimientos no son gastos ni ingresos. Si vienen en el extracto, usa <strong>Transferencia</strong> en
@@ -466,6 +506,11 @@
     <li><strong>iCloud y copias:</strong> la sincronización con iCloud, la suscripción y las copias de seguridad.</li>
     <li><strong>Seguridad:</strong> el bloqueo con Face ID o Touch ID, y si tienes fijada la contraseña de cierre que
     protege los meses cerrados.</li>
+    <li><strong>Cuenta de Chirogra</strong> (solo si conectaste un banco): con qué Apple ID iniciaste sesión, tu plan y
+    tus bancos. <strong>Cerrar sesión</strong> en un aparato no desconecta los bancos: dejan de actualizarse en ese
+    aparato hasta que vuelvas a entrar. <strong>Borrar la cuenta</strong>
+    desconecta todos tus bancos y borra la cuenta; Apple te pide confirmarlo. Tus libros no se tocan, y la suscripción
+    se cancela aparte, en los ajustes de tu Apple ID.</li>
   </ul>
   <figure><a href="../img/guia/plantilla-es.jpg"><img src="../img/guia/plantilla-es.jpg" alt="Plantilla de factura con la vista previa del PDF, los colores y el estilo clásico o compacto" width="1280" height="820" loading="lazy"></a></figure>
 
@@ -590,10 +635,13 @@
     <dt>Saldo en libros</dt>
     <dd>El saldo según lo que has registrado en Chirogra. Puede diferir del banco si falta registrar algo o si un cheque
     todavía no se cobra.</dd>
+    <dt>Banco conectado</dt>
+    <dd>Un banco que manda sus movimientos solo, a través de Plaid, con el plan Chirogra + Bank. Es de solo lectura.</dd>
     <dt>Importar extracto</dt>
     <dd>Trae los movimientos de tu banco desde un archivo CSV u OFX para revisarlos en Chirogra.</dd>
     <dt>Por revisar</dt>
-    <dd>Los movimientos importados que aún no has emparejado, categorizado o excluido.</dd>
+    <dd>Los movimientos que llegaron del banco o de un archivo y que aún no has emparejado, categorizado o
+    excluido.</dd>
     <dt>Conciliar</dt>
     <dd>Comprobar con el extracto que tus libros y el banco dicen lo mismo, partida por partida, hasta que la diferencia
     sea $0.00.</dd>

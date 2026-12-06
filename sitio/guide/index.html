@@ -331,7 +331,41 @@
     which doesn’t subtract cards.</li>
   </ul>
 
+  <h3 id="connect-bank">Connect your bank</h3>
+  <p>With the <strong>Chirogra + Bank</strong> plan (the accountant plan already includes it), your bank’s transactions
+  arrive in <em>To Review</em> on their own, with no files to download. The connection is made by <strong>Plaid</strong>
+  and is read-only: Chirogra sees transactions and balances, it doesn’t move money.</p>
+  <ol>
+    <li>In Banking, tap <strong>Connect Bank</strong>. If your plan doesn’t include the bank, the plans open first.</li>
+    <li>The first time on each device, <strong>sign in with Apple</strong>. It’s only for the bank: your books stay in
+    your iCloud and, if you don’t use the bank, Chirogra still has no account.</li>
+    <li>Plaid’s window opens (on Mac, in your browser): find your bank, sign in with your bank username and password and
+    choose the accounts you share. Chirogra never sees your password.</li>
+    <li>In <strong>Choose the accounts</strong>, say which account in your books each one goes to (one you already have,
+    <em>New account</em> or <em>Don’t import</em>) and from when to bring in its transactions. Chirogra suggests the day
+    after the last transaction you imported from a file, so nothing is duplicated, or January 1.</li>
+    <li>Transactions arrive in <strong>To Review</strong> within seconds or minutes. No need to wait: we’ll let you know
+    when they arrive.</li>
+  </ol>
+  <ul>
+    <li>After that they arrive on their own when you open Banking, when you pull down and in the background. Only
+    transactions the bank has posted come in, not pending ones. On Mac, the <strong>Source</strong> column in <em>To
+    Review</em> shows whether each one came from the bank or from a file.</li>
+    <li><strong>Connected Banks</strong>, in Banking, shows each bank’s status: <em>Up to date</em>, <em>Bringing in</em>
+    or <em>Needs you to sign in again</em> (sometimes the bank asks for your password again: tap <strong>Sign In
+    Again</strong>). Tap a bank to change where each account goes, <strong>Choose Other Accounts</strong> or
+    <strong>Disconnect</strong>. When you disconnect, what was already brought in stays in your books.</li>
+    <li>If the bank shares a new account, Chirogra lets you know so you can say where it goes.</li>
+    <li>Your other devices get the transactions through iCloud. Only the person who connected a bank, with their Apple
+    ID, can change or disconnect it.</li>
+    <li>Chirogra + Bank allows up to 10 banks and the accountant plan up to 25. After 30 days without a plan that
+    includes the bank, the banks are disconnected; Chirogra warns you first.</li>
+    <li>When you create your company you can check <strong>Connect my bank when I finish</strong>: the account’s opening
+    balance comes from the bank.</li>
+  </ul>
+
   <h3>Import your bank statement</h3>
+  <p>With any plan, and also for the banks you don’t connect.</p>
   <ol>
     <li>Download the month’s statement from your bank’s website as <strong>CSV</strong> or <strong>OFX/QFX</strong>.</li>
     <li>In Banking, open the account and tap <strong>Import Statement</strong>. Choose the file. With a CSV, Chirogra
@@ -354,6 +388,13 @@
   per statement) and check off the items that appear on it. Matched items are already checked. When the difference
   reaches $0.00, tap <strong>Finish Reconciliation</strong>. The account shows <em>Reconciled through</em> that date, and
   the next reconciliation starts where this one ended.</p>
+  <p>With a connected bank, the reconciliation shows <strong>Today</strong> at the top: the balance per the bank, the
+  book balance and the difference. And under the month’s <strong>statement</strong>, <strong>Download the [month]
+  Statement</strong> asks your bank for it: the PDF stays with that reconciliation and goes in the package for your
+  accountant. If your bank was connected before Chirogra brought in statements, first tap <strong>Allow
+  Statements</strong>. Without a connected bank, or if your bank doesn’t provide them, use <strong>Attach the Statement
+  PDF</strong> with the one you download from its website. You can finish the reconciliation without the statement,
+  too.</p>
 
   <h3>Move money between accounts, pay the card or take money out</h3>
   <p>These aren’t expenses or income. If they’re on the statement, use <strong>Transfer</strong> in <em>To Review</em>. To
@@ -471,6 +512,11 @@
     <li><strong>iCloud and backups:</strong> iCloud sync, your subscription and backups.</li>
     <li><strong>Security:</strong> locking with Face ID or Touch ID, and whether the closing password that protects
     closed months is set.</li>
+    <li><strong>Chirogra Account</strong> (only if you connected a bank): the Apple ID you signed in with, your plan and
+    your banks. <strong>Signing out</strong> on a device doesn’t disconnect your banks: they stop updating on that device
+    until you sign in again. <strong>Delete Account</strong> disconnects all your banks and deletes the account; Apple
+    asks you to confirm. Your books aren’t touched, and the subscription is canceled separately, in your Apple ID
+    settings.</li>
   </ul>
   <figure><a href="../img/guia/plantilla-en.jpg"><img src="../img/guia/plantilla-en.jpg" alt="Invoice template with the PDF preview, colors and classic or compact style" width="1280" height="820" loading="lazy"></a></figure>
 
@@ -595,10 +641,13 @@
     <dt>Book balance</dt>
     <dd>The balance according to what you've recorded in Chirogra. It can differ from the bank if something isn't
     recorded yet or a check hasn't cleared.</dd>
+    <dt>Connected bank</dt>
+    <dd>A bank that sends its transactions on its own, through Plaid, with the Chirogra + Bank plan. It’s
+    read-only.</dd>
     <dt>Import Statement</dt>
     <dd>Brings your bank’s transactions in from a CSV or OFX file so you can review them in Chirogra.</dd>
     <dt>To Review</dt>
-    <dd>Imported transactions you haven’t matched, categorized or excluded yet.</dd>
+    <dd>Transactions that came from the bank or a file that you haven’t matched, categorized or excluded yet.</dd>
     <dt>Reconcile</dt>
     <dd>Checking against the statement, item by item, that your books and the bank agree, until the difference is
     $0.00.</dd>

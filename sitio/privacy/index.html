@@ -14,13 +14,14 @@
 </header>
 <main>
   <h1>Privacy Policy</h1>
-  <p class="fecha">Updated November 26, 2026 (version 1.4: the assistant)</p>
+  <p class="fecha">Updated December 6, 2026 (version 1.5: connecting your bank)</p>
 
   <div class="tarjeta">
     <strong>In short:</strong> your books live on your devices and, if you turn on sync, in your private iCloud
     account. No one at Chirogra can see them. Only if you use the <strong>assistant</strong>, your question and the
-    figures needed to answer it go through our server to Anthropic, which makes the AI model; we don’t store them. We
-    don’t use analytics or ads, and we don’t track you.
+    figures needed to answer it go through our server to Anthropic, which makes the AI model; we don’t store them. Only
+    if you <strong>connect your bank</strong>, you sign in with Apple and Plaid brings in your transactions, which pass
+    through our server to your books without staying on it. We don’t use analytics or ads, and we don’t track you.
   </div>
 
   <h2>Who we are</h2>
@@ -56,11 +57,43 @@
     <li><strong>What you save:</strong> an assistant draft only goes into your books when you tap “Save.”</li>
   </ul>
 
+  <h2>Connecting your bank</h2>
+  <p>With the Chirogra + Bank plan (or the accountant plan) you can connect your bank so its transactions arrive in “To
+  Review” on their own. It’s optional: if you don’t connect a bank, nothing in this section applies and Chirogra still
+  has no account.</p>
+  <ul>
+    <li><strong>Plaid:</strong> the connection is made by <a href="https://plaid.com">Plaid Inc.</a> You sign in to your
+    bank in Plaid’s window (on Mac, in your browser): your bank username and password go from you to Plaid and your
+    bank, and Chirogra never sees them. Plaid handles your data under its
+    <a href="https://plaid.com/legal/#end-user-privacy-policy">End User Privacy Policy</a>.</li>
+    <li><strong>What it brings in:</strong> only from the checking, savings and credit card accounts you choose: the
+    account name and its last 4 digits, the type, the balances, the transactions (date, amount and description) and,
+    if you ask for it when reconciling, the month’s statement as a PDF. The connection is read-only: Chirogra can’t move
+    your money.</li>
+    <li><strong>Where it goes:</strong> transactions, balances and statements pass through Chirogra’s server (on
+    Supabase, in the United States) to your device and are saved in your books, like everything else. The server
+    doesn’t store them.</li>
+    <li><strong>What the server stores:</strong> the access key to your bank that Plaid provides (encrypted), the bank’s
+    name, the connection’s status, how far transactions have been brought in, and an identifier of the company in your
+    books they go to (not its name); the App Store purchase that gives you the plan (its number and when it expires);
+    and, if you allow notifications, each device’s notification identifier, with its type and language.</li>
+    <li><strong>Sign in with Apple:</strong> to know whose bank is whose, you’re asked to sign in with Apple the first
+    time. Apple gives us an identifier and an email, which may be Apple’s hidden email. We don’t use it to send you
+    marketing.</li>
+    <li><strong>Bank notifications:</strong> if you allow them, the server notifies you through Apple’s notification
+    service when your bank asks you to sign in again (with the bank’s name) and when there are new transactions (a
+    notice with no text that wakes the app to bring them in).</li>
+    <li><strong>How long:</strong> what’s on the server is kept while the bank stays connected. Disconnecting a bank
+    deletes its key, and Plaid no longer has access. After 30 days without a plan that includes the bank, the server
+    disconnects your banks (the app warns you first). What was already brought in stays in your books.</li>
+  </ul>
+
   <h2>What we don’t do</h2>
   <ul>
-    <li>We don’t ask you to create an account or sign in.</li>
+    <li>We don’t ask you to create an account or sign in, except to connect your bank.</li>
     <li>We don’t use analytics, advertising or tracking tools.</li>
-    <li>We don’t share your data with third parties, except what you send to the assistant when you use it.</li>
+    <li>We don’t share your data with third parties, except what you send to the assistant when you use it and what’s
+    needed to connect your bank through Plaid.</li>
     <li>We don’t sell information.</li>
   </ul>
 
@@ -73,7 +106,7 @@
     <li><strong>Mail:</strong> when you send an invoice, Chirogra opens your device’s mail app; you send the message
     from your own account.</li>
     <li><strong>Notifications:</strong> if you allow them, appointment reminders and the daily notice summary are
-    scheduled on your device. They don’t go through any server.</li>
+    scheduled on your device and don’t go through any server. Bank notifications are described above.</li>
     <li><strong>Calendar:</strong> only if you turn on “Add appointments to Calendar” in the agenda. Chirogra writes
     your appointments to its own calendar on your device.</li>
   </ul>
@@ -84,7 +117,8 @@
 
   <h2>Subscription and payments</h2>
   <p>The subscription is purchased and managed through the App Store. Apple processes the payment; we never receive
-  your card or payment details. Apple gives us sales reports that don’t identify you.</p>
+  your card or payment details. Apple gives us sales reports that don’t identify you. With the bank, the app sends the
+  server the purchase signed by the App Store to check that the plan is active.</p>
 
   <h2>Crash reports</h2>
   <p>If you agree in your device settings to share analytics with app developers, Apple may send us anonymous crash
@@ -96,14 +130,18 @@
     <li>Deleting the app deletes the data stored on that device.</li>
     <li>You can delete your iCloud data in Settings › your name › iCloud › Manage Storage › Chirogra (on Mac, System
     Settings › your name › iCloud).</li>
+    <li>If you connected a bank, you delete your Chirogra account in Settings › Chirogra Account › “Delete Account”:
+    all your banks are disconnected from Plaid, everything the server has about you is deleted, and Sign in with Apple
+    is revoked. Your books aren’t touched. You can also ask us by email. You can see and delete what Plaid keeps at
+    <a href="https://my.plaid.com">my.plaid.com</a>.</li>
   </ul>
 
   <h2>Children</h2>
   <p>Chirogra is designed for businesses and is not directed to children under 13.</p>
 
   <h2>Changes</h2>
-  <p>If we add features that change what is described here (for example, connecting your bank), we will update this
-  page before launching them and change the date above. Version 1.4 added the assistant.</p>
+  <p>If we add features that change what is described here, we will update this page before launching them and change
+  the date above. Version 1.4 added the assistant, and version 1.5, connecting your bank.</p>
 
   <h2>Contact</h2>
   <p><a href="mailto:soporte@chirogra.com">soporte@chirogra.com</a></p>

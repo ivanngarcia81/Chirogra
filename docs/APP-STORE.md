@@ -278,6 +278,25 @@ Edit, antes de enviar la 1.4:
   App Store (o el `appTransactionId` en el uso libre), que no identifica a la persona.
 - Nada más cambia: los libros siguen en el aparato y en iCloud privado; las notificaciones y Calendario son locales.
 
+### App Privacy desde la 1.5 (banco): datos vinculados a la persona
+
+Preparado el 6-dic. Con el banco hay cuenta (Iniciar sesión con Apple), así que lo del banco queda **vinculado**. Lo marca
+el usuario en App Store Connect › App Privacy › Edit, antes de enviar la 1.5 (se suma a lo de la 1.4):
+
+| Tipo de dato (Apple) | Qué es en Chirogra | Uso | ¿Vinculado al usuario? | ¿Rastreo? |
+|---|---|---|---|---|
+| Contact Info › **Email Address** | El correo que da Iniciar sesión con Apple (puede ser el oculto) | App Functionality | Sí | No |
+| Identifiers › **User ID** | La cuenta de Chirogra (Supabase Auth, con el identificador de Apple); LinkKit de Plaid también lo declara en su manifiesto | App Functionality | Sí | No |
+| Financial Info › **Other Financial Info** | Movimientos, saldos y extractos del banco (Plaid → servidor → app, sin guardarse en el servidor) y las cifras del asistente | App Functionality | **Sí** (en la 1.4 era «No») | No |
+| Purchases › **Purchase History** | La compra del plan con banco (número de transacción original y vencimiento), guardada con la cuenta | App Functionality | Sí | No |
+| User Content › Other User Content | Lo que se escribe al asistente (como en la 1.4) | App Functionality | No | No |
+| Usage Data › Product Interaction | Las preguntas al mes del asistente (como en la 1.4) | App Functionality | No | No |
+
+- El token de notificaciones de cada aparato (APNs) también se guarda; Apple no lo nombra entre los tipos. Si se quiere ir
+  a lo seguro: Identifiers › **Device ID**, vinculado, App Functionality.
+- En la ficha saldrá «Data Linked to You» (correo, identificadores, información financiera, compras) además de «Data Not
+  Linked to You».
+
 ## Clasificación por edad
 
 Responder «None / No» a todo (sin violencia, contenido sexual, juegos de azar, compras de bienes regulados, contenido generado
@@ -490,6 +509,224 @@ Chirogra 1.3 es nuestra actualización más grande.
 > network request is made. Bank statements are imported from CSV, OFX or QFX files the user chooses; there is no bank
 > connection. Backups can be encrypted with a password chosen by the user. iCloud sync is optional (Settings › iCloud
 > and Backups). All data stays on the device and in the user's private iCloud database; there is no server.
+
+## Versión 1.5.0: textos de la tienda, «What's New» y notas para la revisión
+
+Preparado el 6-dic (rama `version-1.5`). **Antes de enviar:**
+1. unir la rama con `main` para publicar la privacidad nueva (banco y Plaid) en chirogra.com;
+2. cambiar App Privacy (arriba, «App Privacy desde la 1.5»);
+3. capturas con el banco (Banca con el estado del banco, «Elige las cuentas», la conciliación con «Hoy» y el extracto);
+4. mandar a revisión la suscripción **«Chirogra + Bank»** junto con la versión (la primera vez que se envía una
+   suscripción tiene que ir con un build);
+5. **decidir cómo prueba Apple el banco** (abajo, en las notas): en Producción de Plaid no hay banco de prueba.
+
+**Promotional text (en)** (156 caracteres)
+New: connect your bank. Transactions arrive on their own in To Review, and you can download the month’s statement when you reconcile. Plus the AI assistant.
+
+**Texto promocional (es)** (140 caracteres)
+Nuevo: conecta tu banco. Los movimientos llegan solos a Por revisar y bajas el extracto del mes al conciliar. Y además, el asistente con IA.
+
+**Descripción.** Sale de la de la 1.4 con estos cambios: BANKING / BANCA reescrita con el banco conectado y el extracto;
+el plan de contadores «and connected banks» / «y sus bancos conectados»; en PRIVATE BY DESIGN / PRIVADA POR DISEÑO, «No
+account needed. Only connecting your bank asks you to sign in with Apple» / «Sin cuenta. Solo para conectar tu banco se te
+pide iniciar sesión con Apple»; SUBSCRIPTION / SUSCRIPCIÓN con los tres planes. Para que quepa en 4000 se quitaron «Switch
+businesses from the sidebar…», «Posted entries are never edited…», «Credit notes and customer balances», «Recurring
+expenses and bills» y «Budgets vs. actual» (y sus iguales en español). Completa, para pegar (3983 caracteres en
+inglés y 3984 en español):
+
+```text
+Chirogra (pronounced “KY-roh-grah”) is complete bookkeeping for your small business, built for iPhone, iPad and Mac. Send invoices, record expenses, track sales tax and get the reports your accountant needs, without spreadsheets.
+
+INVOICES AND ESTIMATES
+• Professional invoices with your logo, colors and sales tax
+• Estimates that turn into invoices, in full or as a deposit
+• Email invoices and reminders, record full or partial payments
+• A Pay Now button and QR code on invoices, with your own payment link
+
+ASSISTANT
+• Ask about your business: “How much did I make this month?”, “Who owes me?”, “How much sales tax do I owe?”
+• Record with one sentence: “I spent $85 on Adobe with the credit card” becomes an expense you review and save
+• Your device calculates the figures; only your question and the totals it needs are sent, with your permission
+
+SCHEDULE
+• Appointments with customers by day, week or list, including repeating ones
+• Reminders before each appointment and an optional copy in Calendar
+• Turn a completed appointment into an invoice or estimate
+
+ESTIMATED TAXES
+• How much to set aside for each IRS quarterly payment (1040-ES), with the percentage you choose
+• The four due dates and the payments you’ve made, plus a reminder before each one
+
+EXPENSES AND BILLS
+• Scan receipts: Chirogra reads them on your device and fills in the expense
+• Keep the photo or PDF of each receipt with its expense
+• Vendor bills, scheduled payments and batch payments
+• 1099 vendors with their W-9
+
+BANKING
+• Connect your bank with Chirogra + Bank: transactions arrive on their own, through Plaid
+• Or import bank and card statements in CSV, OFX or QFX
+• Review every transaction in one inbox, with rules and possible matches
+• Reconcile against your bank’s balance and download the month’s statement
+
+SALES TAX
+• Rates by state, county, city and district, combined into groups
+• Exempt customers and prices with tax included
+• What you collected and what you owe each agency, by period
+
+REPORTS
+• Profit and loss, balance sheet and trial balance
+• Cash flow, and reports on a cash or accrual basis
+• Deductible expenses and an Export for My Accountant package in PDF and CSV
+• Receivables and payables aging
+
+REAL ACCOUNTING
+• Double-entry bookkeeping with a ready-made chart of accounts
+• Journal entries, general ledger and period close
+
+FOR ACCOUNTANTS
+• Chirogra for Accountants plan: unlimited businesses, each with its own books and connected banks
+• A Clients dashboard shows who needs attention: sales tax due, bank transactions to review, overdue invoices and reconciliations
+• Books and receipts for every business are stored in your iCloud account and use its storage
+
+PRIVATE BY DESIGN
+• No account needed. Only connecting your bank asks you to sign in with Apple
+• Your books live on your devices and, if you choose, in your private iCloud account
+• No ads, no analytics, no tracking. The assistant is optional and asks before sending anything
+• Back up your books to a file you keep wherever you like
+• Lock the app with Face ID or Touch ID
+
+MADE FOR APPLE DEVICES
+• Native app for iPhone, iPad and Mac, synced with iCloud
+• Mac tables with an inspector, keyboard shortcuts and drag and drop
+• English and Spanish
+
+SUBSCRIPTION
+Chirogra offers three monthly subscriptions, each with a 14-day free trial: Chirogra Monthly, for one business; Chirogra + Bank, for one business with its bank connected; and Chirogra for Accountants, for unlimited businesses and their banks. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless you cancel it at least 24 hours before the end of the current period. You can manage or cancel it in your Apple Account settings. If your subscription ends, your books stay available in read-only mode, and you can still view them and make backups.
+
+Privacy Policy: https://chirogra.com/privacy/
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+```
+
+```text
+Chirogra (se pronuncia «Kairogra») es la contabilidad completa de tu pequeño negocio, hecha para iPhone, iPad y Mac. Envía facturas, registra gastos, lleva el sales tax y obtén los reportes que tu contador necesita, sin hojas de cálculo.
+
+FACTURAS Y ESTIMADOS
+• Facturas profesionales con tu logo, colores y sales tax
+• Estimados que se convierten en factura, completa o como anticipo
+• Envía facturas y recordatorios por correo; registra cobros totales o parciales
+• Botón «Pagar ahora» y código QR en las facturas, con tu propio enlace de pago
+
+ASISTENTE
+• Pregunta por tu negocio: «¿Cuánto gané este mes?», «¿Quién me debe?», «¿Cuánto sales tax debo?»
+• Registra con una frase: «Gasté $85 en Adobe con la tarjeta» se convierte en un gasto que revisas y guardas
+• Las cifras las calcula tu aparato; solo se envían tu pregunta y los totales necesarios, con tu permiso
+
+AGENDA
+• Citas con clientes por día, semana o lista, también las repetidas
+• Avisos antes de cada cita y, si quieres, copia en Calendario
+• Convierte una cita hecha en factura o estimado
+
+IMPUESTOS ESTIMADOS
+• Cuánto apartar para cada pago trimestral al IRS (1040-ES), con el porcentaje que elijas
+• Las cuatro fechas, los pagos hechos y un aviso antes de cada una
+
+GASTOS Y POR PAGAR
+• Escanea recibos: Chirogra los lee en tu aparato y rellena el gasto
+• Guarda la foto o el PDF de cada recibo con su gasto
+• Facturas de proveedores, pagos programados y pagos en lote
+• Proveedores 1099 con su W-9
+
+BANCA
+• Conecta tu banco con Chirogra + Bank: los movimientos llegan solos, a través de Plaid
+• O importa extractos del banco y de tarjetas en CSV, OFX o QFX
+• Revisa cada movimiento en una bandeja, con reglas y posibles coincidencias
+• Concilia con el saldo de tu banco y baja el extracto del mes
+
+SALES TAX
+• Tasas por estado, condado, ciudad y distrito, combinadas en grupos
+• Clientes exentos y precios con impuesto incluido
+• Lo cobrado y lo que debes a cada agencia, por periodo
+
+REPORTES
+• Estado de resultados, balance general y balanza de comprobación
+• Flujo de efectivo y reportes en base caja o devengado
+• Gastos deducibles y un paquete «Exportar para mi contador» en PDF y CSV
+• Antigüedad de cuentas por cobrar y por pagar
+
+CONTABILIDAD DE VERDAD
+• Partida doble con un plan de cuentas listo para usar
+• Asientos de diario, libro mayor y cierre de periodo
+
+PARA CONTADORES
+• Plan Chirogra para contadores: empresas sin límite, cada una con sus libros y sus bancos conectados
+• Un panel de clientes te dice quién necesita atención: sales tax por vencer, movimientos por revisar, facturas vencidas y conciliaciones
+• Los libros y recibos de todas las empresas se guardan en tu iCloud y ocupan su espacio
+
+PRIVADA POR DISEÑO
+• Sin cuenta. Solo para conectar tu banco se te pide iniciar sesión con Apple
+• Tus libros viven en tus aparatos y, si quieres, en tu iCloud privado
+• Sin anuncios, analíticas ni rastreo. El asistente es opcional y pide permiso antes de enviar nada
+• Copias de seguridad en un archivo que guardas donde quieras
+• Bloqueo con Face ID o Touch ID
+
+HECHA PARA TUS APARATOS APPLE
+• App nativa para iPhone, iPad y Mac, sincronizada con iCloud
+• En el Mac: tablas con inspector, atajos de teclado y arrastrar y soltar
+• En español y en inglés
+
+SUSCRIPCIÓN
+Chirogra ofrece tres suscripciones mensuales, cada una con 14 días de prueba gratis: Chirogra mensual, para una empresa; Chirogra + Bank, para una empresa con su banco conectado; y Chirogra para contadores, para empresas sin límite y sus bancos. El pago se carga a tu cuenta de Apple al confirmar la compra. La suscripción se renueva sola salvo que la canceles al menos 24 horas antes de que termine el periodo. Adminístrala o cancélala en la configuración de tu cuenta de Apple. Si la suscripción termina, tus libros quedan en solo lectura: puedes verlos y sacar copias de seguridad.
+
+Política de privacidad: https://chirogra.com/privacidad/
+Condiciones de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+```
+
+Keywords: si se quiere, cambiar `ledger` por `bank` (en) y `libros` por `banco` (es).
+
+**What's New (en)**
+
+Chirogra 1.5 connects your bank.
+
+• Connect your bank with the new Chirogra + Bank plan (included in Chirogra for Accountants): transactions arrive on their own in To Review, through Plaid
+• Choose which accounts come in, where they go in your books and from what date, so nothing you imported is duplicated
+• Reconcile against your bank’s balance and download the month’s statement as a PDF; it goes in the package for your accountant
+• Notices when your bank asks you to sign in again or adds a new account
+• Sign in with Apple only to connect your bank; delete that account anytime in Settings › Chirogra Account
+• Fixes and improvements on iPhone, iPad and Mac
+
+**Novedades (es)**
+
+Chirogra 1.5 conecta tu banco.
+
+• Conecta tu banco con el plan nuevo Chirogra + Bank (incluido en Chirogra para contadores): los movimientos llegan solos a Por revisar, a través de Plaid
+• Elige qué cuentas entran, a qué cuenta de tus libros van y desde qué fecha, para no duplicar lo que ya importaste
+• Concilia con el saldo de tu banco y baja el extracto del mes en PDF; entra en el paquete para tu contador
+• Avisos cuando el banco pide que vuelvas a entrar o tiene una cuenta nueva
+• Iniciar sesión con Apple solo para conectar tu banco; borra esa cuenta cuando quieras en Ajustes › Cuenta de Chirogra
+• Arreglos y mejoras en iPhone, iPad y Mac
+
+**Notas para la revisión de la 1.5 (App Review Information › Notes)**
+
+> Chirogra doesn't require an account. On first launch, swipe through the welcome tour (or tap Skip) and tap "Try with
+> Sample Data" on the last page to explore a sample company.
+>
+> New in 1.5: connecting a bank (optional), with the new "Chirogra + Bank" subscription (also included in "Chirogra for
+> Accountants").
+> - Where: Banking › Connect Bank (iPhone: Banking tab). Without that plan, the plans sheet opens first.
+> - Sign in with Apple is asked only when connecting a bank, to know whose bank connection is whose. The rest of the app
+>   still works without an account.
+> - The connection is made by Plaid (read-only: checking, savings and credit card accounts). On iPhone and iPad Plaid
+>   opens inside the app; on Mac it opens in the browser.
+> - Account deletion (guideline 5.1.1(v)): Settings › Chirogra Account › Delete Account. It disconnects every bank in
+>   Plaid, deletes the server data and revokes Sign in with Apple; the books stay in the user's iCloud.
+> - Transactions pass through Chirogra's server to the device and are saved in the user's books; the server doesn't
+>   store them.
+> - [PENDIENTE DE DECIDIR: cómo prueba el revisor el banco. Plaid de Producción no tiene banco de prueba: o un modo de
+>   revisión con el banco falso de Plaid (sandbox), o un vídeo de la conexión adjunto aquí.]
+>
+> The assistant (since 1.4): the round bubble with three blocks at the bottom right (⌘K on Mac). iCloud sync is
+> optional. Books stay on the device and in the user's private iCloud database.
 
 ## Versión 1.4.0: textos de la tienda, «What's New» y notas para la revisión
 
