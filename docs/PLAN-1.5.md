@@ -3,6 +3,38 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, tarde): BUILD 78 SUBIDO (iOS y Mac) con los extractos y la tabla de cuentas del Mac
+
+- **1.4.0 aprobada** (lo dijo el usuario el 6-dic): apuntada en RESUMEN y APP-STORE, `version-1.4` = `main` empujadas
+  (`c13d96a`) y unida a `version-1.5`.
+- **Extractos (canvas página 3, hecho):** en la conciliación, sección «Extracto de [mes]» (`BankStatementViews.swift`,
+  `ReconciliationStatementSection`, iPhone/iPad en la lista y Mac en el inspector) y, encima, «Hoy» (saldo según el
+  banco, el de los libros y la diferencia: `BankBalanceSections(todayOnly:)` y `BankTodayInspectorSection`).
+  - **Servidor** (`banco` v11 desplegada, migración `20261206180000_banco_extractos` aplicada): acción `extracto`
+    { conexion, cuenta, fecha, pedir } → `listo` (PDF en base64) / `pidiendo` / `no_esta` / `fallo` / `sin_permiso` /
+    `no_da`. Mira primero `/statements/list` (gratis); solo con `pedir` llama a `/statements/refresh` con las fechas de
+    publicación de 3 días antes del cierre a 21 después (Plaid cobra cada extracto que encuentra en el rango, de todas las
+    cuentas del banco; los de otras cuentas quedan en la lista para después). El webhook STATEMENTS_REFRESH_COMPLETE
+    apunta el resultado (`extractos_resultado`) y mientras tanto no se vuelve a pedir (10 min).
+  - **Al conectar:** `required_if_supported_products: ["statements"]` con un rango de un día (hoy): queda el permiso sin
+    cobrar extractos. Si Plaid rechaza la ventana con extractos, se crea sin ellos (registro «enlace sin extractos»).
+    Los bancos conectados antes (el del usuario) contestan `sin_permiso`: «Dar permiso para extractos» abre Plaid en modo
+    actualizar con `products: ["statements"]` (`BankConnectFlow(statementsFor:)`, `enlace` con `extractos: true`).
+  - **App:** el PDF queda en `BankStatementDocument` (uno por cuenta y mes; `Bookkeeper+BankStatements.swift`), se ve con
+    Vista rápida, se quita desde el menú contextual y entra en el paquete del contador (carpeta «Extractos»). Sin banco
+    conectado (o sin sesión de quien lo conectó), «Adjuntar el PDF del extracto». Pruebas `BankStatementPDFTests`.
+  - **Probado en sandbox:** con curl (`no_esta` → `pidiendo` → `listo` con un PDF de 200 KB, webhook SUCCESS,
+    `sin_permiso` en un banco sin extractos, ventanas nuevas y de permiso) y en las copias de pruebas del Mac y del
+    iPhone (bajado, «Falta tu permiso» y los demás casos con `-qa.extracto bajar|bajando|lento|noEsta|error|permiso|noDa|
+    sinInternet|sinPlan`; en el iPhone, con `-qa.extracto` la lista baja sola hasta la sección).
+  - **Falta:** probarlo con su banco real (TestFlight 78): «Dar permiso para extractos» y bajar uno. En Producción no se
+    pudo comprobar que Plaid acepte los extractos (el equipo «Chirogra» tiene Statements aprobado desde el 24-nov).
+- **Mac:** «Elige las cuentas» es una tabla (`BankFeedTable`: cuenta y tipo, saldo, «Va a, en tus libros» y «Traer desde»,
+  y debajo por qué se sugiere) en una hoja de 760; los planes en fila (`BankPlansView.macBody`) y todas las hojas de
+  planes pasan por `BankPlansSheet` («Cancelar» en la fila de botones y Esc). Los textos de cada cuenta del banco, en
+  `BankFeedWording` (los usan las tarjetas y la tabla).
+- **Inglés:** los 49 textos nuevos.
+
 ## Dónde va (6-dic, mediodía): BUILD 77 SUBIDO (iOS y Mac) con la forma propia del Mac (canvas `MacBanca`, `MacBancos`, `MacHoja`, `MacCuenta`)
 
 - **Banca › Cuentas:** sin movimiento elegido, el inspector enseña la cuenta de la tarjeta elegida
