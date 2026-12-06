@@ -886,14 +886,39 @@ private struct BillMasterList: View {
 /// Cuentas de dinero con su saldo en libros; el detalle, los movimientos del mes de la elegida.
 private struct BankingMasterList: View {
     @Binding var selection: UUID?
+    @Environment(\.modelContext) private var modelContext
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var journalLines: [JournalLine]
+    // 1.5: los bancos conectados (canvas «Chirogra — 1.5», `iPadBanca`).
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var allConnections: [BankConnection]
+    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @State private var sync = BankFeedSync.shared
     @State private var adding: NewMovement?
+    @State private var connecting = false
+    @State private var reconnecting: BankConnection?
+    @State private var showsPlans = false
+    @AppStorage("banca.invitacionBanco.oculta") private var inviteHidden = false
 
     var body: some View {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
+        let connections = allConnections.filter { $0.status != .disconnected }
+        let banner = BankBanner.current(connections, sync: sync)
         List(selection: $selection) {
+            Group {
+                if let banner {
+                    BankBannerCard(banner: banner, reconnect: { reconnecting = $0 }, showPlans: { showsPlans = true },
+                                   retry: { Task { await sync.syncAll(context: modelContext) } })
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                } else if connections.isEmpty, !shown.isEmpty, !inviteHidden {
+                    BankInviteCard(connect: { connecting = true }, dismiss: { withAnimation { inviteHidden = true } })
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                }
+            }
+            .selectionDisabled()
+            .listRowSeparator(.hidden)
+            .listRowBackground(Palette.masterColumn)
+            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             if !shown.isEmpty {
                 HStack(spacing: 0) {
                     Text("Saldo en libros de cada cuenta").font(.footnote).foregroundStyle(Palette.ink2)
@@ -904,11 +929,20 @@ private struct BankingMasterList: View {
                 .listRowBackground(Palette.masterColumn)
             }
             ForEach(shown) { account in
-                // El icono de color de la cuenta a la izquierda, como en Conciliación (repaso del 21-nov).
+                // El icono de color de la cuenta a la izquierda, como en Conciliación (repaso del 21-nov). Con banco
+                // conectado, su logo y «● Al día · hace 5 min» (1.5).
+                let connection = feeds.first { $0.accountID == account.id }
+                    .flatMap { feed in connections.first { $0.id == feed.connectionID } }
                 HStack(spacing: 12) {
-                    IconTile(systemImage: account.bankSymbol, foreground: account.bankColor)
-                    MasterRow(title: account.maskedName, amount: ledger.cashBalance(of: account).money,
-                              subtitle: String(localized: "Saldo en libros · \(account.code)")) { EmptyView() }
+                    if let connection {
+                        BankLogo(connection: connection, size: Metrics.iconTile)
+                        BankMasterRow(title: account.maskedName, amount: ledger.cashBalance(of: account).money,
+                                      state: sync.liveState(of: connection), bankName: connection.institutionName)
+                    } else {
+                        IconTile(systemImage: account.bankSymbol, foreground: account.bankColor)
+                        MasterRow(title: account.maskedName, amount: ledger.cashBalance(of: account).money,
+                                  subtitle: String(localized: "Saldo en libros · \(account.code)")) { EmptyView() }
+                    }
                 }
                 .recorridoObjetivo("pad.banking.firstRow", si: account.id == shown.first?.id)
                 .masterRow(account.id, selection: selection)
@@ -925,7 +959,33 @@ private struct BankingMasterList: View {
         .focusEffectDisabled()
         #endif
         .masterHeader(String(localized: "Banca"))
+        .refreshable { await sync.syncAll(context: modelContext) }
+        .task { await sync.syncAll(context: modelContext, automatic: true) }
+        .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil) }
+        .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
+        .sheet(isPresented: $showsPlans) {
+            NavigationStack {
+                BankPlansView(origin: .connect) { showsPlans = false }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancelar", systemImage: "xmark") { showsPlans = false }.headerButton()
+                        }
+                    }
+            }
+        }
         .toolbar {
+            // 1.5: «Conectar banco» (canvas `iPadBanca`); con un banco ya conectado, solo el eslabón.
+            ToolbarItem(placement: .primaryAction) {
+                Button { connecting = true } label: {
+                    if connections.isEmpty {
+                        HStack(spacing: 6) { Image(systemName: "link"); Text("Conectar banco") }
+                    } else {
+                        Image(systemName: "link")
+                    }
+                }
+                .accessibilityLabel(connections.isEmpty ? Text("Conectar banco") : Text("Conectar otro banco"))
+                .headerButton()
+            }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Gasto", systemImage: "wallet.bifold") { adding = .expense }

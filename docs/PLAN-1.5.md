@@ -3,6 +3,81 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (5-dic, noche, segundo chat, después): la página 5 del canvas («Casos que faltan»)
+
+Sin commitear, encima de lo de abajo. Compila en iPhone, iPad y Mac; pruebas del paquete en verde (129 + 271 + 80).
+
+- **5.1 Sin sesión y otro Apple ID (hecho).** `BankFeedSync.Access` (`full`, `noSession`, `otherAccount`): sin sesión
+  se supone que el banco es de la persona; con sesión y otro dueño, «de otra cuenta». De los que no son de este aparato,
+  el estado es el que dejó el que sí los trae (llega por iCloud). Aviso «Sin sesión en este iPhone» en Banca (con
+  «Ahora no», que no vuelve a salir en el aparato), tarjeta en «Bancos conectados» y en el detalle, que queda de solo ver
+  (`BankFeedCards(readOnly:)`). «De otra cuenta de Chirogra» en la lista y en el detalle. «Iniciar sesión en este
+  iPhone» es `BankConnectFlow(signInOnly: true)`: la hoja de Apple con el texto del canvas y, al entrar, sincroniza.
+  QA: `-qa.bancoAcceso sinsesion|socio`.
+- **5.2 Primera suscripción (hecho).** La raíz abre `FirstPlanSheet` (la hoja de los tres planes, `BankPlansView` con
+  `origin: .firstPlan`) en lugar de la de la tienda cuando no hay plan: «Tus 7 días de uso libre terminaron» o «Tu
+  suscripción venció», «14 días gratis» en cada plan, «Seguir en solo lectura», «Canjear código», Términos y
+  Privacidad. La de la tienda sigue para el plan de contadores al llegar al límite de empresas. QA:
+  `-qa.suscripcion nueva|vencida`.
+- **5.4 Panel de clientes (hecho).** `ClientSummary.connectedBanks` y `banksNeedingLogin`; columna «Bancos» («4», «4 ·
+  pide entrar», «4 · en pausa»), «Bancos conectados · 12 de 25» con su barra junto al filtro, el pendiente «Ribera Bank
+  pide volver a entrar» (ruta nueva `.connectedBanks`) y «Bancos conectados · 4 de los 12» en el inspector del Mac. Un
+  banco que pide entrar pone al cliente en «Pendiente».
+- **5.5 Avisos fuera de la app (en parte).** «Llegaron N movimientos de X a «Por revisar»» al terminar el historial si la
+  app ya no está a la vista (con un rato de segundo plano en iOS); al tocarla, Banca › Por revisar de esa empresa. En el
+  resumen diario, «N movimientos del banco por revisar» (solo hoy) y «X pide volver a entrar» (ya era un aviso de la
+  campana). **Falta:** avisar con la app cerrada (pide volver a entrar, lo que llega cada día) necesita webhooks de
+  Plaid y notificaciones push desde el servidor.
+- **5.6 Primeros pasos (en parte).** «Pon el saldo de tu banco · Conéctalo, importa un archivo o escríbelo a mano» abre
+  `BankBalanceWaysView` (las tres formas); el paso cuenta como hecho con un banco conectado. El recorrido de Banca
+  termina señalando «Conectar banco». **Falta:** el interruptor «Conectar mi banco al terminar» del alta: necesita que
+  Chirogra ponga el saldo inicial con el del banco (saldo de hoy menos lo traído desde «Traer desde»).
+- **5.8 Casos pequeños (hecho).** «Trayendo» sin movimientos («Sin movimientos» por cuenta), error del servidor
+  (`BankConnectProblem.server`, con «Importar CSV u OFX», que abre importar dentro de la misma hoja; también en «el banco
+  no responde»), la ficha de la tarjeta («Debes, según tus libros / según el banco», «los 2 cargos de esta tarjeta») y
+  la diferencia que no cuadra («$120.00 son 1 movimiento… Los otros $230.00 no están ahí…» y «Cómo encontrar los
+  $230.00 que faltan»: conciliar, traer desde antes y el saldo inicial). QA: `-qa.bancoFicha tarjeta`,
+  `-qa.bancoPaso servidor`.
+- **Sin hacer, necesitan el servidor:** 5.3 cuentas nuevas (Link en modo actualizar con `account_selection_enabled`,
+  leer las cuentas nuevas y el aviso con el webhook `NEW_ACCOUNTS_AVAILABLE`), 5.5 push, 5.7 los 30 días sin plan
+  (pendiente de que el usuario la confirme; tarea programada que desconecta).
+
+## Dónde va (5-dic, noche, segundo chat): el diseño del canvas, pasado a la app
+
+El usuario terminó el canvas «Chirogra — 1.5» (artefacto `Kk1VbW7Z8ftJmmdCftNG6v`, 4 páginas: Conectar, El día a día,
+Extractos, Plan y cuenta) y pidió empezar por él. **Hecho, sin commitear:**
+- **Conectar** (`BankConnectFlow.swift`): una hoja que cambia de paso: «Conecta tu banco» (4 puntos) → planes si el plan
+  no trae el banco (`BankPlansView`, tres planes con StoreKit, `origin: .connect | .settings`) → Iniciar sesión con Apple
+  en media hoja → Plaid (LinkKit; en el Mac, `BankBrowserStep`) → «Elige las cuentas» → «Trayendo tus movimientos…» y
+  «N movimientos llegaron a «Por revisar»». Avisos en media hoja: Plaid cerrado, sin internet, el banco no responde, sin
+  cuentas que sirvan (se desconecta solo) y el tope (10; 25 con contadores). «Volver a entrar» va directo a Plaid.
+- **Adónde va cada cuenta** (`BankFeedChoices.swift`): las tarjetas «Va a» (menú en línea con la sugerida explicada),
+  «Nombre» de la cuenta nueva y «Traer desde» con la sugerencia explicada; al conectar se guardan con «Listo», en el
+  detalle del banco al momento.
+- **Banca** (iPhone, iPad y Mac): «Conectar banco» junto a importar, invitación (con «×», `banca.invitacionBanco.oculta`)
+  y estado vacío nuevos, cada cuenta con el logo del banco y «● Al día · hace 5 min» (o «● Por archivo · hasta el 14 nov»),
+  el aviso de arriba (pide volver a entrar, trayendo el historial, sin plan, sin internet; `BankLiveState.swift`),
+  «Bancos conectados ● 2 · Al día» y en «Por revisar» el eslabón o la hoja de dónde vino cada movimiento.
+  **Decisión del usuario (5-dic): en el iPhone, «Por revisar» va siempre al final** (como el canvas; antes, desde el
+  8-nov, arriba si había pendientes).
+- **Bancos conectados** y **detalle de un banco** (`ConnectedBanksView.swift`, `BankDetailView`), **Inicio** (tarjeta
+  «Pide volver a entrar», `BankLoginHomeCard`), **campana** (`NoticeKind.bankNeedsLogin`), **ficha de la cuenta**
+  (saldo según el banco y la diferencia explicada, `BankBalanceSections`) y **Ajustes › Cuenta de Chirogra**
+  (`ChirograAccountView`, en Más y en los Ajustes de iPad y Mac; cerrar sesión y «Borrar la cuenta» con `borrar-cuenta`).
+- **Arreglo:** la sincronización iba en la tarea de la pantalla y, al cambiar de pantalla, la cancelación salía como «Sin
+  conexión». Ahora va en su propia tarea y una cancelación no cuenta como fallo.
+- **QA nueva (Debug):** `-qa.bancoFlujo 1` abre la hoja (iPhone y Mac) y `-qa.bancoPaso explica|planes|apple|appleError|
+  cancelado|sinInternet|banco|sinCuentas|tope|conectar`; con `-qa.bancoPrueba <secreto> -qa.bancoSinVentana 1
+  -qa.bancoPaso conectar -qa.bancoListo 10` recorre el camino entero contra el sandbox sin la ventana de Plaid;
+  `-qa.bancoBancos 1`, `-qa.bancoDetalle 1`, `-qa.bancoFicha 1`, `-qa.bancoPideEntrar 1` (Inicio),
+  `-qa.sesionFalsa <correo> -qa.cuentaChirogra 1` (Cuenta de Chirogra sin Iniciar sesión con Apple).
+- **Visto en simuladores propios** «Chirogra Banco iPhone» (`681D17DD`) y «Chirogra Banco iPad» (`49484598`) y en una copia
+  del Mac (`com.chirogra.qa.banco`): camino completo con First Platypus (52 movimientos), claro y oscuro. Pruebas del
+  paquete en verde.
+- **Falta del canvas:** extractos (página 3, también en el servidor), el Mac con su forma propia (columna «Origen» en la
+  tabla de Banca e inspectores de `MacBanca`/`MacBancos`/`MacCuenta`; hoy usa las mismas pantallas que el iPad) y la fila de
+  Banca en Más con su estado (Banca está en la barra por omisión).
+
 ## Dónde va (5-dic, noche)
 
 - **Probado en sandbox (5-dic, noche):** el usuario puso los secretos `PLAID_CLIENT_ID`, `PLAID_SECRET_SANDBOX`,

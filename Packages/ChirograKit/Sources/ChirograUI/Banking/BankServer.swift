@@ -168,6 +168,11 @@ enum BankServer {
         let data: Data, response: URLResponse
         do {
             (data, response) = try await URLSession.shared.data(for: request)
+        } catch let error as URLError where error.code == .cancelled {
+            // Cancelada (la tarea de la pantalla que la pidió): no es estar sin internet.
+            throw CancellationError()
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw BankServerError.offline
         }

@@ -15,9 +15,9 @@ struct PlaidLinkRequest: Identifiable, Equatable {
 
 extension View {
     /// Abre la ventana de Plaid cuando `request` tiene valor. `onSuccess` recibe el `public_token`; `onExit`, el
-    /// mensaje de error de Plaid si lo hubo (sin error = la persona la cerró).
+    /// mensaje de error de Plaid si lo hubo (sin error = la persona la cerró) y el nombre del banco si llegó a elegirlo.
     func plaidLink(_ request: Binding<PlaidLinkRequest?>, onSuccess: @escaping (String) -> Void,
-                   onExit: @escaping (String?) -> Void) -> some View {
+                   onExit: @escaping (_ message: String?, _ institution: String?) -> Void) -> some View {
         modifier(PlaidLinkModifier(request: request, onSuccess: onSuccess, onExit: onExit))
     }
 }
@@ -25,7 +25,7 @@ extension View {
 private struct PlaidLinkModifier: ViewModifier {
     @Binding var request: PlaidLinkRequest?
     let onSuccess: (String) -> Void
-    let onExit: (String?) -> Void
+    let onExit: (String?, String?) -> Void
     #if canImport(LinkKit)
     @SwiftUI.State private var session: PlaidLinkSession?
     #endif
@@ -55,14 +55,14 @@ private struct PlaidLinkModifier: ViewModifier {
             onExit: { exit in
                 session = nil
                 self.request = nil
-                onExit(exit.error?.errorMessage)
+                onExit(exit.error?.errorMessage, exit.metadata.institution?.name)
             },
             onEvent: nil, onLoad: nil)
         do {
             session = try Plaid.createPlaidLinkSession(configuration: configuration)
         } catch {
             self.request = nil
-            onExit(error.localizedDescription)
+            onExit(error.localizedDescription, nil)
         }
     }
     #endif

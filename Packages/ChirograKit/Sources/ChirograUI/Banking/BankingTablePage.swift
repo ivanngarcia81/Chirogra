@@ -27,9 +27,20 @@ struct BankingTablePage: View {
     @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
     @CompanyQuery(filter: #Predicate<BankTransaction> { $0.matchedLineID != nil }) private var matchedFromBank: [BankTransaction]
     @CompanyQuery private var reconciliations: [Reconciliation]
+    // 1.5: los bancos conectados (canvas «Chirogra — 1.5», `MacBanca`).
+    @Environment(\.modelContext) private var modelContext
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var allConnections: [BankConnection]
+    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @State private var sync = BankFeedSync.shared
+    @State private var connecting = false
+    @State private var reconnecting: BankConnection?
+    @State private var showsPlans = false
+    @AppStorage("banca.invitacionBanco.oculta") private var inviteHidden = false
 
     var body: some View {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
+        let connections = allConnections.filter { $0.status != .disconnected }
+        let banner = BankBanner.current(connections, sync: sync)
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
         let account = shown.first { $0.id == accountID } ?? shown[safe: Self.initialAccountIndex] ?? shown.first
         let month = DateInterval.month(containing: .now, offset: monthOffset)
@@ -84,7 +95,21 @@ struct BankingTablePage: View {
                 }
                 .padding(.horizontal, 2)
                 .padding(.bottom, -4)
-                BankAccountCards(accounts: shown, balance: { ledger.cashBalance(of: $0) }, selection: account?.id) { picked in
+                if let banner {
+                    BankBannerCard(banner: banner, reconnect: { reconnecting = $0 }, showPlans: { showsPlans = true },
+                                   retry: { Task { await sync.syncAll(context: modelContext) } })
+                        .frame(maxWidth: 620, alignment: .leading)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                } else if connections.isEmpty, !shown.isEmpty, !inviteHidden {
+                    BankInviteCard(connect: { connecting = true }, dismiss: { withAnimation { inviteHidden = true } })
+                        .frame(maxWidth: 620, alignment: .leading)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                }
+                BankAccountCards(accounts: shown, balance: { ledger.cashBalance(of: $0) }, selection: account?.id,
+                                 connection: { account in
+                                     feeds.first { $0.accountID == account.id }
+                                         .flatMap { feed in connections.first { $0.id == feed.connectionID } }
+                                 }) { picked in
                     accountID = picked
                     selection = nil
                 }
@@ -103,7 +128,26 @@ struct BankingTablePage: View {
                 Button("Ver en libro mayor") { openedLedger = account }.buttonStyle(.secondary)
             }
         }
+        .task { await sync.syncAll(context: modelContext, automatic: true) }
+        .sheet(isPresented: $connecting) { BankConnectFlow(reconnect: nil, onManageBanks: { openSidebarItem?(.banking(.connected)) }) }
+        .sheet(item: $reconnecting) { BankConnectFlow(reconnect: $0) }
+        .sheet(isPresented: $showsPlans) {
+            NavigationStack {
+                BankPlansView(origin: .connect) { showsPlans = false }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { showsPlans = false } }
+                    }
+            }
+            .frame(minWidth: 460, idealWidth: 520, minHeight: 560, idealHeight: 680)
+        }
         .toolbar {
+            // 1.5: «Conectar banco» junto a importar (canvas `MacBanca`).
+            ToolbarItem(placement: .primaryAction) {
+                Button { connecting = true } label: {
+                    Label(connections.isEmpty ? "Conectar banco" : "Conectar otro banco", systemImage: "link").labelStyle(.titleAndIcon)
+                }
+                .help("Los movimientos de tu banco llegan solos a «Por revisar» (solo lectura, con Plaid)")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { importing = BankImportRequest(file: nil) } label: {
                     Label("Importar extracto", systemImage: "square.and.arrow.down").labelStyle(.titleAndIcon)
@@ -156,6 +200,7 @@ struct BankingTablePage: View {
         .task {
             try? await Task.sleep(for: .seconds(1))
             if UserDefaults.standard.bool(forKey: "qa.nuevo") { choosingMovement = true }
+            if QABankConnect.opensFlow { connecting = true }
             if let file = QABanking.importFile { importing = BankImportRequest(file: file) }
             guard UserDefaults.standard.bool(forKey: "qa.abrir"), let id = selection,
                   let line = journalLines.first(where: { $0.id == id }) else { return }
@@ -317,7 +362,10 @@ private struct BankAccountCards: View {
     let accounts: [Account]
     let balance: (Account) -> Int64
     let selection: UUID?
+    /// 1.5: el banco conectado de cada cuenta (su logo y «● Al día · hace 5 min» en la tarjeta).
+    var connection: (Account) -> BankConnection? = { _ in nil }
     let pick: (UUID) -> Void
+    @State private var sync = BankFeedSync.shared
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], spacing: 12) {
@@ -334,17 +382,26 @@ private struct BankAccountCards: View {
         let amount = balance(account).money
         return Button { pick(account.id) } label: {
             VStack(alignment: .leading, spacing: 2) {
+                let bank = connection(account)
                 HStack(spacing: 8) {
-                    Image(systemName: account.bankSymbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(account.bankColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    if let bank {
+                        BankLogo(connection: bank, size: 22)
+                    } else {
+                        Image(systemName: account.bankSymbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(account.bankColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    }
                     Text(account.maskedName).font(.body.weight(.semibold)).foregroundStyle(Palette.ink).lineLimit(1)
                 }
                 Text(amount).font(.amount(24)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.top, 4)
-                Text("Saldo en libros · \(account.code)").font(.subheadline).foregroundStyle(Palette.ink2).lineLimit(1)
+                if let bank {
+                    BankStateLine(state: sync.liveState(of: bank), bankName: nil)
+                } else {
+                    Text("Saldo en libros · \(account.code)").font(.subheadline).foregroundStyle(Palette.ink2).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(EdgeInsets(top: 10, leading: 12, bottom: 12, trailing: 12))

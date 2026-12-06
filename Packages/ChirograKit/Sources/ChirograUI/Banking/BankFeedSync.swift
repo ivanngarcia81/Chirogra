@@ -2,6 +2,12 @@ import ChirograCore
 import ChirograData
 import Foundation
 import SwiftData
+import UserNotifications
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // MARK: - Traer los movimientos de los bancos conectados (1.5, docs/PLAN-1.5.md)
 //
@@ -20,6 +26,13 @@ final class BankFeedSync {
     /// Lo que dejó la última sincronización de cada banco.
     private(set) var lastSummary: [String: PlaidSyncSummary] = [:]
     @ObservationIgnored private var lastAutomatic: Date?
+    /// Bancos recién conectados (`serverID`) cuyo primer historial se está esperando, y cuántos movimientos van llegando.
+    private(set) var firstFetch: [String: FirstFetch] = [:]
+
+    struct FirstFetch: Equatable {
+        var added = 0
+        var done = false
+    }
 
     /// La sincronización automática (al abrir Banca o volver a la app) se hace como mucho cada 15 minutos.
     static let automaticInterval: TimeInterval = 15 * 60
@@ -30,11 +43,44 @@ final class BankFeedSync {
     /// Si este aparato puede traer los movimientos de este banco: mismo ambiente y misma cuenta de Chirogra que lo
     /// conectó. Uno conectado con otra cuenta se deja como está.
     func isMine(_ connection: BankConnection) -> Bool {
-        connection.environment == BankServer.environment.rawValue && connection.ownerID == currentOwner
+        #if DEBUG
+        if let forced = QABankAccess.forced(connection) { return forced == .full }
+        #endif
+        return connection.environment == BankServer.environment.rawValue && connection.ownerID == currentOwner
     }
 
-    /// Trae lo nuevo de todos los bancos conectados de la empresa abierta.
+    /// Qué puede hacer este aparato con un banco (canvas, página 5.1).
+    enum Access: Equatable {
+        /// Lo conectó esta cuenta de Chirogra: se actualiza, se cambia y se desconecta desde aquí.
+        case full
+        /// Este aparato no tiene sesión: sus movimientos llegan por iCloud, pero para tocarlo hay que iniciar sesión.
+        case noSession
+        /// Lo conectó otra cuenta de Chirogra (otro Apple ID, p. ej. el socio): se ve, pero no se toca.
+        case otherAccount
+    }
+
+    func access(to connection: BankConnection) -> Access {
+        #if DEBUG
+        if let forced = QABankAccess.forced(connection) { return forced }
+        #endif
+        if isMine(connection) { return .full }
+        // Sin sesión no se sabe con qué Apple ID se conectó: se supone que es de la persona (el caso de siempre).
+        if !ChirograAccount.shared.isSignedIn, BankServer.testSecret == nil { return .noSession }
+        return .otherAccount
+    }
+
+    /// «Ahora no» en el aviso «Sin sesión en este iPhone» de Banca: no vuelve a salir en este aparato.
+    var noSessionNoticeHidden = UserDefaults.standard.bool(forKey: "banca.avisoSinSesion.oculto") {
+        didSet { UserDefaults.standard.set(noSessionNoticeHidden, forKey: "banca.avisoSinSesion.oculto") }
+    }
+
+    /// Trae lo nuevo de todos los bancos conectados de la empresa abierta. Va en su propia tarea: si la pantalla que lo
+    /// pidió se va (su `.task` se cancela), la sincronización sigue (si no, la cancelación salía como «Sin conexión»).
     func syncAll(context: ModelContext, automatic: Bool = false) async {
+        await Task { await syncAllNow(context: context, automatic: automatic) }.value
+    }
+
+    private func syncAllNow(context: ModelContext, automatic: Bool) async {
         if automatic, let lastAutomatic, Date().timeIntervalSince(lastAutomatic) < Self.automaticInterval { return }
         let books = Bookkeeper(context: context)
         guard let connections = try? books.bankConnections().filter(isMine), !connections.isEmpty else { return }
@@ -46,9 +92,74 @@ final class BankFeedSync {
         _ = try? books.removeDuplicatePlaidTransactions()
     }
 
+    /// Recién conectado: Plaid tarda de segundos a minutos en tener el historial (la primera vuelta suele llegar vacía).
+    /// Insiste cada 10 segundos, hasta unos 3 minutos, hasta que el historial está completo y algo llegó. Sigue aunque se
+    /// cierre la hoja («Seguir en Banca»): Banca enseña «Trayendo el historial» mientras tanto.
+    func fetchFirstHistory(_ connection: BankConnection, context: ModelContext) {
+        let id = connection.serverID
+        if let running = firstFetch[id], !running.done { return }
+        firstFetch[id] = FirstFetch()
+        Task { @MainActor in
+            #if os(iOS)
+            // Si la persona sale de la app mientras llega, un rato más para terminar y avisar.
+            let background = UIApplication.shared.beginBackgroundTask(withName: "Historial del banco")
+            defer { UIApplication.shared.endBackgroundTask(background) }
+            #endif
+            let books = Bookkeeper(context: context)
+            for attempt in 0..<18 {
+                if attempt > 0 { try? await Task.sleep(for: .seconds(10)) }
+                if let summary = await sync(connection, books: books) { firstFetch[id]?.added += summary.added }
+                let added = firstFetch[id]?.added ?? 0
+                if connection.history != .fetching, added > 0 || attempt >= 2 { break }
+                if connection.status != .active || problems[id] != nil && problems[id] != .busy { break }
+            }
+            firstFetch[id]?.done = true
+            await Self.notifyArrived(firstFetch[id]?.added ?? 0, connection: connection, books: books)
+        }
+    }
+
+    /// «Llegaron 38 movimientos de Ribera Bank a «Por revisar».» (canvas 1.5, `Notis`): al terminar de traer el historial,
+    /// como promete «Trayendo…», si Chirogra ya no está a la vista y llegó algo. Al tocarla, Banca › Por revisar.
+    static let arrivedPrefix = "chirogra.banco.llegaron."
+
+    private static func notifyArrived(_ count: Int, connection: BankConnection, books: Bookkeeper) async {
+        guard count > 0, !appIsActive else { return }
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .authorized || status == .provisional else { return }
+        let content = UNMutableNotificationContent()
+        content.title = (try? books.company())?.displayName ?? "Chirogra"
+        content.body = count == 1
+            ? String(localized: "Llegó 1 movimiento de \(connection.institutionName) a «Por revisar».")
+            : String(localized: "Llegaron \(count) movimientos de \(connection.institutionName) a «Por revisar».")
+        content.sound = .default
+        content.userInfo = ["empresa": ((try? books.company())?.id.uuidString ?? ""), "ruta": "porRevisar"]
+        try? await center.add(UNNotificationRequest(identifier: arrivedPrefix + connection.serverID, content: content, trigger: nil))
+    }
+
+    private static var appIsActive: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #elseif os(macOS)
+        NSApplication.shared.isActive
+        #else
+        true
+        #endif
+    }
+
+    /// El historial de este banco aún está llegando (recién conectado).
+    func isFetchingHistory(_ connection: BankConnection) -> Bool {
+        if let running = firstFetch[connection.serverID] { return !running.done }
+        return false
+    }
+
     /// Trae lo nuevo de un banco y lo escribe en los libros.
     @discardableResult
     func sync(_ connection: BankConnection, books: Bookkeeper) async -> PlaidSyncSummary? {
+        await Task { await syncNow(connection, books: books) }.value
+    }
+
+    private func syncNow(_ connection: BankConnection, books: Bookkeeper) async -> PlaidSyncSummary? {
         let id = connection.serverID
         guard isMine(connection), !syncing.contains(id) else { return nil }
         syncing.insert(id)
@@ -73,6 +184,8 @@ final class BankFeedSync {
             problems[id] = nil
         } catch let error as BankServerError {
             problems[id] = error
+        } catch is CancellationError {
+            // No pasó nada malo: se vuelve a intentar la próxima vez.
         } catch {
             problems[id] = .server
         }
@@ -107,3 +220,22 @@ final class BankFeedSync {
         problems[connection.serverID] = nil
     }
 }
+
+#if DEBUG
+/// QA de la página 5.1 en el simulador (donde no se puede iniciar sesión con Apple): `-qa.bancoAcceso sinsesion` deja
+/// todos los bancos como de un aparato sin sesión; `-qa.bancoAcceso socio`, el último conectado como de otra cuenta.
+@MainActor
+enum QABankAccess {
+    static func forced(_ connection: BankConnection) -> BankFeedSync.Access? {
+        switch UserDefaults.standard.string(forKey: "qa.bancoAcceso") {
+        case "sinsesion": return .noSession
+        case "socio":
+            let context = connection.modelContext
+            let all = (try? context?.fetch(FetchDescriptor<BankConnection>(sortBy: [SortDescriptor(\.connectedAt)]))) ?? []
+            let shown = all.filter { $0.companyID == connection.companyID && $0.status != .disconnected }
+            return shown.count > 1 && shown.last?.id == connection.id ? .otherAccount : nil
+        default: return nil
+        }
+    }
+}
+#endif

@@ -20,6 +20,8 @@ enum ClientRoute: Equatable {
     case notices
     case accountantPackage
     case periodClose
+    /// 1.5: «Bancos conectados» de esa empresa (un banco pide volver a entrar).
+    case connectedBanks
 
     /// Pantalla de la barra lateral (iPad y Mac) en que se recoge la ruta.
     var sidebarItem: SidebarItem {
@@ -30,6 +32,7 @@ enum ClientRoute: Equatable {
         case .salesTax, .accountantPackage: .taxes(.salesTax)
         case .reconcile: .banking(.reconcile)
         case .periodClose: .accounting(.close)
+        case .connectedBanks: .banking(.connected)
         }
     }
 
@@ -37,7 +40,7 @@ enum ClientRoute: Equatable {
     var phoneTab: AppSection {
         switch self {
         case .home, .notices: .home
-        case .bankInbox, .reconcile: .banking
+        case .bankInbox, .reconcile, .connectedBanks: .banking
         case .overdueInvoices: .sales
         case .salesTax, .accountantPackage, .periodClose: .settings
         }

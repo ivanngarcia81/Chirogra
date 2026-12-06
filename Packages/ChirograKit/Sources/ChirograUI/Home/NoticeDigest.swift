@@ -54,9 +54,17 @@ enum NoticeDigest {
             let end = calendar.date(byAdding: .day, value: 1, to: day) ?? day
             let appointments = ((try? books.appointments(in: DateInterval(start: day, end: end), calendar: calendar)) ?? [])
                 .filter { $0.status == .scheduled }.count
-            guard !items.isEmpty || appointments > 0 else { continue }
+            // 1.5 (canvas `Notis`): lo que llegó del banco entra en el resumen en una línea y no suena aparte. Solo hoy:
+            // los días siguientes se sabrá al rehacerlo.
+            let toReview = offset == 0 ? bankToReview(books) : 0
+            guard !items.isEmpty || appointments > 0 || toReview > 0 else { continue }
 
-            var lines = items.prefix(3).map { "\($0.title) · \($0.detail)" }
+            var lines: [String] = []
+            if toReview > 0 {
+                lines.append(toReview == 1 ? String(localized: "1 movimiento del banco por revisar.")
+                             : String(localized: "\(toReview) movimientos del banco por revisar."))
+            }
+            lines += items.prefix(3).map { "\($0.title) · \($0.detail)" }
             if items.count > 3 { lines.append(String(localized: "Más avisos en la campana: \(items.count - 3).")) }
             if appointments > 0 { lines.append(String(localized: "Citas de hoy: \(appointments).")) }
             let question = items.isEmpty
@@ -66,6 +74,13 @@ enum NoticeDigest {
                                    title: String(localized: "Resumen de hoy"), body: lines.joined(separator: "\n"), question: question))
         }
         return planned
+    }
+
+    /// Movimientos que llegaron del banco conectado y siguen en «Por revisar».
+    private static func bankToReview(_ books: Bookkeeper) -> Int {
+        let toReview = BankTransactionStatus.toReview.rawValue
+        let plaid = BankSourceKind.plaid.rawValue
+        return (try? books.count(BankTransaction.self, #Predicate { $0.statusRaw == toReview && $0.sourceRaw == plaid })) ?? 0
     }
 
     private static func dayKey(_ day: Date, _ calendar: Calendar) -> String {
@@ -125,6 +140,12 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let request = response.notification.request
+        // 1.5: «Llegaron N movimientos…» abre Banca › Por revisar de esa empresa.
+        if request.identifier.hasPrefix(BankFeedSync.arrivedPrefix) {
+            let company = (request.content.userInfo["empresa"] as? String).flatMap(UUID.init(uuidString:))
+            if let company { await MainActor.run { ClientsRouter.shared.open(company, route: .bankInbox) } }
+            return
+        }
         guard request.identifier.hasPrefix(NoticeDigest.identifierPrefix) else { return }
         let info = request.content.userInfo
         let company = (info["empresa"] as? String).flatMap(UUID.init(uuidString:))

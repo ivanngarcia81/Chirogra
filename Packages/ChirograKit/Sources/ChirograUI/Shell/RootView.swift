@@ -212,7 +212,15 @@ public struct ChirograRootView: View {
                 }
             }
         }
-        .sheet(isPresented: $subscription.showsPaywall) { PaywallView(focus: subscription.paywallFocus) }
+        .sheet(isPresented: $subscription.showsPaywall) {
+            // 1.5 (canvas, página 5.2): sin plan, la hoja con los tres planes; al llegar al límite de empresas, la de la
+            // tienda con el plan para contadores.
+            if subscription.paywallFocus == .all, subscription.status == .lapsed {
+                FirstPlanSheet()
+            } else {
+                PaywallView(focus: subscription.paywallFocus)
+            }
+        }
         // Lista de empresas, «Añadir empresa» y el plan para contadores al llegar al límite (`CompanyHub`).
         .companySheets()
         // «Empezar con mi empresa» (aviso de Inicio y Ajustes): tras borrar los datos de ejemplo no queda empresa y sale el
@@ -569,7 +577,7 @@ struct AppShell: View {
         #endif
         sidebarSelection.wrappedValue = route.sidebarItem
         switch route {
-        case .home, .bankInbox, .salesTax, .periodClose: _ = router.take { $0 == route }
+        case .home, .bankInbox, .salesTax, .periodClose, .connectedBanks: _ = router.take { $0 == route }
         default: break
         }
     }
@@ -928,6 +936,14 @@ struct MoreView: View {
 
     /// El recorrido de la primera vez baja hasta lo que ilumina («Pestañas») y se repite desde Ayuda.
     @Environment(Recorrido.self) private var recorrido: Recorrido?
+    @State private var chirograAccount = ChirograAccount.shared
+    @State private var qaChirogra = false
+
+    /// El correo de la sesión de Apple, o «Correo oculto» si Apple no lo pasó.
+    private var chirograAccountEmail: String {
+        let email = chirograAccount.session?.email ?? ""
+        return email.isEmpty || email.hasSuffix("privaterelay.appleid.com") ? String(localized: "Correo oculto") : email
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -1019,6 +1035,11 @@ struct MoreView: View {
                             value: appLockEnabled ? String(localized: "Face ID") : String(localized: "Desactivado"),
                             systemImage: "faceid", color: Palette.red) { SecurityView() }
                         .recorridoObjetivo("more.security").id("more.security")
+                    // 1.5: solo con sesión (para el banco conectado), canvas `Mas` · Ajustes.
+                    if chirograAccount.isSignedIn {
+                        MoreRow(title: String(localized: "Cuenta de Chirogra"), value: chirograAccountEmail,
+                                systemImage: "person.crop.circle", color: Palette.brandFill) { ChirograAccountView() }
+                    }
                 }
 
                 #if os(iOS)
@@ -1093,6 +1114,15 @@ struct MoreView: View {
         }
         #if DEBUG
         .stableDestination(isPresented: $showingAuditLog) { AuditLogView() }
+        .stableDestination(isPresented: $qaChirogra) { ChirograAccountView() }
+        #if DEBUG
+        // `-qa.cuentaChirogra 1` (con `-qa.sesionFalsa`): abre Ajustes › Cuenta de Chirogra.
+        .task {
+            guard UserDefaults.standard.bool(forKey: "qa.cuentaChirogra") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            qaChirogra = true
+        }
+        #endif
         .stableDestination(isPresented: $showingJournal) { JournalListView() }
         #endif
         // Panel de clientes: Impuestos y Cierre de periodo viven en «Más». El paquete para el contador lo abre Impuestos

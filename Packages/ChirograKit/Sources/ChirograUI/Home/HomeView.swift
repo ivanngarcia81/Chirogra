@@ -54,6 +54,10 @@ struct HomeView: View {
     #endif
     @State private var chartMonths = 6
     @State private var sheet: NewItem?
+    /// «Pon el saldo de tu banco» › una de las tres formas: se abre al cerrarse esa hoja (canvas 1.5, `PasosBanco`).
+    @State private var afterBankBalance: BankBalanceWaysView.Way?
+    @State private var connectingBank = false
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var bankConnections: [BankConnection]
     /// «Mover dinero» del «+» (build 40, QA Hudson H03): traspaso, pago de la tarjeta, retiro o aportación del dueño.
     @State private var movingMoney: MoveMoneyShortcut?
     @State private var width: CGFloat = 0
@@ -73,6 +77,8 @@ struct HomeView: View {
 
     enum NewItem: String, Identifiable {
         case invoice, expense, customer, openingBalance
+        /// 1.5: «Pon el saldo de tu banco» con sus tres formas (conectar, importar o a mano), y el importar.
+        case bankBalance, importFile
         var id: String { rawValue }
     }
 
@@ -165,25 +171,43 @@ struct HomeView: View {
         .macInspectorToggle(isAvailable: !isFirstUse)
         #endif
         .toolbar { toolbar }
-        .sheet(item: $sheet) { item in
-            NavigationStack {
-                switch item {
-                case .invoice: InvoiceEditorView()
-                case .expense: ExpenseEditorView()
-                case .customer: CustomerEditorView()
-                case .openingBalance: OpeningBalanceSheet()
+        .sheet(item: $sheet, onDismiss: openAfterBankBalance) { item in
+            if item == .bankBalance {
+                BankBalanceWaysView { way in
+                    afterBankBalance = way
+                    sheet = nil
                 }
+            } else {
+                NavigationStack {
+                    switch item {
+                    case .invoice: InvoiceEditorView()
+                    case .expense: ExpenseEditorView()
+                    case .customer: CustomerEditorView()
+                    case .openingBalance: OpeningBalanceSheet()
+                    case .importFile: BankImportView(initialFile: nil)
+                    case .bankBalance: EmptyView()
+                    }
+                }
+                .editorSheetSizing()
             }
-            .editorSheetSizing()
         }
+        .sheet(isPresented: $connectingBank) { BankConnectFlow() }
         .sheet(item: $movingMoney) { shortcut in NavigationStack { JournalEntryEditorView(shortcut: shortcut) }.editorSheetSizing() }
         .navigationDestination(item: $openedNotice) { NoticeDestination(notice: $0) }
         #if DEBUG
-        // `-qa.saldo 1` (solo Debug): abre «Pon el saldo de tu banco» de los primeros pasos.
+        // `-qa.bancoPideEntrar 1` (solo Debug): el primer banco conectado pide volver a entrar (aviso de Inicio y campana).
         .task {
-            guard UserDefaults.standard.bool(forKey: "qa.saldo") else { return }
+            guard UserDefaults.standard.bool(forKey: "qa.bancoPideEntrar") else { return }
+            let books = Bookkeeper(context: modelContext)
+            if let connection = try? books.bankConnections().first {
+                try? books.markBankConnection(connection, status: .needsLogin, errorCode: "ITEM_LOGIN_REQUIRED")
+            }
+        }
+        // `-qa.saldo 1` (solo Debug): abre «Pon el saldo de tu banco» de los primeros pasos (`-qa.saldo mano`, el de a mano).
+        .task {
+            guard let qa = UserDefaults.standard.string(forKey: "qa.saldo") else { return }
             try? await Task.sleep(for: .seconds(1))
-            sheet = .openingBalance
+            sheet = qa == "mano" ? .openingBalance : .bankBalance
         }
         #endif
         #if os(macOS)
@@ -272,6 +296,17 @@ struct HomeView: View {
     /// Abre un editor de la barra; en solo lectura, la pantalla de suscripción (QA del 10-nov: aquí se saltaba).
     private func write(_ item: NewItem) {
         SubscriptionStore.shared.whenWritable { sheet = item }
+    }
+
+    /// Al cerrarse «Pon el saldo de tu banco», la forma elegida.
+    private func openAfterBankBalance() {
+        guard let way = afterBankBalance else { return }
+        afterBankBalance = nil
+        switch way {
+        case .connect: connectingBank = true
+        case .importFile: sheet = .importFile
+        case .manual: sheet = .openingBalance
+        }
     }
 
     /// Campana de avisos (canvas `Home`, `iPadInicio`), junto a «+» en el mismo grupo de vidrio.
@@ -481,6 +516,9 @@ struct HomeView: View {
             if let lock = companies.first?.lockDate {
                 ClosedBooksLine(lockDate: lock).padding(.horizontal, Metrics.gutter)
             }
+
+            // 1.5: un banco conectado pide volver a entrar (canvas `InicioAviso`).
+            BankLoginHomeCard()
 
             VStack(alignment: .leading, spacing: 14) {
                 cashHeader(amountSize: 36)
@@ -1450,7 +1488,9 @@ struct HomeView: View {
         } else {
             String(localized: "Para que tus facturas cobren el impuesto de tu estado y tu ciudad. Sin tasa, salen sin impuesto.")
         }
+        // Hecho con el saldo de apertura o con un banco conectado (1.5).
         let hasOpening = journalLines.contains { $0.entry?.source == .opening && $0.entry?.status == .posted }
+            || bankConnections.contains { $0.status != .disconnected }
         let openInvoice = receivableRows.first
         return [
             SetupStep(id: "company", title: String(localized: "Crea tu empresa"),
@@ -1458,8 +1498,8 @@ struct HomeView: View {
             SetupStep(id: "tax", title: String(localized: "Configura tu sales tax"), detail: taxDetail,
                       done: hasTax || noStateTax, action: .taxes, opensWhenDone: true),
             SetupStep(id: "bank", title: String(localized: "Pon el saldo de tu banco"),
-                      detail: String(localized: "Así «Efectivo disponible» empieza con el dinero que tienes hoy."),
-                      done: hasOpening, action: .sheet(.openingBalance)),
+                      detail: String(localized: "Conéctalo, importa un archivo o escríbelo a mano"),
+                      done: hasOpening, action: .sheet(.bankBalance)),
             SetupStep(id: "customer", title: String(localized: "Añade tu primer cliente"),
                       detail: String(localized: "Lo necesitas para facturarle; guarda su correo y sus condiciones de pago."),
                       done: !customers.isEmpty, action: .sheet(.customer)),

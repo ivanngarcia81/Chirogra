@@ -69,6 +69,10 @@ public struct ClientSummary: Identifiable, Sendable, Equatable {
     public var lastActivity: Date?
     public var receivables: Int64
     public var payables: Int64
+    /// 1.5: bancos conectados (sin los desconectados) y los que piden volver a entrar, por nombre (canvas «Chirogra —
+    /// 1.5», `PanelClientes`).
+    public var connectedBanks: Int = 0
+    public var banksNeedingLogin: [String] = []
 
     public var salesTaxIsUrgent: Bool { salesTax.map { $0.days <= Self.salesTaxUrgentDays } ?? false }
     public var reconciliationIsLate: Bool { (reconciliation?.days ?? 0) > Self.reconciliationLateDays }
@@ -77,7 +81,9 @@ public struct ClientSummary: Identifiable, Sendable, Equatable {
     public var status: Status {
         if isArchived { return .archived }
         if salesTaxIsUrgent || reconciliationIsUrgent { return .urgent }
-        if bankToReview > 0 || overdueInvoices > 0 || reconciliationIsLate || unreadNotices > 0 { return .pending }
+        if bankToReview > 0 || overdueInvoices > 0 || reconciliationIsLate || unreadNotices > 0 || !banksNeedingLogin.isEmpty {
+            return .pending
+        }
         return .upToDate
     }
 
@@ -104,7 +110,8 @@ extension Bookkeeper {
         let toReview = BankTransactionStatus.toReview.rawValue
         let reconciliations = try fetch(Reconciliation.self)
         let lastEntry = try fetch(JournalEntry.self, sortBy: [SortDescriptor(\.createdAt, order: .reverse)], limit: 1).first
-        return ClientSummary(
+        let banks = try bankConnections()
+        var summary = ClientSummary(
             id: company.id, name: company.name, entityType: company.entityType, state: company.state,
             isArchived: company.isArchived, isActive: isActive,
             bankToReview: try count(BankTransaction.self, #Predicate { $0.statusRaw == toReview }),
@@ -119,6 +126,9 @@ extension Bookkeeper {
             receivables: invoices.reduce(0) { $0 + $1.balanceDue },
             payables: bills.reduce(0) { $0 + $1.balanceDue }
         )
+        summary.connectedBanks = banks.count
+        summary.banksNeedingLogin = banks.filter { $0.status == .needsLogin }.map(\.institutionName)
+        return summary
     }
 
     /// El sales tax que toca declarar antes: por cada agencia, el saldo del último periodo terminado que aún no se pagó

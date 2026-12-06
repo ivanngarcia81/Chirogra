@@ -1226,7 +1226,10 @@ struct LedgerView: View {
             // Con el título grande ya a la vista, no se repite el nombre.
             if inDetailColumn || isWide { Text(account.displayName).font(.subheadline).foregroundStyle(Palette.ink2) }
             Text(ledger.closingBalance.money).font(.amount(40)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.6)
-            Text(filterByDate ? String(localized: "Saldo final del periodo") : String(localized: "Saldo en libros · \(account.type.title) · \(account.subtype.title)"))
+            // En la tarjeta, lo que se debe (canvas «Chirogra — 1.5», `FichaTarjeta`).
+            Text(filterByDate ? String(localized: "Saldo final del periodo")
+                 : account.subtype == .creditCard ? String(localized: "Debes, según tus libros")
+                 : String(localized: "Saldo en libros · \(account.type.title) · \(account.subtype.title)"))
                 .font(.subheadline).foregroundStyle(Palette.ink2)
         }
         .accessibilityElement(children: .combine)
@@ -1249,6 +1252,10 @@ struct LedgerView: View {
             Section { hero(ledger) }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            // 1.5: cuenta con banco conectado: el saldo según el banco y la diferencia (canvas `CuentaFicha`).
+            if account.subtype.isMoneyAccount {
+                BankBalanceSections(account: account, booksBalance: Self.ledger(for: account, from: nil, to: nil).closingBalance)
+            }
             Section {
                 if let plain = plainWords {
                     dateFilter

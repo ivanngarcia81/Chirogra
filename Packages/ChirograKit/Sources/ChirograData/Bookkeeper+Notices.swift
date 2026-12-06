@@ -23,6 +23,9 @@ public enum NoticeKind: String, CaseIterable, Sendable {
     case estimatedTaxDue
     /// 1.4: cita hecha en los últimos 30 días sin factura ni presupuesto («Por facturar» de la agenda).
     case appointmentToInvoice
+    /// 1.5: un banco conectado pide volver a entrar (cambió la contraseña o el banco lo pide cada cierto tiempo): sin eso
+    /// dejan de llegar movimientos.
+    case bankNeedsLogin
 }
 
 /// Aviso calculado a partir de los datos. La UI pone el texto (el nombre y el importe vienen aquí).
@@ -176,6 +179,19 @@ extension Bookkeeper {
             notices.append(notice)
         }
 
+        // Bancos que piden volver a entrar: uno por banco y por día en que dejó de traer (si se descarta y vuelve a pasar
+        // otro día, sale otra vez). `reference`: las cuentas de los libros a las que ya no llega nada.
+        let needsLogin = BankConnectionStatus.needsLogin.rawValue
+        for connection in try fetch(BankConnection.self, #Predicate { $0.statusRaw == needsLogin }) {
+            let connectionID: UUID? = connection.id
+            let accountIDs = Set(try fetch(BankFeed.self, #Predicate { $0.connectionID == connectionID }).compactMap(\.accountID))
+            let names = try accounts().filter { accountIDs.contains($0.id) }.map(\.maskedName).sorted()
+            let since = connection.lastSyncAt ?? connection.connectedAt
+            notices.append(Notice(id: "bankLogin:\(connection.id.uuidString):\(Self.dayKey(since, calendar))", kind: .bankNeedsLogin,
+                                  date: since, days: 0, amount: 0, party: connection.institutionName,
+                                  reference: ListFormatter.localizedString(byJoining: names), documentID: connection.id))
+        }
+
         let states = Dictionary(try fetch(NoticeState.self).map { ($0.key, $0) }, uniquingKeysWith: { a, b in a.updatedAt > b.updatedAt ? a : b })
         return notices
             .filter { !(states[$0.id]?.isDismissed ?? false) }
@@ -324,6 +340,7 @@ extension NoticeKind {
         case .estimatedTaxDue: 2
         case .budgetExceeded: 3
         case .appointmentToInvoice: 4
+        case .bankNeedsLogin: 0
         }
     }
 }

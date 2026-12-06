@@ -1,6 +1,9 @@
 import CryptoKit
 import Foundation
 import Security
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - La cuenta de Chirogra (1.5, docs/PLAN-1.5.md)
 //
@@ -39,10 +42,27 @@ final class ChirograAccount {
     private(set) var session: ChirograSession?
     var isSignedIn: Bool { session != nil }
 
+    /// «iPhone», «iPad» o «Mac»: la sesión es de cada aparato («Iniciar sesión en este iPad»).
+    static var deviceKind: String {
+        #if os(macOS)
+        String(localized: "Mac")
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad ? String(localized: "iPad") : String(localized: "iPhone")
+        #endif
+    }
+
     @ObservationIgnored private var refreshing: Task<ChirograSession, Error>?
 
     private init() {
         session = Keychain.load()
+        #if DEBUG
+        // `-qa.sesionFalsa <correo>`: una sesión de mentira (no se guarda) para ver Ajustes › Cuenta de Chirogra en el
+        // simulador, donde no se puede iniciar sesión con Apple. Con `-qa.bancoPrueba`, del mismo dueño que los bancos de
+        // prueba.
+        if let email = UserDefaults.standard.string(forKey: "qa.sesionFalsa") {
+            session = ChirograSession(accessToken: "qa", refreshToken: "qa", expiresAt: .distantFuture, userID: "", email: email)
+        }
+        #endif
     }
 
     // MARK: Iniciar sesión con Apple

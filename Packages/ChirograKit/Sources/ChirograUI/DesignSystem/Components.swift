@@ -793,13 +793,16 @@ struct Monogram: View {
 struct IconTile: View {
     let systemImage: String
     var foreground: Color = Palette.brand
+    /// El color del símbolo: blanco, salvo en los cuadros de relleno gris (1.5: las cuentas del banco en «Elige las
+    /// cuentas», con el símbolo en tinta).
+    var symbol: Color = .white
     @ScaledMetric(relativeTo: .body) private var side = Metrics.iconTile
 
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: side * 0.55, weight: .medium))
             .frame(width: side, height: side)
-            .foregroundStyle(.white)
+            .foregroundStyle(symbol)
             // Tinta oscura bajo el blanco: con la de texto (#9A9EFF en oscuro) el símbolo no se leía.
             .background(foreground == Palette.brand ? Palette.brandFill : foreground,
                         in: RoundedRectangle(cornerRadius: side * 0.27, style: .continuous))

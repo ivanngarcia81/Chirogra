@@ -430,6 +430,30 @@ struct PaywallView: View {
     }
 }
 
+/// La hoja de los tres planes para quien aún no tiene plan (canvas «Chirogra — 1.5», `PlanesPrueba`, `PlanesVencida`).
+struct FirstPlanSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            BankPlansView(origin: .firstPlan)
+                #if os(macOS)
+                .safeAreaPadding(.top, 20)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancelar", systemImage: "xmark") { dismiss() }.headerButton()
+                    }
+                    ToolbarItem(placement: .principal) { Text("Planes").font(.headline) }
+                }
+                .inlineTitle()
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, idealWidth: 540, minHeight: 600, idealHeight: 720)
+        #endif
+    }
+}
+
 private struct PrivacyPolicyLink: ViewModifier {
     func body(content: Content) -> some View {
         if let url = ChirograLinks.privacyPolicy {

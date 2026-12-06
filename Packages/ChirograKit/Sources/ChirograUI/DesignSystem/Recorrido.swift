@@ -153,6 +153,10 @@ enum RecorridoID: String, CaseIterable {
             Paso(objetivo: "ax:" + String(localized: "Importar CSV u OFX"), icono: "square.and.arrow.down",
                  titulo: String(localized: "Trae tu banco"),
                  mensaje: String(localized: "Importa el extracto y Chirogra te propone cómo anotar cada movimiento.")),
+            // 1.5 (canvas `TutorialCierre`): el cierre de la lección de Banca enseña el banco conectado.
+            Paso(objetivo: "ax:" + String(localized: "Conectar banco") + "|ax:" + String(localized: "Conectar otro banco"), icono: "link",
+                 titulo: String(localized: "En tu empresa, esto puede llegar solo"),
+                 mensaje: String(localized: "Con tu banco conectado, tus movimientos llegan solos a «Por revisar»; también puedes importarlos de un archivo.")),
         ]
         case .more: [
             Paso(objetivo: nil, icono: "ellipsis.circle",

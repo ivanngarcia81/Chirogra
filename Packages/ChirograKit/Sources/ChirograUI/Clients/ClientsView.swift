@@ -488,14 +488,17 @@ struct ClientsView: View {
     private var tableBody: some View {
         VStack(spacing: 0) {
             // Como en las demás tablas del Mac (`MacTablePage`): el filtro arriba del contenido, no en la barra.
-            filterPicker
-                .pickerStyle(.segmented)
-                #if os(macOS)
-                .fixedSize()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                #endif
-                .padding(.horizontal, Self.boxMargin)
-                .padding(.vertical, 10)
+            HStack(spacing: 16) {
+                filterPicker
+                    .pickerStyle(.segmented)
+                    #if os(macOS)
+                    .fixedSize()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    #endif
+                if totalBanks > 0 { banksTotal }
+            }
+            .padding(.horizontal, Self.boxMargin)
+            .padding(.vertical, 10)
             if showsAllGood {
                 notice(icon: "checkmark.circle", color: Palette.positive,
                        title: String(localized: "Todos tus clientes están al día"),
@@ -511,7 +514,7 @@ struct ClientsView: View {
         #if os(macOS)
         .assistantBubbleArea()
         .inspector(isPresented: $showsInspector) {
-            ClientInspector(client: shown.first { $0.id == selection }, canWrite: canWrite,
+            ClientInspector(client: shown.first { $0.id == selection }, totalBanks: totalBanks, canWrite: canWrite,
                             actions: { AnyView(actions($0)) })
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
         }
@@ -545,6 +548,11 @@ struct ClientsView: View {
                 ClientCell(text: row.client.bankToReview > 0 ? "\(row.client.bankToReview)" : "—")
             }
             .width(min: Self.w.bank.0, ideal: Self.w.bank.1, max: Self.w.bank.2)
+            .alignment(.trailing)
+            TableColumn("Bancos", value: \.banks) { row in
+                banksCell(row.client)
+            }
+            .width(min: Self.w.banks.0, ideal: Self.w.banks.1, max: Self.w.banks.2)
             .alignment(.trailing)
             TableColumn("Vencidas", value: \.overdue) { row in
                 ClientCell(text: row.client.overdueInvoices > 0
@@ -602,6 +610,55 @@ struct ClientsView: View {
         // van sobre el gris de la pantalla (`Palette.background`), como el filtro de arriba.
         .scrollContentBackground(.hidden)
         #endif
+    }
+
+    // MARK: Bancos conectados (canvas 1.5, `PanelClientes`)
+
+    /// Bancos conectados entre todas las empresas: el tope del plan de contadores es para todas juntas.
+    private var totalBanks: Int { clients.reduce(0) { $0 + $1.connectedBanks } }
+    private static let banksLimit = 25
+
+    /// Sin plan con banco (o en solo lectura), los bancos están en pausa.
+    private var banksPaused: Bool { store.isReadOnly || (!store.includesBank && store.status != .notConfigured && store.status != .unknown) }
+
+    /// «Bancos conectados · 12 de 25», con su barra; en el tope, en naranja.
+    private var banksTotal: some View {
+        let atLimit = totalBanks >= Self.banksLimit
+        return HStack(spacing: 8) {
+            Text(atLimit ? String(localized: "Bancos conectados · \(totalBanks) de \(Self.banksLimit) · tope del plan")
+                 : String(localized: "Bancos conectados · \(totalBanks) de \(Self.banksLimit)"))
+                .font(.subheadline).foregroundStyle(atLimit ? Palette.warning : Palette.ink2)
+                .lineLimit(1)
+            Capsule().fill(Palette.surface2)
+                .frame(width: 60, height: 4)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(atLimit ? Palette.orange : Palette.brand)
+                        .frame(width: 60 * min(1, CGFloat(totalBanks) / CGFloat(Self.banksLimit)))
+                }
+                .accessibilityHidden(true)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+
+    /// «4», «4 · pide entrar» (naranja) o «4 · en pausa» (gris).
+    @ViewBuilder
+    private func banksCell(_ client: ClientSummary) -> some View {
+        if client.connectedBanks == 0 {
+            ClientCell(text: "—")
+        } else if !client.banksNeedingLogin.isEmpty {
+            HStack(spacing: 5) {
+                StatusDot(color: Palette.orange)
+                ClientCell(text: String(localized: "\(client.connectedBanks) · pide entrar"), tone: .warning)
+            }
+        } else if banksPaused {
+            HStack(spacing: 5) {
+                StatusDot(color: Palette.gray)
+                ClientCell(text: String(localized: "\(client.connectedBanks) · en pausa"), tone: .secondary)
+            }
+        } else {
+            ClientCell(text: "\(client.connectedBanks)")
+        }
     }
 
     private func notice(icon: String, color: Color, title: String, message: String) -> some View {
@@ -743,11 +800,11 @@ struct ClientsView: View {
     /// nombre: ahí las columnas de cifras van con ancho fijo y el resto es para «Cliente».
     private struct ColumnWidths {
         typealias W = (CGFloat, CGFloat, CGFloat)
-        let status: W, bank: W, overdue: W, tax: W, reconciled: W, closed: W
+        let status: W, bank: W, banks: W, overdue: W, tax: W, reconciled: W, closed: W
     }
 
     #if os(macOS)
-    private static let w = ColumnWidths(status: (80, 92, 130), bank: (52, 70, 130), overdue: (72, 96, 140),
+    private static let w = ColumnWidths(status: (80, 92, 130), bank: (52, 70, 130), banks: (60, 112, 150), overdue: (72, 96, 140),
                                         tax: (124, 128, 170), reconciled: (70, 84, 130), closed: (70, 80, 120))
     private static let monogramSide: CGFloat = 26
     private static let booksMinWidth: CGFloat = 700
@@ -758,7 +815,7 @@ struct ClientsView: View {
     private static let reconciledTitle = String(localized: "Conciliado")
     private static let closedTitle = String(localized: "Cerrado")
     #else
-    private static let w = ColumnWidths(status: (104, 104, 104), bank: (64, 64, 64), overdue: (116, 116, 116),
+    private static let w = ColumnWidths(status: (104, 104, 104), bank: (64, 64, 64), banks: (130, 130, 130), overdue: (116, 116, 116),
                                         tax: (136, 136, 136), reconciled: (104, 104, 104), closed: (92, 92, 92))
     private static let monogramSide: CGFloat = 36
     private static let booksMinWidth: CGFloat = 840
@@ -844,6 +901,8 @@ nonisolated struct ClientRow: Identifiable, Sendable {
     var name: String { client.name }
     var urgency: ClientSummary.UrgencyKey { client.urgencyKey }
     var bank: Int { client.bankToReview }
+    /// Primero los que piden volver a entrar.
+    var banks: Int { client.connectedBanks + (client.banksNeedingLogin.isEmpty ? 0 : 100) }
     var overdue: Int64 { client.overdueAmount }
     var notices: Int { client.unreadNotices }
     var deadlineDays: Int { client.deadlineDays }
@@ -924,6 +983,12 @@ extension ClientSummary {
                                systemImage: "checkmark.circle", tone: reconciliationIsUrgent ? .bad : .warning,
                                route: .reconcile(reconciliation.accountID)))
         }
+        if let first = banksNeedingLogin.first {
+            let value = banksNeedingLogin.count == 1 ? String(localized: "\(first) pide volver a entrar")
+                : String(localized: "\(banksNeedingLogin.count) bancos piden volver a entrar")
+            items.append(.init(id: "bankLogin", title: String(localized: "Banco"), value: value, systemImage: "link",
+                               tone: .warning, route: .connectedBanks))
+        }
         if bankToReview > 0 {
             items.append(.init(id: "bank", title: String(localized: "Banco"), value: String(localized: "\(bankToReview) por revisar"),
                                systemImage: "building.columns", tone: .secondary, route: .bankInbox))
@@ -989,6 +1054,8 @@ extension EntityType {
 /// Inspector de la tabla (canvas `MacMenu`): el cliente elegido, sus pendientes, cómo están sus libros y las acciones.
 private struct ClientInspector: View {
     let client: ClientSummary?
+    /// Bancos conectados entre todas las empresas («4 de los 12»).
+    var totalBanks = 0
     let canWrite: Bool
     let actions: (ClientSummary) -> AnyView
     private let router = ClientsRouter.shared
@@ -1032,6 +1099,8 @@ private struct ClientInspector: View {
                     LabeledContent("Último movimiento", value: client.lastActivityText)
                     LabeledContent("Por cobrar", value: client.receivables.moneyWhole)
                     LabeledContent("Por pagar", value: client.payables.moneyWhole)
+                    LabeledContent("Bancos conectados", value: client.connectedBanks == 0 ? String(localized: "Ninguno")
+                                   : String(localized: "\(client.connectedBanks) de los \(totalBanks)"))
                     LabeledContent("Próxima fecha límite",
                                    value: client.salesTax.map { "\($0.deadline.dayMonth) · sales tax" } ?? "—")
                 }

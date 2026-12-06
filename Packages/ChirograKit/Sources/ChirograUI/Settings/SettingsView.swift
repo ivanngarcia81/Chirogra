@@ -37,7 +37,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     // `security` (Face ID o Touch ID) se separó de `data` en el build 40: antes las dos filas de «Más» abrían la misma
     // pantalla (pedido del usuario del 12-nov: «separarlas de verdad»).
     // `notices` (1.4): el resumen diario de avisos y los avisos de las citas (`NoticeDigestSettings`).
-    case profile, template, payments, formats, notices, companies, data, security
+    // `account` (1.5): Cuenta de Chirogra, solo con sesión (para el banco conectado).
+    case profile, template, payments, formats, notices, companies, data, security, account
     var id: String { rawValue }
 
     var title: String {
@@ -50,6 +51,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .companies: String(localized: "Empresas")
         case .data: String(localized: "iCloud y copias")
         case .security: String(localized: "Seguridad")
+        case .account: String(localized: "Cuenta de Chirogra")
         }
     }
 
@@ -63,6 +65,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .companies: "building.2.fill"
         case .data: "icloud.fill"
         case .security: "faceid"
+        case .account: "person.crop.circle.fill"
         }
     }
 
@@ -76,6 +79,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .companies: Palette.orange
         case .data: Palette.teal
         case .security: Palette.red
+        case .account: Palette.brandFill
         }
     }
 }
@@ -99,7 +103,7 @@ struct SettingsWideView: View {
         HStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 2) {
-                    ForEach(SettingsPage.allCases) { option in pageRow(option) }
+                    ForEach(SettingsPage.allCases.filter { $0 != .account || ChirograAccount.shared.isSignedIn }) { option in pageRow(option) }
                     Divider().padding(.vertical, 6)
                     guideRow
                     if let recorrido, recorrido.esIPad {
@@ -141,6 +145,7 @@ struct SettingsWideView: View {
                     case .companies: CompaniesView(embedded: true)
                     case .data: ICloudAndBackupsView(embedded: true)
                     case .security: SecurityView(embedded: true)
+                    case .account: ChirograAccountView()
                     }
                 }
             }

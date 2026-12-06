@@ -211,6 +211,7 @@ extension Notice {
         case .budgetExceeded: "chart.bar"
         case .estimatedTaxDue: "building.columns"
         case .appointmentToInvoice: "calendar.badge.clock"
+        case .bankNeedsLogin: "link"
         }
     }
 
@@ -225,6 +226,7 @@ extension Notice {
         case .budgetExceeded: Palette.red
         case .estimatedTaxDue: Palette.indigo
         case .appointmentToInvoice: Palette.teal
+        case .bankNeedsLogin: Palette.orange
         }
     }
 
@@ -255,6 +257,7 @@ extension Notice {
         case .budgetExceeded: String(localized: "Te pasaste del presupuesto en \(party)")
         case .estimatedTaxDue: String(localized: "Pago estimado al IRS")
         case .appointmentToInvoice: String(localized: "Cita sin facturar · \(party)")
+        case .bankNeedsLogin: String(localized: "\(party) pide volver a entrar")
         }
     }
 
@@ -282,6 +285,10 @@ extension Notice {
             String(localized: "1040-ES · \(date.shortDate) · \(dueText)")
         case .appointmentToInvoice:
             [reference == party ? "" : reference, date.shortDate].filter { !$0.isEmpty }.joined(separator: " · ")
+        case .bankNeedsLogin:
+            reference.isEmpty
+                ? String(localized: "Sin movimientos nuevos desde el \(date.dayMonth).")
+                : String(localized: "Sin movimientos nuevos de \(reference) desde el \(date.dayMonth).")
         }
     }
 
@@ -304,6 +311,7 @@ struct NoticeDestination: View {
     @CompanyQuery private var expenses: [Expense]
     @CompanyQuery private var estimates: [Estimate]
     @CompanyQuery private var appointments: [Appointment]
+    @CompanyQuery private var connections: [BankConnection]
 
     var body: some View {
         let id = notice.documentID
@@ -334,6 +342,9 @@ struct NoticeDestination: View {
             if let appointment = appointments.first(where: { $0.id == id }) {
                 AppointmentDetailView(key: Bookkeeper.key(of: appointment))
             } else { missing }
+        case .bankNeedsLogin:
+            // El detalle del banco lleva «Volver a entrar».
+            if let connection = connections.first(where: { $0.id == id }) { BankDetailView(connection: connection) } else { missing }
         }
     }
 

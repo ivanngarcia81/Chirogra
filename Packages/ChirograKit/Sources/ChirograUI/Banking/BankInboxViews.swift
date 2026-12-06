@@ -68,6 +68,8 @@ struct BankTransactionRow: View {
     let transaction: BankTransaction
     let suggestion: BankSuggestion
     var accountName: String? = nil
+    /// 1.5: con un banco conectado, un eslabón (llegó del banco) o una hoja (de un archivo) antes de la fecha.
+    var showsSource = false
     @Environment(\.isMasterRowSelected) private var isSelected
 
     var body: some View {
@@ -80,6 +82,7 @@ struct BankTransactionRow: View {
                     .foregroundStyle(colors.amount(transaction.amountColor)).fixedSize()
             }
             HStack(spacing: 6) {
+                if showsSource { BankSourceMark(source: transaction.source) }
                 Text(transaction.date.dayMonth).fixedSize()
                 if let accountName { Text(verbatim: "· \(accountName)").lineLimit(1) }
                 if transaction.isPending {
@@ -98,6 +101,17 @@ struct BankTransactionRow: View {
     }
 }
 
+/// De dónde vino un movimiento (1.5, canvas `Main`): eslabón = del banco conectado; hoja = de un archivo.
+struct BankSourceMark: View {
+    let source: BankSourceKind
+
+    var body: some View {
+        Image(systemName: source == .plaid ? "link" : "doc")
+            .font(.caption2.weight(.semibold))
+            .accessibilityLabel(source == .plaid ? Text("Llegó del banco conectado") : Text("Importado de un archivo"))
+    }
+}
+
 // MARK: - iPhone: sección de Banca
 
 /// «Por revisar N · Aceptar sugeridas» y sus filas, dentro de la lista de Banca del iPhone.
@@ -105,6 +119,7 @@ struct BankInboxSection: View {
     let transactions: [BankTransaction]
     let context: BankInboxContext
     let accountNames: [UUID: String]
+    var showsSource = false
     let review: (BankTransaction) -> Void
     let importStatement: () -> Void
     let report: (String) -> Void
@@ -126,7 +141,8 @@ struct BankInboxSection: View {
                 let suggestion = context.suggestion(for: transaction)
                 HStack(spacing: 4) {
                     Button { review(transaction) } label: {
-                        BankTransactionRow(transaction: transaction, suggestion: suggestion, accountName: accountNames[transaction.accountID ?? UUID()])
+                        BankTransactionRow(transaction: transaction, suggestion: suggestion, accountName: accountNames[transaction.accountID ?? UUID()],
+                                           showsSource: showsSource)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -167,7 +183,16 @@ struct BankInboxSection: View {
             .textCase(nil)
         } footer: {
             if !transactions.isEmpty {
-                Text("✓ acepta lo que propone la app. Toca un movimiento para elegir otra categoría, emparejarlo o excluirlo.")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("✓ acepta lo que propone la app. Toca un movimiento para elegir otra categoría, emparejarlo o excluirlo.")
+                    if showsSource {
+                        HStack(spacing: 16) {
+                            HStack(spacing: 5) { BankSourceMark(source: .plaid); Text("Llegó del banco conectado") }
+                            HStack(spacing: 5) { BankSourceMark(source: .csv); Text("Importado de un archivo") }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
             }
         }
         .bankExclusionDialog($excluding) { target, reason in ignore(target, reason: reason) }
@@ -1018,6 +1043,8 @@ struct BankInboxPlaceholder: View {
 struct BankingShortcutsSection: View {
     @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
     @CompanyQuery(filter: #Predicate<BankRule> { $0.isActive }) private var rules: [BankRule]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
+    @State private var sync = BankFeedSync.shared
     @State private var importing = false
 
     var body: some View {
@@ -1033,7 +1060,18 @@ struct BankingShortcutsSection: View {
                 shortcut("Reglas", systemImage: "bolt", color: Palette.purple, value: String(localized: "\(rules.count) activas"))
             }
             SectionLink(item: .banking(.connected)) { ConnectedBanksView() } label: {
-                shortcut("Bancos conectados", systemImage: "link", color: Palette.blue, value: nil)
+                HStack(spacing: 12) {
+                    IconTile(systemImage: "link", foreground: Palette.brandFill)
+                    Text("Bancos conectados").foregroundStyle(Palette.ink)
+                    Spacer(minLength: 8)
+                    if let summary = BankConnectionsSummary(connections: connections.filter { $0.status != .disconnected }, sync: sync) {
+                        HStack(spacing: 5) { StatusDot(color: summary.color); Text(verbatim: summary.text).foregroundStyle(Palette.ink2) }
+                    }
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.chevron).accessibilityHidden(true)
+                }
+                .frame(minHeight: Metrics.target)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
             Button { importing = true } label: {
                 shortcut("Importar extracto", systemImage: "square.and.arrow.down", color: Palette.blue, value: nil)

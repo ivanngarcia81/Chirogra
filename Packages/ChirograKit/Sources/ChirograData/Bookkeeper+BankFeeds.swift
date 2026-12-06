@@ -155,10 +155,11 @@ extension Bookkeeper {
     }
 
     /// Crea en el plan de cuentas una cuenta para esta del banco («Chase Checking ••4321»): de banco o de tarjeta.
-    public func createLedgerAccount(for feed: BankFeed) throws -> Account {
+    /// `name`: el que escribió la persona en «Elige las cuentas» (sin él, el del banco).
+    public func createLedgerAccount(for feed: BankFeed, name: String? = nil) throws -> Account {
         let subtype: AccountSubtype = feed.isCreditCard ? .creditCard : .bank
         let last4 = feed.mask.count == 4 && feed.mask.allSatisfy(\.isNumber) ? feed.mask : ""
-        let account = Account(code: "", name: feed.name.isEmpty ? feed.officialName : feed.name, subtype: subtype)
+        let account = Account(code: "", name: name ?? (feed.name.isEmpty ? feed.officialName : feed.name), subtype: subtype)
         insert(account)
         do {
             try updateAccount(account, with: AccountInput(code: "", name: account.name, subtype: subtype, last4: last4))
