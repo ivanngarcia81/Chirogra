@@ -3,6 +3,13 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, madrugada, después): BUILD 75 (1.5.0) SUBIDO a TestFlight, iOS y Mac
+
+Desde un clon limpio de `ac83df6` (build 75; `scripts/verificar.sh` en verde), archivado en Release y subido con
+`-exportArchive` (`app-store-connect`, `upload`). Solo avisó de que LinkKit no trae su dSYM (no impide nada). El usuario
+lo prueba con su banco de verdad desde TestFlight: ahí «Chirogra + Bank» se compra gratis con su Apple ID y sus libros
+no quedan en solo lectura. Al abrir la 1.5 los libros pasan al esquema 7: la 1.4 ya no los abre.
+
 ## Dónde va (6-dic, madrugada): servidor de la página 5 — cuentas nuevas, avisos push y los 30 días
 
 El usuario dijo «sí» a las tres (6-dic): desplegar `banco` para cuentas nuevas, la regla de los 30 días y las
