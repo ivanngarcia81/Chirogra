@@ -34,7 +34,13 @@ notificaciones push en esta 1.5. **Commiteado** encima de a777440 (sin empujar).
   «Desconectada · el…». Arreglo: una sincronización que termina después de desconectar ya no reactiva el banco
   (prueba nueva en `PlaidSyncTests`). QA: `-qa.bancoCuentaNueva 1`, `-qa.bancoPlanVence <días>`,
   `-qa.bancoDesconectados 1` (este deja desconectado el banco del simulador: volver a ponerlo con sqlite).
-- **Le toca al usuario** (sin esto, lo nuevo queda dormido y la app sigue como antes):
+- **Hecho por el usuario el 6-dic, los cinco:** 4 (Account Select «Multi select» en Plaid; el aviso de cuenta nueva
+  no se puede disparar en sandbox con bancos conectados sin la ventana de Plaid: se verá en el iPhone) y 5 («Chirogra +
+  Bank» creado en App Store Connect con sus textos, $34.99, prueba de 14 días y captura de revisión; APP-STORE.md).
+  Y 1 (esquema 7 DESPLEGADO a Producción), 2 (`APNS_KEY`/`APNS_KEY_ID` puestos;
+  comprobado: Apple aceptó la llave con un aparato de mentira en sandbox) y 3 (`APPSTORE_*` puestos y API de App
+  Store Connect activada; comprobado: Apple contestó 404 «Transaction id not found» a una transacción inventada).
+- **Lo que le tocaba al usuario** (hecho el 6-dic, arriba):
   1. **CloudKit:** «Deploy Schema Changes…» del esquema 7 a Producción (creado en Desarrollo el 6-dic, «listo»). Antes
      de instalar la 1.5 en sus aparatos.
   2. **APNs:** en developer.apple.com › Keys, una llave con «Apple Push Notifications service»; en Supabase › Edge

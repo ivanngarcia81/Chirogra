@@ -232,6 +232,23 @@ de prueba) no se limita.
 | Family Sharing | No |
 | Captura de revisión | La pantalla del plan para contadores (Ajustes › Empresas › «Añadir empresa…» con el plan normal) |
 
+### Chirogra + Bank (versión 1.5, banco conectado)
+
+Tercer producto del **mismo grupo «Chirogra»**, entre los dos: contadores (nivel 1), Chirogra + Bank (nivel 2) y el
+mensual (nivel 3). Creado por el usuario el 6-dic.
+
+| Campo | Valor |
+|---|---|
+| Product ID | `com.chirogra.app.banco.mensual` |
+| Duración | 1 mes |
+| Precio | **$34.99 al mes** (decidido el 5-dic) |
+| Oferta de introducción | Gratis, 2 semanas, para nuevos suscriptores (la misma que los otros dos) |
+| Display name (en / es) | Chirogra + Bank / Chirogra + Bank |
+| Description (en) | Your books, with your bank's transactions coming in. |
+| Description (es) | Tus libros y los movimientos de tu banco llegan solos. |
+| Family Sharing | No |
+| Captura de revisión | La hoja de planes con los tres (Banca › «Conectar banco» con el plan normal) |
+
 Los textos de la 1.1 (descripción, «What's New» y notas para la revisión) ya están puestos en este archivo.
 
 ## App Privacy
