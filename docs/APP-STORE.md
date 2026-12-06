@@ -476,7 +476,8 @@ Chirogra 1.3 es nuestra actualización más grande.
 
 ## Versión 1.4.0: textos de la tienda, «What's New» y notas para la revisión
 
-**Enviada a revisión el 5-dic (iOS y Mac) con el build 74**, con estos textos. La descripción completa que se pegó es la
+**Enviada a revisión el 5-dic (iOS y Mac) con el build 74**, con estos textos. **Aprobada por Apple el 6-dic** (lo
+dijo el usuario). La descripción completa que se pegó es la
 de arriba («English (U.S.)» y «Spanish (Mexico)»): con las tres secciones nuevas pasaba de 4000 caracteres (4093 en
 inglés y 4202 en español), así que se quitaron «Reclassify expenses in bulk», «Sales tax summary» y «Ask how to do
 anything in the app», «Export to PDF and CSV» se unió al paquete para el contador y en español se acortaron frases.
