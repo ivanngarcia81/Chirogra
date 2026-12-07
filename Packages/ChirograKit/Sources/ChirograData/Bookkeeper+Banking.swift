@@ -12,6 +12,9 @@ public struct BankImportResult {
     public var imported: [BankTransaction] = []
     /// Cuántos ya estaban (mismo `externalID` en la misma cuenta).
     public var duplicates: Int = 0
+    /// De los que ya estaban, a cuántos de Plaid se les puso el logo y la categoría del comercio, que no tenían (los
+    /// traídos antes del esquema 8).
+    public var merchantFilled: Int = 0
     /// Registrados solos por una regla con aplicación automática.
     public var autoApplied: [BankTransaction] = []
     /// Reglas automáticas que no pudieron registrar (p. ej. periodo cerrado): el movimiento queda por revisar con la
@@ -240,6 +243,8 @@ extension Bookkeeper {
 
     /// Guarda como «por revisar» los movimientos que aún no estaban (mismo `externalID` en la misma cuenta = el mismo,
     /// también si se ignoró) y, si `applyRules`, les aplica las reglas (las automáticas los registran).
+    /// A uno de Plaid que ya estaba sin logo ni categoría del comercio (traído antes del esquema 8) se le ponen los que
+    /// traiga ahora, esté como esté; nada más cambia.
     @discardableResult
     public func importStatementLines(_ lines: [BankStatementLine], source: BankSourceKind, into account: Account,
                                      applyRules: Bool = true) throws -> BankImportResult {
@@ -247,11 +252,22 @@ extension Bookkeeper {
             throw BookkeepingError.invalidState(String(localized: "Elige una cuenta de banco, caja o tarjeta para el pago."))
         }
         let accountID: UUID? = account.id
-        var seen = Set(try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID }).map(\.externalID))
+        let existing = Dictionary(grouping: try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID }), by: \.externalID)
+        var seen = Set(existing.keys)
         var result = BankImportResult(batchID: UUID())
         let now = Date()
         for line in BankStatementLine.assigningStableIDs(lines) {
-            guard !seen.contains(line.externalID) else { result.duplicates += 1; continue }
+            guard !seen.contains(line.externalID) else {
+                result.duplicates += 1
+                if source == .plaid, !line.merchantLogoURL.isEmpty || !line.merchantCategory.isEmpty {
+                    for old in existing[line.externalID] ?? [] where old.source == .plaid && old.lacksMerchantInfo {
+                        old.merchantLogoURL = line.merchantLogoURL
+                        old.merchantCategory = line.merchantCategory
+                        result.merchantFilled += 1
+                    }
+                }
+                continue
+            }
             seen.insert(line.externalID)
             let transaction = BankTransaction(accountID: account.id, date: line.date, amount: line.amount, details: line.details,
                                               externalID: line.externalID, source: source)

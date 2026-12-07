@@ -121,6 +121,60 @@ struct PlaidSyncTests {
         #expect(try #require(try books.bankInbox(account: checking).first { $0.externalID == "p2" }).merchantCategory == "TRANSFER_OUT")
     }
 
+    @Test("Lo traído antes del esquema 8 recibe el logo y la categoría al volver a traer el historial; nada más cambia")
+    func fillsMerchantInfo() throws {
+        let connection = try connect()
+        let checking = try account("1010")
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-30))
+        // Como llegaban con el servidor de antes: sin logo ni categoría.
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [
+            transaction("p1", -3, -1_462, "Wendy's"), transaction("p2", -2, -30_000, "Zelle"), transaction("p3", -1, -2_000, "Shell"),
+        ]), to: connection, now: today)
+        #expect(try books.plaidTransactionsLackingMerchantInfo(of: connection) == 3)
+        let before = try books.bankTransactions(account: checking)
+        try books.categorize(try #require(before.first { $0.externalID == "p2" }), as: account("6100"))
+        let shell = try #require(before.first { $0.externalID == "p3" })
+        shell.payee = "Gasolina del camión"
+        try books.context.save()
+
+        // Volver a traer el historial: los mismos, ahora con logo y categoría, y uno nuevo.
+        let logo = "https://plaid-merchant-logos.plaid.com/wendys_1240.png"
+        var wendys = transaction("p1", -3, -1_462, "Wendy's")
+        wendys.logoURL = logo
+        wendys.category = "FOOD_AND_DRINK"
+        var zelle = transaction("p2", -2, -30_000, "Zelle")
+        zelle.category = "TRANSFER_OUT"
+        var gas = transaction("p3", -1, -2_000, "Shell")
+        gas.category = "TRANSPORTATION"
+        gas.merchant = "Shell"
+        var fresh = transaction("p4", 0, -500, "Nuevo")
+        fresh.category = "GENERAL_MERCHANDISE"
+        let summary = try books.applyPlaidSync(PlaidSyncPage(turn: "t2", added: [wendys, zelle, gas, fresh]), to: connection, now: today)
+        #expect(summary.added == 1)
+        #expect(summary.duplicates == 3)
+        #expect(summary.merchantFilled == 3)
+        #expect(try books.plaidTransactionsLackingMerchantInfo(of: connection) == 0)
+
+        let after = try books.bankTransactions(account: checking)
+        #expect(after.count == 4)
+        let p1 = try #require(after.first { $0.externalID == "p1" })
+        #expect(p1.merchantLogoURL == logo)
+        #expect(p1.merchantCategory == "FOOD_AND_DRINK")
+        #expect(p1.status == .toReview)
+        // Ya revisado: solo gana la categoría del comercio; sigue registrado.
+        let p2 = try #require(after.first { $0.externalID == "p2" })
+        #expect(p2.merchantCategory == "TRANSFER_OUT")
+        #expect(p2.status == .categorized)
+        // Lo que cambió la persona se queda.
+        #expect(try #require(after.first { $0.externalID == "p3" }).payee == "Gasolina del camión")
+
+        // Con logo ya puesto, otra vuelta no lo cambia.
+        wendys.logoURL = "https://plaid-merchant-logos.plaid.com/otro.png"
+        let again = try books.applyPlaidSync(PlaidSyncPage(turn: "t3", added: [wendys]), to: connection, now: today)
+        #expect(again.merchantFilled == 0)
+        #expect(try #require(try books.bankTransactions(account: checking).first { $0.externalID == "p1" }).merchantLogoURL == logo)
+    }
+
     @Test("Al conectar se guardan el banco y sus cuentas sin atar, desde el 1 de enero; volver a guardarlo no lo repite")
     func addConnection() throws {
         let connection = try connect()

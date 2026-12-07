@@ -20,6 +20,8 @@ public struct PlaidSyncSummary: Equatable, Sendable {
     public var removed = 0
     /// Ya estaban (los trajo otro aparato o una sincronización que no se confirmó).
     public var duplicates = 0
+    /// De los que ya estaban, a cuántos se les puso el logo y la categoría del comercio (traídos antes del esquema 8).
+    public var merchantFilled = 0
     /// De cuentas que no se traen o de antes de «Traer desde».
     public var skipped = 0
 
@@ -200,6 +202,7 @@ extension Bookkeeper {
             summary.added += result.imported.count
             summary.autoApplied += result.autoApplied.count
             summary.duplicates += result.duplicates
+            summary.merchantFilled += result.merchantFilled
         }
 
         // Corregidos o quitados por el banco: solo si siguen por revisar. Lo ya registrado no se toca.
@@ -331,6 +334,21 @@ extension Bookkeeper {
         if removed > 0 { try saveOrRollback() }
         return removed
     }
+
+    /// Cuántos movimientos de este banco no tienen logo ni categoría del comercio: los traídos antes del esquema 8 (1.5,
+    /// build 81). Volviendo a traer el historial (`reiniciar`), `importStatementLines` se los pone.
+    public func plaidTransactionsLackingMerchantInfo(of connection: BankConnection) throws -> Int {
+        let accounts = Set(try bankFeeds(of: connection).compactMap(\.accountID))
+        guard !accounts.isEmpty else { return 0 }
+        let plaid = BankSourceKind.plaid.rawValue
+        return try fetch(BankTransaction.self, #Predicate { $0.sourceRaw == plaid && $0.merchantLogoURL == "" && $0.merchantCategory == "" })
+            .count { $0.accountID.map(accounts.contains) ?? false }
+    }
+}
+
+extension BankTransaction {
+    /// Sin logo ni categoría del comercio (de un archivo, o de Plaid antes del esquema 8).
+    public var lacksMerchantInfo: Bool { merchantLogoURL.isEmpty && merchantCategory.isEmpty }
 }
 
 extension BankFeed {

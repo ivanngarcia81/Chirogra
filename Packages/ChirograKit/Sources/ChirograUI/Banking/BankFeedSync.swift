@@ -119,9 +119,30 @@ final class BankFeedSync {
         lastAutomatic = Date()
         await refreshStatuses(books: books)
         for connection in connections where connection.status == .active {
-            await sync(connection, books: books)
+            if needsMerchantFill(connection, books: books) {
+                if await restart(connection, books: books) { merchantFilled.insert(connection.serverID) }
+            } else {
+                await sync(connection, books: books)
+            }
         }
         _ = try? books.removeDuplicatePlaidTransactions()
+    }
+
+    // MARK: Logos de lo que llegó antes (build 81)
+
+    /// Bancos (`serverID`) a los que este aparato ya les volvió a pedir el historial para poner el logo y la categoría
+    /// del comercio a lo que llegó antes del esquema 8: se hace una sola vez por banco.
+    @ObservationIgnored private var merchantFilled = Set(UserDefaults.standard.stringArray(forKey: "banca.logosRellenados") ?? []) {
+        didSet { UserDefaults.standard.set(Array(merchantFilled), forKey: "banca.logosRellenados") }
+    }
+
+    /// Hay que volver a pedir el historial de este banco: aún no se hizo en este aparato y tiene movimientos sin logo ni
+    /// categoría del comercio. Si no tiene ninguno (conectado ya con el esquema 8), queda apuntado como hecho.
+    private func needsMerchantFill(_ connection: BankConnection, books: Bookkeeper) -> Bool {
+        guard !merchantFilled.contains(connection.serverID) else { return false }
+        if ((try? books.plaidTransactionsLackingMerchantInfo(of: connection)) ?? 0) > 0 { return true }
+        merchantFilled.insert(connection.serverID)
+        return false
     }
 
     /// Recién conectado: Plaid tarda de segundos a minutos en tener el historial (la primera vuelta suele llegar vacía).
@@ -275,20 +296,24 @@ final class BankFeedSync {
         isPlanDisconnected(connection) ? planDisconnectedAt[connection.serverID] : nil
     }
 
-    /// Vuelve a traer todo el historial de un banco y lo escribe (la app salta lo que ya tiene): al traer una cuenta que
-    /// antes no se traía o al poner «Traer desde» más atrás.
-    func restart(_ connection: BankConnection, accountsSeen: Bool = false, books: Bookkeeper) async {
-        guard isMine(connection) else { return }
+    /// Vuelve a traer todo el historial de un banco y lo escribe (la app salta lo que ya tiene y solo les pone el logo a
+    /// los que no lo tenían): al traer una cuenta que antes no se traía, al poner «Traer desde» más atrás o para poner
+    /// los logos a lo que llegó antes del esquema 8. Devuelve si el servidor lo aceptó (desde entonces, la siguiente
+    /// sincronización de cualquier aparato trae todo).
+    @discardableResult
+    func restart(_ connection: BankConnection, accountsSeen: Bool = false, books: Bookkeeper) async -> Bool {
+        guard isMine(connection) else { return false }
         do {
             try await BankServer.restart(serverID: connection.serverID, accountsSeen: accountsSeen)
             if accountsSeen { newAccounts.remove(connection.serverID) }
         } catch let error as BankServerError {
             problems[connection.serverID] = error
-            return
+            return false
         } catch {
-            return
+            return false
         }
         await sync(connection, books: books)
+        return true
     }
 
     /// Se eligieron las cuentas nuevas sin traer ninguna: se quita el aviso.
