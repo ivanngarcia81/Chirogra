@@ -3,6 +3,16 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (7-dic, tarde): BUILD 81 (1.5.0) SUBIDO a TestFlight, iOS y Mac: logos para lo que llegó antes
+
+`version-1.5` en `079441e` (+ docs), SIN EMPUJAR: `0ba67da` (el relleno) y `079441e` (build 81). Antes de subir,
+`scripts/verificar.sh` en verde.
+
+El usuario: «Rellenar los logos». Una vez por banco y aparato, si tiene movimientos de Plaid sin logo ni categoría, la
+app vuelve a pedir el historial y se los pone (solo esos dos campos). Detalle en DATOS-V8 «Los que llegaron antes».
+Sin cambios en el servidor. Probado en una copia del simulador «Chirogra Banco iPhone» (A60086E5…, «Chirogra Relleno
+Logos QA», mía): 171 de antes, todos con categoría y 145 con logo; queda apuntado y no se repite.
+
 ## Dónde va (7-dic, mañana): BUILD 80 (1.5.0) SUBIDO a TestFlight, iOS y Mac; `banco` v17 DESPLEGADO
 
 `version-1.5` en `2aac6cf` (+ docs), SIN EMPUJAR: `a316336` (código de prueba para la revisión de Apple), `56019f9`

@@ -37,7 +37,8 @@ Esquema 8 (`merchantLogoURL`, `merchantCategory` en `BankTransaction`, DATOS-V8.
 CloudKit por él el 7-dic; `banco` v17 (manda `logo` y `categoria`) DESPLEGADO el 7-dic con su permiso («Hacer las
 3»). Interfaz según su canvas (página 6) en `MerchantLogo.swift`, y la tarjeta «Por revisar» de Banca como su canvas
 (4 movimientos, sin ✓, «Ver los N movimientos»). Detalle en PLAN-1.5 «Dónde va (7-dic, mañana)» y «(7-dic, madrugada)».
-Los movimientos que ya llegaron siguen sin logo (rellenarlos no está decidido).
+Los que ya llegaron: el usuario pidió rellenarlos (7-dic); hecho en `0ba67da` y SUBIDO en el build 81 (DATOS-V8 «Los
+que llegaron antes»).
 
 **Banco falso para Apple (6-dic, noche, 3; servidor DESPLEGADO, app commiteada para el build 80):** «¿Tienes un código
 de prueba?» en «Conecta tu banco» → `revision` → esa cuenta usa el sandbox de Plaid. Falta el secreto

@@ -36,10 +36,15 @@ Según el canvas del usuario, página «6 · Logos de los comercios»: `Chirogra
 el logo o el icono de la categoría, `MerchantGlyph`, `MerchantLogoStore`). Detalle en PLAN-1.5 «Dónde va (7-dic,
 madrugada)».
 
-## Falta
+## Los que llegaron antes (7-dic, «Rellenar los logos»; `0ba67da`, build 81)
 
-- **Los movimientos que ya llegaron** no tienen logo. Se podría rellenar (volver a pedir a Plaid desde el principio y
-  completar los que ya están), pero no está hecho ni decidido.
+Los movimientos de Plaid traídos antes del esquema 8 no tienen logo ni categoría. Al sincronizar (`syncAll`), si un banco
+tiene alguno así (`plaidTransactionsLackingMerchantInfo`) y este aparato aún no lo hizo, se le vuelve a pedir todo el
+historial (`reiniciar`, como «Volver a traer») en vez de solo lo nuevo. `importStatementLines` salta los que ya están,
+pero a los de Plaid sin logo ni categoría les pone los que traen ahora, estén como estén (por revisar, registrados o
+excluidos); nada más cambia. Una sola vez por banco y aparato (`banca.logosRellenados` en UserDefaults). El servidor no
+cambia. Prueba: `PlaidSyncTests` «Lo traído antes del esquema 8…». Visto en una copia de «Chirogra Banco iPhone»: 171
+movimientos de antes, todos con categoría y 145 con logo.
 
 ## Antes de subir el primer build con el esquema 8
 
