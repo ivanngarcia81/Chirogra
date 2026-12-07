@@ -26,8 +26,20 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
   Ya conectó su banco real.
 - **1.4.0 aprobada** (lo dijo el 6-dic). Está apuntada en APP-STORE.md y `main` = `version-1.4` en `c13d96a`.
 
+**BUILD 79 SUBIDO (6-dic, noche, iOS y Mac; `version-1.5` en `38d6a57` + docs, SIN EMPUJAR):** arregla los cierres
+del iPhone en «Por revisar» (0x8BADF00D en los builds 76 y 77: la bandeja con cientos de movimientos del banco pedía la
+propuesta de cada uno leyendo la cuenta entera; ahora `BankMatchIndex`, de 120 s a 0,13 s con 820) y trae la
+revocación de Apple al borrar la cuenta. Detalle en PLAN-1.5 «Dónde va (6-dic, noche, 2)» y «Lentitud y cierres».
+Quedan sin hacer dos lentitudes menores (registrar con libros grandes e Inicio recalculando en cada dibujo).
+
+**Hecho en el chat siguiente (6-dic, noche, commiteado en el 79; detalle en PLAN-1.5 «Dónde va»):** `asistente` v12
+desplegada (punto 2), revocar Apple (punto 3: `banco` v13 DESPLEGADO y secretos `APPLE_SIGNIN_KEY`/`APPLE_SIGNIN_KEY_ID` puestos;
+`prueba-apple` dice que Apple acepta la llave; la app que manda el código va en el build 79), privacidad, guía y textos de la tienda (punto 4, sin capturas), «Saldo de
+ahora» descartado para la 1.5 (punto 5). **Por decidir:** cómo prueba Apple el banco (modo de revisión con el sandbox o
+vídeo).
+
 **Siguiente, en este orden salvo que el usuario diga otra cosa:**
-1. **Lo que traiga de probar el 78 con su banco:** en una conciliación de su cuenta conectada saldrá «Falta tu permiso»,
+1. **Lo que traiga de probar el 79 con su banco** (el 79 ya no se cuelga en «Por revisar»): en una conciliación de su cuenta conectada saldrá «Falta tu permiso»,
    porque su banco se conectó antes de los extractos. Primero «Dar permiso para extractos» (Plaid en modo actualizar con
    `products: ["statements"]`), después «Bajar el extracto de [mes]». En Producción no se pudo comprobar que Plaid acepte
    los extractos. Si algo falla, mirar:

@@ -3,6 +3,67 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (6-dic, noche, 2): BUILD 79 (1.5.0) SUBIDO a TestFlight, iOS y Mac
+
+Lo pidió el usuario («sí» a commitear y subir el 79). Commits en `version-1.5` (SIN EMPUJAR): `d0cb872` revocar Apple,
+`1b4f5fd` privacidad/guía/tienda, `6307a89` «Por revisar» sin cuelgues, `38d6a57` build 79. `scripts/verificar.sh` en
+verde; desde un clon limpio de `38d6a57`, archivado en Release y subido con `-exportArchive` (solo el aviso de siempre:
+LinkKit sin dSYM). Lo que trae el 79 respecto al 78: la bandeja grande ya no cuelga ni cierra la app (abajo, «Lentitud
+y cierres») y «Borrar la cuenta» pide confirmarlo a Apple y revoca. Él lo prueba en su iPhone con FAIRWINDS.
+
+## Dónde va (6-dic, noche, chat nuevo): asistente desplegado, revocar Apple, privacidad, guía y textos de la tienda (commiteado en el 79)
+
+- **Su banco real** (FAIRWINDS, Producción) sigue conectado y sincronizando; todavía no ha probado los extractos (las
+  columnas `extractos_*` de su conexión están vacías y no hay registros de `extracto`).
+- **`asistente` v12 DESPLEGADA** (con su permiso): mismos archivos que el repo, con `../_shared/apple.ts` (el nombre de
+  archivo `../_shared/apple.ts` funciona en el MCP). Ya acepta «Chirogra + Bank». Comprobado: arranca y sin compra
+  contesta 403 `suscripcion`.
+- **Revocar Iniciar sesión con Apple al borrar la cuenta (servidor `banco` v13 DESPLEGADO con su permiso; app sin build):**
+  - App: al tocar «Borrar la cuenta», Apple pide confirmarlo (Face ID o contraseña; `AppleAuthorizationCode`, con
+    `ASAuthorizationController`) y da un código de un solo uso; si la persona cancela, no se borra nada. Si Apple falla:
+    «Apple no pudo confirmarlo. Inténtalo otra vez.» Las pruebas de la app Debug (`-qa.bancoPrueba`) se lo saltan.
+  - Servidor: `borrar-cuenta { apple_codigo }` → `banco/apple-id.ts` cambia el código por un token en
+    `appleid.apple.com/auth/token` (client_secret firmado con la llave .p8) y lo revoca en `/auth/revoke`; devuelve
+    `{ ok, apple }`. Antes de revocar compara el `sub` del `id_token` con el `provider_id` de `auth.identities` de esa
+    cuenta: si el aparato tiene otro Apple ID, no revoca. **No se guarda ningún token de Apple.** Si Apple falla o faltan los secretos, la cuenta se borra igual
+    y queda en los registros («apple sin llave…», «apple token…», «apple revocar…»).
+  - `banco` v13 DESPLEGADO (6-dic): el build 78 no manda `apple_codigo`, así que para él no cambia nada. Comprobado:
+    sin sesión 401, `conexiones` de prueba bien.
+  - **Comprobar la llave:** `prueba-apple` (solo con `x-chirogra-prueba`) manda a Apple un código inventado: `bien` si
+    Apple contesta `invalid_grant` (acepta la llave), `rechazada` con el error de Apple (`invalid_client`: llave, Key ID
+    o App ID mal), `ilegible` si el .p8 no se puede leer, `falta` si la función no ve los dos secretos.
+  - Secretos `APPLE_SIGNIN_KEY` (el .p8 entero) y `APPLE_SIGNIN_KEY_ID` PUESTOS por el usuario (6-dic; al principio
+    el segundo se llamaba `APPLE_SIGNING_KEY_ID` y `prueba-apple` daba `falta`). **Comprobado: `prueba-apple` →
+    `{ llave: "bien", apple: "invalid_grant" }`**: Apple acepta la llave. Falta solo el build con la app nueva y una
+    prueba de punta a punta con OTRO Apple ID (con el suyo se borraría su cuenta y FAIRWINDS).
+- **Lentitud y cierres de «Por revisar» (6-dic, noche; él dijo «se friza al cambiar de función e incluso crash»):**
+  - Su iPhone tenía dos cierres (builds 76 y 77, 8:46 y 9:53): `0x8BADF00D`, iOS mató la app porque el hilo principal
+    pasó más de 10 s en `BankInboxSection.body` → `BankInboxContext.suggestion` → `Bookkeeper.matchCandidates` (la
+    cabecera «Aceptar sugeridas» pedía la propuesta de todos los movimientos, y cada una hacía ~7 búsquedas y recorría
+    todas las líneas de la cuenta con su asiento). Lo mismo en la tabla del Mac (todas las filas de golpe) y en el menú
+    del iPad. Los dos cierres del Mac del 5-dic eran del simulador «Chirogra Capturas iPad» (copia sin iCloud), no suyos.
+  - Arreglo: `BankMatchIndex` (ChirograData): lee una vez por cuenta las líneas y lo emparejado y agrupa por importe;
+    `matchCandidates` lo usa por dentro (mismo resultado). `BankInboxContext` comparte uno por `body`; «Aceptar
+    sugeridas» marca la línea emparejada (`take`); `BankReviewForm` lo guarda por movimiento (`BankReviewCache`).
+  - Medido (prueba `BankInboxPerformanceTests`, 820 movimientos y 1.500 líneas): antes 120 s todas las filas y 155 s la
+    cabecera; ahora 0,13 s, con las mismas propuestas. En el simulador mío «Chirogra Rendimiento» con 800 movimientos
+    importados: Banca y la bandeja abren con el mismo gasto de CPU que Inicio; «Aceptar sugeridas» (80) en ~2 s.
+  - Queda (no hecho): registrar un asiento se hace más lento según crece la cuenta (~10 ms con 100 asientos, ~25 ms
+    con 400, en Debug en el Mac; parece el inverso `Account.lines` de SwiftData) e Inicio recalcula impuestos
+    estimados, avisos y el libro mayor en cada dibujo (~0,1 s cada uno en Debug al arrancar).
+- **«Saldo de ahora»: NO en la 1.5** (decisión del usuario, 6-dic). La acción `saldo` y `BankServer.balances` se quedan
+  sin usar.
+- **Privacidad** (`sitio/privacidad`, `sitio/privacy`): sección «Conectar tu banco» (Plaid y su política, qué trae, qué
+  guarda el servidor, Iniciar sesión con Apple, avisos, 30 días, borrar la cuenta y my.plaid.com). La portada ya no dice
+  «no tiene servidores que guarden tu información» sino «tus libros». Se publica al unir con `main`.
+- **Guía** (es/en): «Conectar tu banco» en Banca, «Hoy» y el extracto en Conciliar, «Cuenta de Chirogra» en Ajustes,
+  «Banco conectado» en el glosario. **Faltan las capturas del banco** para la guía (y la de Banca, que es de antes).
+- **Tienda** (APP-STORE.md): «Versión 1.5.0» (promocional, descripción completa que cabe en 4000, What's New, notas para
+  Apple) y «App Privacy desde la 1.5» (correo, User ID, información financiera y compras, vinculados).
+- **Por decidir con el usuario: cómo prueba Apple el banco.** En Producción de Plaid no hay banco de prueba. Lo habitual
+  es un modo de revisión que use el sandbox de Plaid (el servidor ya sabe trabajar en sandbox con `x-chirogra-prueba`) o
+  un vídeo de la conexión en las notas.
+
 ## Dónde va (6-dic, tarde): BUILD 78 SUBIDO (iOS y Mac) con los extractos y la tabla de cuentas del Mac
 
 - **1.4.0 aprobada** (lo dijo el usuario el 6-dic): apuntada en RESUMEN y APP-STORE, `version-1.4` = `main` empujadas
