@@ -1,4 +1,4 @@
-// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV7). No editar a mano: cambia el modelo y vuelve a
+// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV8). No editar a mano: cambia el modelo y vuelve a
 // ejecutar el script (BackupTests comprueba que cubre todas las propiedades del esquema).
 
 import ChirograCore
@@ -520,6 +520,8 @@ extension BackupPayload {
         var importedAt: Date?
         var reviewedAt: Date?
         var ignoreReason: String?
+        var merchantLogoURL: String?
+        var merchantCategory: String?
     }
 
     struct BankRuleRecord: Codable {
@@ -757,7 +759,7 @@ extension BackupArchive {
         "EstimateLine": ["id", "companyID", "details", "quantity", "unitPrice", "isTaxable", "incomeAccountID", "itemID", "order", "invoicedQuantity", "estimate"],
         "PeriodClose": ["id", "companyID", "actionRaw", "lockDate", "previousLockDate", "date", "actor", "device", "note"],
         "NoticeState": ["id", "companyID", "key", "isRead", "isDismissed", "updatedAt"],
-        "BankTransaction": ["id", "companyID", "accountID", "date", "amount", "details", "payee", "memo", "checkNumber", "externalID", "sourceRaw", "statusRaw", "categoryAccountID", "vendorID", "customerID", "ruleID", "matchedEntryID", "matchedLineID", "createdDocumentID", "importBatchID", "importedAt", "reviewedAt", "ignoreReason"],
+        "BankTransaction": ["id", "companyID", "accountID", "date", "amount", "details", "payee", "memo", "checkNumber", "externalID", "sourceRaw", "statusRaw", "categoryAccountID", "vendorID", "customerID", "ruleID", "matchedEntryID", "matchedLineID", "createdDocumentID", "importBatchID", "importedAt", "reviewedAt", "ignoreReason", "merchantLogoURL", "merchantCategory"],
         "BankRule": ["id", "companyID", "name", "matchText", "amountSignRaw", "bankAccountID", "targetAccountID", "vendorID", "payee", "autoApply", "priority", "isActive", "createdAt"],
         "BankImportProfile": ["id", "companyID", "accountID", "name", "columnsJSON", "dateFormat", "amountSignRaw", "delimiter", "hasHeaderRow", "createdAt", "lastUsedAt"],
         "Reconciliation": ["id", "companyID", "accountID", "statementDate", "statementEndingBalance", "beginningBalance", "statusRaw", "closedAt", "createdAt"],
@@ -1325,7 +1327,9 @@ extension BackupPayload {
                 importBatchID: model.importBatchID,
                 importedAt: model.importedAt,
                 reviewedAt: model.reviewedAt,
-                ignoreReason: model.ignoreReason
+                ignoreReason: model.ignoreReason,
+                merchantLogoURL: model.merchantLogoURL,
+                merchantCategory: model.merchantCategory
             )
         }.sorted { ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "") }
         bankRule = try context.fetch(scope.descriptor(BankRule.self)).map { model in
@@ -2203,6 +2207,8 @@ extension BackupPayload {
             model.importedAt = record.importedAt ?? Date()
             model.reviewedAt = record.reviewedAt
             model.ignoreReason = record.ignoreReason ?? ""
+            model.merchantLogoURL = record.merchantLogoURL ?? ""
+            model.merchantCategory = record.merchantCategory ?? ""
             context.insert(model)
             registry.bankTransaction[model.id] = model
         }

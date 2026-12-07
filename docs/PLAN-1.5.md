@@ -3,6 +3,69 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (7-dic, mañana): `banco` v17 DESPLEGADO, tarjeta «Por revisar» del canvas; build 80 con logos y código de prueba
+
+El usuario dijo «Hacer las 3» (7-dic): desplegar el servidor, la tarjeta de Banca como su canvas y commitear y subir el
+build 80.
+- **`banco` v17 desplegado** (solo cambia `plaid.ts`: `logo` y `categoria`). Comprobado byte a byte contra el repo y en
+  sandbox con un banco de prueba ya conectado del usuario fijo de pruebas: 155 movimientos, 128 con logo (también de
+  `plaid-counterparty-logos.plaid.com`) y todos con categoría.
+- **Tarjeta «Por revisar» de Banca** (canvas `BancaLogos` / `Main` con `logos`): los 4 más recientes, sin ✓ (cada fila
+  abre «Revisar transacción»; aceptar y excluir siguen al deslizar) y «Ver los N movimientos» (si hay más de 4) a la
+  bandeja entera; sin texto debajo. Fuera los textos «Aceptar: %@» y «✓ acepta lo que propone…» (marcados sin uso).
+  QA: `-qa.bancaFinal 1` abre Banca ya abajo, en la tarjeta. Visto en el simulador «Chirogra Logos QA».
+
+## Dónde va (7-dic, madrugada): los logos en la app
+
+- **Esquema 8 en Producción de CloudKit:** creado en Development con `-qa.esquemaCloudKit 1` («listo», 7-dic) y
+  DESPLEGADO A PRODUCCIÓN por el usuario el 7-dic («Deploy Schema Changes…»: los dos campos de `CD_BankTransaction`).
+- **Interfaz según su canvas, página «6 · Logos de los comercios»** (`MerchantLogo.swift`): placa de 32 pt (16 en la
+  tabla del Mac) delante de cada movimiento, con el logo de Plaid en un cuadrado redondeado con fondo blanco y filete o,
+  sin logo, el icono de la categoría en gris (`MerchantGlyph`: once grupos de la categoría de Plaid, cheque, eslabón =
+  del banco sin logo ni categoría, hoja = de un archivo); en blanco sobre la fila elegida. Título = el comercio que
+  reconoce Plaid («Starbucks»); el texto del banco debajo en el detalle y en la tabla del Mac (`bankText`). Detalle e
+  inspector del Mac: logo junto al nombre, importe, texto del banco, «Llegó de Ribera Bank» / «Importado de un archivo
+  OFX» y «El banco lo marca como «Comida y bebida»». Reglas: el logo (o icono) de un movimiento de la regla; sin
+  ninguno, el rayo. Fuera la leyenda del eslabón y la hoja de Banca; la nueva (hoja y eslabón) va debajo de la lista
+  completa y de la columna del iPad. Arreglo de paso: «Origen» del inspector del Mac decía «CSV» en los de Plaid.
+- **Bajar los logos** (`MerchantLogoStore`): solo `https` de `plaid.com` o sus subdominios; caché en memoria y en disco
+  (`Caches/LogosComercios`, 40 MB); lo que falla no se reintenta hasta reabrir; mientras baja o sin conexión, el icono.
+- **QA:** `-qa.muestra 1 -qa.logosEjemplo 1` añade movimientos «de Plaid» con logos reales (Starbucks, Uber, United,
+  McDonald's) y una regla «Uber». Visto en el simulador «Chirogra Logos QA» (iPhone 17 Pro, mío): lista clara y
+  oscura, detalle y Reglas. Pruebas nuevas en `MerchantLogoTests`. 14 textos nuevos con inglés.
+- La tarjeta de Banca y el despliegue de `banco`: arriba (7-dic, mañana).
+
+## Dónde va (6-dic, noche, 4): logos de los comercios, esquema 8 (SIN COMMITEAR NI DESPLEGAR)
+
+Decisión del usuario: los logos de los comercios (Wendy's, Home Depot…) van **en la 1.5**. El diseño lo hace él: el
+encargo está en [DISEÑO-1.5.md](DISEÑO-1.5.md), «Tercera entrega» (página «6 · Logos de los comercios» del canvas).
+Mientras, lo que no depende del diseño ([DATOS-V8.md](DATOS-V8.md)):
+- **Esquema 8:** `BankTransaction.merchantLogoURL` y `merchantCategory` (texto, vacío por defecto; migración ligera; 7
+  congelado en `FrozenSchemaTests.hashesV7Added`). Copia de seguridad regenerada. Pruebas nuevas en `PlaidSyncTests`,
+  `FrozenSchemaTests`, `CloudKitSchemaTests` y `MigrationTests`.
+- **Servidor (sin desplegar):** `movimientoParaLaApp` manda `logo` (de `logo_url` o de `counterparties`, solo https) y
+  `categoria` (`personal_finance_category.primary`). La app de antes no los lee, así que se puede desplegar antes.
+- **Falta:** el diseño y la interfaz (bajar y guardar los logos, el icono sin logo); `-qa.esquemaCloudKit 1` y que el
+  usuario despliegue el esquema 8 a Producción **antes de subir un build con él**; desplegar `banco` (con su permiso).
+
+## Dónde va (6-dic, noche, 3): el banco falso para la revisión de Apple (SIN COMMITEAR)
+
+Decisión del usuario: Apple prueba el banco con **un banco falso** (sandbox de Plaid), con un código en «Conecta tu
+banco» (eligió ese sitio entre «Conecta tu banco» y Ajustes › Cuenta de Chirogra).
+- **App:** en «Conecta tu banco», debajo de «Cómo cuida Chirogra tu privacidad», el enlace «¿Tienes un código de
+  prueba?» abre un aviso con el campo; queda «Código de prueba listo» y se manda (`revision { codigo }`) justo antes de
+  abrir Plaid, ya con la sesión de Apple. Si no vale, vuelve a «Conecta tu banco» con el aviso debajo («Ese código de
+  prueba no vale…» o «…es para una cuenta sin bancos conectados»). 7 textos nuevos con inglés. Visto en el simulador.
+- **Servidor (DESPLEGADO con su permiso, 6-dic):** migración `banco_revision` (tabla `banco.revisores`) y `banco` v16:
+  `revision` compara con el secreto `REVISION_CODIGO` (sin distinguir mayúsculas) y apunta la cuenta; `enRevision`
+  pasa a sandbox a quien esté apuntado (sigue pidiendo el plan con banco, como a cualquiera); con bancos de verdad
+  conectados contesta `con_bancos` (dejarían de verse y Plaid los seguiría cobrando); borrar la cuenta la quita.
+  Comprobado: sin sesión 401, en pruebas `solo_cuentas`, `prueba-apple` y `conexiones` siguen bien.
+- **Falta:** que el usuario ponga el secreto `REVISION_CODIGO` y escriba ese código en las notas de App Store Connect
+  (APP-STORE.md, «Notas para la revisión de la 1.5», `[CÓDIGO]`; no va en el repo). Con su cuenta (tiene FAIRWINDS) el
+  código bueno debe contestar «es para una cuenta sin bancos conectados»: así se prueba sin tocar nada. El camino
+  completo (First Platypus Bank, `user_good` / `pass_good`) necesita otro Apple ID.
+
 ## Dónde va (6-dic, noche, 2): BUILD 79 (1.5.0) SUBIDO a TestFlight, iOS y Mac
 
 Lo pidió el usuario («sí» a commitear y subir el 79). Commits en `version-1.5` (SIN EMPUJAR): `d0cb872` revocar Apple,

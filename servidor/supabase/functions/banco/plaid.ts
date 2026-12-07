@@ -118,7 +118,8 @@ export function cuentaParaLaApp(a: any) {
   };
 }
 
-/// Lo que la app necesita de un movimiento de Plaid (ya asentado).
+/// Lo que la app necesita de un movimiento de Plaid (ya asentado). Desde el esquema 8 de la app, también el logo del
+/// comercio y su categoría (`personal_finance_category.primary`: FOOD_AND_DRINK…); una app anterior no los lee.
 // deno-lint-ignore no-explicit-any
 export function movimientoParaLaApp(t: any) {
   return {
@@ -131,7 +132,21 @@ export function movimientoParaLaApp(t: any) {
     original: String(t.original_description ?? ""),
     comercio: String(t.merchant_name ?? ""),
     cheque: String(t.check_number ?? ""),
+    logo: logoDelComercio(t),
+    categoria: String(t.personal_finance_category?.primary ?? "").slice(0, 60),
   };
+}
+
+/// El logo del comercio (PNG de 100×100 en los servidores de Plaid): el del movimiento o, si no trae, el del primero de
+/// los que participan (`counterparties`) que tenga. Solo direcciones https; vacío si no hay.
+// deno-lint-ignore no-explicit-any
+export function logoDelComercio(t: any): string {
+  // deno-lint-ignore no-explicit-any
+  const otros = Array.isArray(t.counterparties) ? t.counterparties.map((c: any) => c?.logo_url) : [];
+  for (const url of [t.logo_url, ...otros]) {
+    if (typeof url === "string" && url.startsWith("https://") && url.length <= 500) return url;
+  }
+  return "";
 }
 
 /// El nombre, el logo (PNG en base64, no de todos los bancos; sin él la app pone la inicial) y el color del banco.

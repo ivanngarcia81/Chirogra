@@ -258,6 +258,8 @@ extension Bookkeeper {
             transaction.payee = line.payee
             transaction.memo = line.memo
             transaction.checkNumber = line.checkNumber
+            transaction.merchantLogoURL = line.merchantLogoURL
+            transaction.merchantCategory = line.merchantCategory
             transaction.importBatchID = result.batchID
             transaction.importedAt = now
             insert(transaction)

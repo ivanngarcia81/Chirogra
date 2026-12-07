@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Banca del iPhone (canvas `Banca`): las cuentas de dinero con su saldo en libros y lo que les falta («N por
 /// revisar», «Conciliada al…»); cada una abre su libro mayor. Debajo, Conciliar, Reglas, los movimientos ya revisados e
-/// «Importar extracto», y la bandeja «Por revisar» con ✓ para aceptar lo que propone la app (banca 1.2).
+/// «Importar extracto», y la bandeja «Por revisar» (banca 1.2; desde la 1.5, los 4 más recientes y «Ver los N»).
 struct BankingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var isAX: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -100,9 +100,12 @@ struct BankingView: View {
 
             // «Por revisar» al final, siempre (decisión del usuario, 5-dic, con el canvas de la 1.5: con un banco conectado
             // llegan muchos y tapaban las cuentas y su estado; antes, desde el 8-nov, iba arriba si había pendientes).
-            if !shown.isEmpty { inboxSection(context: context, names: names, showsSource: !connections.isEmpty) }
+            if !shown.isEmpty { inboxSection(context: context, names: names) }
         }
         .groupedList()
+        #if DEBUG
+        .modifier(QABankingScrollsToInbox())
+        #endif
         .recorridoDesplazable()
         .screenBackground()
         .navigationTitle("Banca")
@@ -183,8 +186,8 @@ struct BankingView: View {
         #endif
     }
 
-    private func inboxSection(context: BankInboxContext, names: [UUID: String], showsSource: Bool) -> some View {
-        BankInboxSection(transactions: pending, context: context, accountNames: names, showsSource: showsSource,
+    private func inboxSection(context: BankInboxContext, names: [UUID: String]) -> some View {
+        BankInboxSection(transactions: pending, context: context, accountNames: names,
                          review: { reviewing = $0 }, importStatement: { importing = BankImportRequest(file: nil) },
                          report: { errorMessage = $0 })
     }

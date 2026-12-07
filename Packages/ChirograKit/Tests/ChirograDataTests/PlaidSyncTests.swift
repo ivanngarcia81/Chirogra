@@ -84,6 +84,43 @@ struct PlaidSyncTests {
         #expect(BankConnectionStatus(server: "pide_login") == .needsLogin)
     }
 
+    @Test("El logo y la categoría del comercio llegan del servidor hasta el movimiento; del logo solo vale https")
+    func merchantLogo() throws {
+        let json = """
+        {"id":"t1","cuenta":"a-che","fecha":"2026-12-01","monto":-1462,"moneda":"USD","nombre":"Wendy's","original":"",
+        "comercio":"Wendy's","cheque":"","logo":"https://plaid-merchant-logos.plaid.com/wendys_1240.png",
+        "categoria":"FOOD_AND_DRINK"}
+        """
+        let decoded = try JSONDecoder().decode(PlaidTransaction.self, from: Data(json.utf8))
+        let line = try #require(decoded.statementLine(calendar: calendar))
+        #expect(line.merchantLogoURL == "https://plaid-merchant-logos.plaid.com/wendys_1240.png")
+        #expect(line.merchantCategory == "FOOD_AND_DRINK")
+        for bad in ["http://plaid-merchant-logos.plaid.com/a.png", "file:///etc/hosts", "javascript:alert(1)", "logo.png", ""] {
+            let t = PlaidTransaction(id: "t", accountID: "a", date: "2026-12-01", amount: -1, name: "X", logoURL: bad)
+            #expect(t.statementLine(calendar: calendar)?.merchantLogoURL == "", "\(bad)")
+        }
+
+        let connection = try connect()
+        let checking = try account("1010")
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-30))
+        var wendys = transaction("p1", -2, -1_462, "Wendy's")
+        wendys.logoURL = "https://plaid-merchant-logos.plaid.com/wendys_1240.png"
+        wendys.category = "FOOD_AND_DRINK"
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [wendys, transaction("p2", -1, -30_000, "Zelle")]),
+                                 to: connection, now: today)
+        let inbox = try books.bankInbox(account: checking)
+        let saved = try #require(inbox.first { $0.externalID == "p1" })
+        #expect(saved.merchantLogoURL == "https://plaid-merchant-logos.plaid.com/wendys_1240.png")
+        #expect(saved.merchantCategory == "FOOD_AND_DRINK")
+        #expect(try #require(inbox.first { $0.externalID == "p2" }).merchantLogoURL.isEmpty)
+
+        // El banco lo corrige después con el logo (aún por revisar): se pone al día.
+        var zelle = transaction("p2", -1, -30_000, "Zelle")
+        zelle.category = "TRANSFER_OUT"
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t2", modified: [zelle]), to: connection, now: today)
+        #expect(try #require(try books.bankInbox(account: checking).first { $0.externalID == "p2" }).merchantCategory == "TRANSFER_OUT")
+    }
+
     @Test("Al conectar se guardan el banco y sus cuentas sin atar, desde el 1 de enero; volver a guardarlo no lo repite")
     func addConnection() throws {
         let connection = try connect()

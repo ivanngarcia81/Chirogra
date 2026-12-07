@@ -4,9 +4,9 @@ import SwiftData
 import SwiftUI
 
 // Bandeja «Por revisar» (canvas `Banca`, `BancaRevisar`, `iPadBanca`): los movimientos importados que faltan por
-// registrar, con lo que la app propone (coincidencia, factura abierta o regla). iPhone: sección en Banca con ✓ para
-// aceptar de un toque y una hoja «Revisar transacción» que pasa a la siguiente; iPad: columna maestro + detalle;
-// Mac: tabla + inspector (`BankInboxTablePage`).
+// registrar, con lo que la app propone (coincidencia, factura abierta o regla). iPhone: sección en Banca con los 4 más
+// recientes y «Ver los N movimientos» (1.5; antes, todos con ✓ para aceptar de un toque) y una hoja «Revisar
+// transacción» que pasa a la siguiente; iPad: columna maestro + detalle; Mac: tabla + inspector (`BankInboxTablePage`).
 
 // MARK: - Subsecciones de Banca (barra lateral de iPad y Mac)
 
@@ -69,17 +69,25 @@ enum BankInboxFilter: String, CaseIterable, Identifiable {
 
 // MARK: - Fila
 
-/// Fila de un movimiento (canvas `Banca`): descripción e importe; fecha, punto de color y la propuesta debajo.
+/// Fila de un movimiento (canvas `Banca`; 1.5, canvas `Revisar`): el logo del comercio o el icono de su categoría;
+/// el nombre e importe; fecha, punto de color y la propuesta debajo.
 struct BankTransactionRow: View {
     let transaction: BankTransaction
     let suggestion: BankSuggestion
     var accountName: String? = nil
-    /// 1.5: con un banco conectado, un eslabón (llegó del banco) o una hoja (de un archivo) antes de la fecha.
-    var showsSource = false
     @Environment(\.isMasterRowSelected) private var isSelected
 
     var body: some View {
         let colors = MasterRowColors(isSelected: isSelected)
+        HStack(spacing: 12) {
+            MerchantPlate(transaction: transaction)
+            details(colors)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func details(_ colors: MasterRowColors) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(transaction.shownTitle).lineLimit(1).foregroundStyle(colors.primary)
@@ -88,7 +96,6 @@ struct BankTransactionRow: View {
                     .foregroundStyle(colors.amount(transaction.amountColor)).fixedSize()
             }
             HStack(spacing: 6) {
-                if showsSource { BankSourceMark(source: transaction.source) }
                 Text(transaction.date.dayMonth).fixedSize()
                 if let accountName { Text(verbatim: "· \(accountName)").lineLimit(1) }
                 if transaction.isPending {
@@ -102,30 +109,21 @@ struct BankTransactionRow: View {
             .font(MasterRowColors.detailFont)
             .foregroundStyle(colors.secondary)
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// De dónde vino un movimiento (1.5, canvas `Main`): eslabón = del banco conectado; hoja = de un archivo.
-struct BankSourceMark: View {
-    let source: BankSourceKind
-
-    var body: some View {
-        Image(systemName: source == .plaid ? "link" : "doc")
-            .font(.caption2.weight(.semibold))
-            .accessibilityLabel(source == .plaid ? Text("Llegó del banco conectado") : Text("Importado de un archivo"))
     }
 }
 
 // MARK: - iPhone: sección de Banca
 
-/// «Por revisar N · Aceptar sugeridas» y sus filas, dentro de la lista de Banca del iPhone.
+/// «Por revisar N · Aceptar sugeridas» y sus filas, dentro de la lista de Banca del iPhone. 1.5 (canvas «6 · Logos»,
+/// `BancaLogos`): los 4 más recientes, sin ✓ (cada fila abre «Revisar transacción»), y «Ver los N movimientos» lleva a
+/// la bandeja entera.
 struct BankInboxSection: View {
+    /// Filas en la tarjeta; el resto, en la bandeja.
+    static let shownCount = 4
+
     let transactions: [BankTransaction]
     let context: BankInboxContext
     let accountNames: [UUID: String]
-    var showsSource = false
     let review: (BankTransaction) -> Void
     let importStatement: () -> Void
     let report: (String) -> Void
@@ -143,25 +141,14 @@ struct BankInboxSection: View {
                 }
                 .padding(.vertical, 8)
             }
-            ForEach(transactions) { transaction in
+            ForEach(transactions.prefix(Self.shownCount)) { transaction in
                 let suggestion = context.suggestion(for: transaction)
-                HStack(spacing: 4) {
-                    Button { review(transaction) } label: {
-                        BankTransactionRow(transaction: transaction, suggestion: suggestion, accountName: accountNames[transaction.accountID ?? UUID()],
-                                           showsSource: showsSource)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint(Text("Abre «Revisar transacción»"))
-                    if suggestion.isActionable {
-                        Button { accept(suggestion, transaction) } label: {
-                            Image(systemName: "checkmark.circle").font(.title2).foregroundStyle(Palette.brand)
-                                .frame(width: Metrics.target, height: Metrics.target)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("Aceptar: \(suggestion.title)"))
-                    }
+                Button { review(transaction) } label: {
+                    BankTransactionRow(transaction: transaction, suggestion: suggestion, accountName: accountNames[transaction.accountID ?? UUID()])
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Abre «Revisar transacción»"))
                 // Ícono y texto en cada acción, como en el menú contextual (repaso visual, build 56).
                 .swipeActions(edge: .leading) {
                     if suggestion.isActionable {
@@ -172,6 +159,12 @@ struct BankInboxSection: View {
                 .swipeActions(edge: .trailing) {
                     Button("Excluir", systemImage: "nosign", role: .destructive) { excluding = transaction }.tint(Palette.negative)
                 }
+            }
+            if transactions.count > Self.shownCount {
+                NavigationLink { BankInboxScreen() } label: {
+                    Text("Ver los \(transactions.count) movimientos").foregroundStyle(Palette.brand)
+                }
+                .id("banking.inbox.more")
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
@@ -187,19 +180,6 @@ struct BankInboxSection: View {
                 }
             }
             .textCase(nil)
-        } footer: {
-            if !transactions.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("✓ acepta lo que propone la app. Toca un movimiento para elegir otra categoría, emparejarlo o excluirlo.")
-                    if showsSource {
-                        HStack(spacing: 16) {
-                            HStack(spacing: 5) { BankSourceMark(source: .plaid); Text("Llegó del banco conectado") }
-                            HStack(spacing: 5) { BankSourceMark(source: .csv); Text("Importado de un archivo") }
-                        }
-                        .accessibilityHidden(true)
-                    }
-                }
-            }
         }
         .bankExclusionDialog($excluding) { target, reason in ignore(target, reason: reason) }
     }
@@ -282,8 +262,12 @@ struct BankInboxScreen: View {
                     }
                 }
             } footer: {
-                if current != .pending, !shown.isEmpty {
-                    Text("Devolver a la bandeja quita el emparejamiento o la exclusión. Lo que se registró desde el movimiento se queda: anúlalo aparte si sobra.")
+                VStack(alignment: .leading, spacing: 8) {
+                    if current != .pending, !shown.isEmpty {
+                        Text("Devolver a la bandeja quita el emparejamiento o la exclusión. Lo que se registró desde el movimiento se queda: anúlalo aparte si sobra.")
+                    }
+                    let legend = MerchantPlateLegend.glyphs(in: shown)
+                    if !legend.isEmpty { MerchantPlateLegend(glyphs: legend) }
                 }
             }
         }
@@ -409,22 +393,57 @@ struct BankReviewedSummary: View {
     }
 }
 
-/// Cabecera de la revisión (canvas `BancaRevisar`): fecha y cuenta, importe grande y la descripción del banco.
+/// Cabecera de la revisión (canvas `BancaRevisar`; 1.5, canvas `Movimiento`): fecha y cuenta; el logo junto al nombre
+/// del comercio; el importe grande; el texto del banco si es otro, y de dónde llegó.
 struct BankReviewHeader: View {
     let transaction: BankTransaction
     let accountName: String?
+    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
 
     var body: some View {
         VStack(spacing: 2) {
             Text(verbatim: [transaction.date.shortDate, accountName].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote).foregroundStyle(Palette.ink2)
+            HStack(spacing: 10) {
+                MerchantPlate(transaction: transaction)
+                Text(transaction.shownTitle).font(.title3.weight(.bold)).foregroundStyle(Palette.ink).lineLimit(2)
+            }
+            .padding(.top, 10)
             Text(verbatim: transaction.signedAmount).font(.amount(34)).foregroundStyle(transaction.amountColor)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(transaction.details).font(.footnote.monospaced()).foregroundStyle(Palette.ink2).multilineTextAlignment(.center)
+                .padding(.top, 4)
+            if let raw = transaction.bankText {
+                Text(raw).font(.footnote.monospaced()).foregroundStyle(Palette.ink2).multilineTextAlignment(.center)
+            }
+            // Icono y texto juntos: un `Label` dentro del formulario deja el hueco de la columna de iconos.
+            HStack(spacing: 5) {
+                Image(systemName: transaction.source == .plaid ? "link" : "doc").fontWeight(.semibold).accessibilityHidden(true)
+                Text(transaction.originText(bank: bankName))
+            }
+            .font(.footnote).foregroundStyle(Palette.ink2)
+            .padding(.top, 6)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+
+    private var bankName: String? {
+        guard transaction.source == .plaid, let feed = feeds.first(where: { $0.accountID == transaction.accountID }) else { return nil }
+        return connections.first { $0.id == feed.connectionID }?.institutionName
+    }
+}
+
+extension BankTransaction {
+    /// «Llegó de Ribera Bank», «Importado de un archivo OFX»…: de dónde vino (canvas `Movimiento`).
+    func originText(bank: String?) -> String {
+        switch source {
+        case .plaid: bank.map { String(localized: "Llegó de \($0)") } ?? String(localized: "Llegó del banco conectado")
+        case .ofx: String(localized: "Importado de un archivo OFX")
+        case .csv: String(localized: "Importado de un archivo CSV")
+        case .manual: String(localized: "Escrito a mano")
+        }
     }
 }
 
@@ -683,7 +702,11 @@ struct BankReviewForm: View {
         } header: {
             SectionLabel(text: String(localized: "Categoría"))
         } footer: {
-            if let category { Text(categorizeFootnote(category)) }
+            VStack(alignment: .leading, spacing: 6) {
+                if let category { Text(categorizeFootnote(category)) }
+                // 1.5 (canvas `Movimiento`): la categoría de Plaid, como pista; la cuenta la elige el usuario.
+                if let plaid = transaction.plaidCategoryTitle { Text("El banco lo marca como «\(plaid)».") }
+            }
         }
         Section {
             Toggle(isOn: $createsRule) {
@@ -971,6 +994,12 @@ struct BankInboxMasterList: View {
             if shown.isEmpty {
                 Text(filter == .pending ? String(localized: "No hay movimientos por revisar.") : String(localized: "Nada por aquí todavía."))
                     .font(.subheadline).foregroundStyle(Palette.ink2).frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden).listRowBackground(Palette.masterColumn)
+            }
+            // 1.5 (canvas `iPadRevisar`): qué son la hoja y el eslabón, si salen en la lista.
+            let legend = MerchantPlateLegend.glyphs(in: shown)
+            if !legend.isEmpty {
+                MerchantPlateLegend(glyphs: legend).font(.footnote).foregroundStyle(Palette.ink2)
                     .listRowSeparator(.hidden).listRowBackground(Palette.masterColumn)
             }
         }

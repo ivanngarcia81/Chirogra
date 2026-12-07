@@ -38,6 +38,10 @@ struct BankRulesView: View {
     @CompanyQuery(sort: [SortDescriptor(\BankRule.priority, order: .reverse), SortDescriptor(\BankRule.createdAt)])
     private var rules: [BankRule]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
+    /// 1.5 (canvas `Reglas`): los movimientos con logo o categoría, para poner el del comercio junto a cada regla.
+    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.merchantLogoURL != "" || $0.merchantCategory != "" },
+                  sort: [SortDescriptor(\BankTransaction.date, order: .reverse)])
+    private var withMerchant: [BankTransaction]
     @State private var editing: BankRule?
     @State private var creating = false
     @State private var message: String?
@@ -48,6 +52,21 @@ struct BankRulesView: View {
     #endif
 
     private var accountsByID: [UUID: Account] { Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
+
+    /// El movimiento más reciente de cada regla que trae logo (o, si ninguno, categoría): el que la regla categorizó o,
+    /// si no, uno cuyo texto contiene el de la regla. Sin ninguno, la regla lleva el rayo de siempre.
+    private var examples: [UUID: BankTransaction] {
+        guard !withMerchant.isEmpty else { return [:] }
+        var found: [UUID: BankTransaction] = [:]
+        for rule in rules {
+            let key = BankStatementLine.normalized(rule.matchText)
+            let matching = withMerchant.lazy.filter {
+                $0.ruleID == rule.id || (!key.isEmpty && BankStatementLine.normalized($0.details + " " + $0.payee).contains(key))
+            }
+            if let example = matching.first(where: { $0.merchantLogo != nil }) ?? matching.first { found[rule.id] = example }
+        }
+        return found
+    }
 
     var body: some View {
         content
@@ -76,8 +95,9 @@ struct BankRulesView: View {
                     Text("Aún no tienes reglas. Créalas aquí o desde un movimiento de la bandeja, con «Crear regla».")
                         .foregroundStyle(Palette.ink2)
                 }
+                let examples = examples
                 ForEach(rules) { rule in
-                    Button { editing = rule } label: { row(rule) }
+                    Button { editing = rule } label: { row(rule, example: examples[rule.id]) }
                         .buttonStyle(.plain)
                         // Como «Pausar»/«Reanudar» de las recurrentes: ícono y texto, en índigo (repaso visual, build 56).
                         .swipeActions {
@@ -117,9 +137,13 @@ struct BankRulesView: View {
         #endif
     }
 
-    private func row(_ rule: BankRule) -> some View {
+    private func row(_ rule: BankRule, example: BankTransaction?) -> some View {
         LedgerRow(title: rule.name, subtitle: rule.summary(accounts: accountsByID)) {
-            IconTile(systemImage: "bolt", foreground: rule.isActive ? Palette.purple : Palette.gray)
+            if let example {
+                MerchantPlate(transaction: example, size: Metrics.iconTile).opacity(rule.isActive ? 1 : 0.5)
+            } else {
+                IconTile(systemImage: "bolt", foreground: rule.isActive ? Palette.purple : Palette.gray)
+            }
         } trailing: {
             VStack(alignment: .trailing, spacing: 2) {
                 StatusChip(text: rule.stateTitle, foreground: rule.isActive ? Palette.ink2 : Palette.ink2, compact: true, dot: rule.stateColor)
@@ -131,8 +155,9 @@ struct BankRulesView: View {
 
     #if os(macOS)
     private var macTable: some View {
+        let examples = examples
         let filtered = rules.filter { query.isEmpty || $0.name.localizedStandardContains(query) || $0.matchText.localizedStandardContains(query) }
-            .map { BankRuleRow(rule: $0, accounts: accountsByID) }
+            .map { BankRuleRow(rule: $0, accounts: accountsByID, example: examples[$0.id]) }
         return MacTablePage(
             title: String(localized: "Reglas"), subtitle: String(localized: "Banca · \(rules.filter(\.isActive).count) activas"),
             rows: filtered, footer: String(localized: "\(filtered.count) reglas"), query: $query, searchPrompt: Text("Nombre o texto"),
@@ -147,7 +172,13 @@ struct BankRulesView: View {
             inspectorTitle: { _ in String(localized: "Regla") },
             inspectorPlaceholder: String(localized: "Selecciona una regla para ver sus detalles.")
         ) {
-            TableColumn("Nombre", value: \.name) { Text($0.name).lineLimit(1) }.width(min: 90, ideal: 120)
+            TableColumn("Nombre", value: \.name) { row in
+                HStack(spacing: 8) {
+                    if let example = row.example { MerchantPlate(transaction: example, size: 16) }
+                    Text(row.name).lineLimit(1)
+                }
+            }
+            .width(min: 90, ideal: 140)
             TableColumn("Contiene", value: \.matchText) { MacCellText(text: $0.matchText) }.width(min: 70, ideal: 100)
             TableColumn("Categoría", value: \.target) { MacCellText(text: $0.target) }.width(min: 90, ideal: 130)
             TableColumn("Movimientos", value: \.signTitle) { MacCellText(text: $0.signTitle) }.width(min: 70, ideal: 90)
@@ -249,10 +280,13 @@ nonisolated struct BankRuleRow: Identifiable {
     let priority: Int
     let stateTitle: String
     let stateColor: Color
+    /// 1.5: un movimiento de la regla con logo o categoría (su placa va junto al nombre).
+    let example: BankTransaction?
 
     @MainActor
-    init(rule: BankRule, accounts: [UUID: Account]) {
+    init(rule: BankRule, accounts: [UUID: Account], example: BankTransaction? = nil) {
         self.rule = rule
+        self.example = example
         id = rule.id
         name = rule.name
         matchText = rule.matchText

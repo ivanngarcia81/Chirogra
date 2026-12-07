@@ -130,3 +130,61 @@ movimientos» en la campana.
 
 **Qué entregar:** la página «5 · Casos que faltan» con el iPhone en claro (y en oscuro donde haya algo nuevo de color),
 y el iPad y el Mac en los puntos 1, 2 y 4.
+
+---
+
+# Tercera entrega (6-dic): logos de los comercios
+
+Para pegar en Claude Design, en el mismo canvas «Chirogra — 1.5», como una página nueva: «6 · Logos de los comercios».
+Mismo estilo: fondos agrupados del sistema, Tinta como único color propio, estado con punto de color + texto (sin
+cápsulas), claro y oscuro, letra dinámica.
+
+## Qué es
+Con cada movimiento que llega del banco conectado, Plaid manda también:
+- **El logo del comercio** (Home Depot, Shell, Amazon, Wendy's…): un PNG cuadrado de 100×100 px, a veces con fondo
+  blanco o de color y a veces transparente. Se ve nítido hasta unos **32 pt** (en el iPhone son 3 px por punto); más
+  grande, borroso.
+- **El nombre limpio del comercio** («Wendy's», aunque el banco diga «WENDY'S #1042»).
+- **La categoría:** comida y bebida, tiendas, transporte, viajes, servicios, renta y servicios públicos, ingresos,
+  transferencias, pagos de préstamos, comisiones del banco, etc. Plaid tiene su propio icono de color por categoría,
+  pero no sigue nuestro estilo.
+
+No todos los movimientos traen logo: comercios pequeños, cheques, transferencias, Zelle a una persona, depósitos y
+comisiones del banco suelen venir sin él. Los importados de un archivo (CSV u OFX) y los que llegaron antes de esta
+versión no lo traen nunca. Mientras el logo baja o sin internet, se ve lo mismo que sin logo.
+
+## Qué dibujar
+1. **La fila de «Por revisar»** (iPhone, en Banca y en la lista completa; iPad, en la lista de la izquierda). Hoy no
+   lleva icono: arriba, la descripción y el importe; abajo, el eslabón o la hoja (de dónde vino), la fecha, la cuenta
+   y la propuesta con su punto. Dónde va el logo, de qué forma (círculo o cuadrado redondeado) y de qué tamaño, y cómo
+   cuadra con las dos líneas.
+2. **Sin logo.** Qué sale en su lugar para que la columna no baile: un icono de la categoría a nuestro estilo, la
+   inicial en un círculo (como los bancos sin logo), el icono de Plaid o nada. Lo mismo para los importados de archivo.
+3. **Con logo, ¿sigue haciendo falta el eslabón/hoja** de dónde vino el movimiento?
+4. **El título:** ¿el nombre limpio del comercio («Wendy's») y la descripción del banco más pequeña, o como hoy?
+5. **Fila seleccionada** en iPad y Mac (fondo Tinta) y **modo oscuro** con logos de fondo blanco (¿borde fino?).
+6. **El detalle de un movimiento** (iPhone e iPad; en el Mac, el panel de la derecha): ¿el logo arriba, junto al
+   nombre y el importe? Recordar el tope de unos 32 pt.
+7. **Mac, la tabla «Por revisar»** (columnas Fecha, Descripción, Origen, Cuenta, Propuesta, Importe): ¿logo pequeño
+   dentro de Descripción, o la tabla sin logos?
+8. **Proponer si también va** en la conciliación (las líneas que vinieron del banco) y en Reglas («Siempre que diga
+   Home Depot…»). Si no aporta, no.
+
+## Datos para el dibujo (un negocio pequeño)
+| Del banco | Logo | Importe |
+|---|---|---|
+| THE HOME DEPOT #6512 | Home Depot | −$184.37 |
+| SHELL OIL 57444 | Shell | −$52.10 |
+| AMAZON MKTPLACE PMTS | Amazon | −$36.99 |
+| WENDY'S #1042 | Wendy's | −$14.62 |
+| VERIZON WIRELESS | Verizon | −$89.00 |
+| SQUARE INC DEPOSIT | Square | +$1,240.50 |
+| TACOS EL GÜERO | sin logo (comida) | −$23.40 |
+| ZELLE TO MARIA LOPEZ | sin logo (transferencia) | −$300.00 |
+| CHECK 1043 | sin logo (cheque) | −$650.00 |
+| MONTHLY SERVICE FEE | sin logo (comisión del banco) | −$12.00 |
+
+Y alguno importado de un archivo, sin logo.
+
+**Qué entregar:** la página «6 · Logos de los comercios» con el iPhone en claro y oscuro (lista y detalle), el iPad
+(lista con una fila seleccionada) y el Mac (tabla e inspector).

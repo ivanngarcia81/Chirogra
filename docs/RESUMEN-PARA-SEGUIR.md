@@ -26,6 +26,18 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
   Ya conectó su banco real.
 - **1.4.0 aprobada** (lo dijo el 6-dic). Está apuntada en APP-STORE.md y `main` = `version-1.4` en `c13d96a`.
 
+**Logos de los comercios (6-dic, noche, 4; 7-dic: hechos y commiteados para el build 80):** él los quiere en la 1.5.
+Esquema 8 (`merchantLogoURL`, `merchantCategory` en `BankTransaction`, DATOS-V8.md) DESPLEGADO A PRODUCCIÓN de
+CloudKit por él el 7-dic; `banco` v17 (manda `logo` y `categoria`) DESPLEGADO el 7-dic con su permiso («Hacer las
+3»). Interfaz según su canvas (página 6) en `MerchantLogo.swift`, y la tarjeta «Por revisar» de Banca como su canvas
+(4 movimientos, sin ✓, «Ver los N movimientos»). Detalle en PLAN-1.5 «Dónde va (7-dic, mañana)» y «(7-dic, madrugada)».
+Los movimientos que ya llegaron siguen sin logo (rellenarlos no está decidido).
+
+**Banco falso para Apple (6-dic, noche, 3; servidor DESPLEGADO, app commiteada para el build 80):** «¿Tienes un código
+de prueba?» en «Conecta tu banco» → `revision` → esa cuenta usa el sandbox de Plaid. Falta el secreto
+`REVISION_CODIGO` (lo pone él) y el código en las notas de App Store Connect. Detalle en PLAN-1.5 «Dónde va (6-dic,
+noche, 3)».
+
 **BUILD 79 SUBIDO (6-dic, noche, iOS y Mac; `version-1.5` en `38d6a57` + docs, SIN EMPUJAR):** arregla los cierres
 del iPhone en «Por revisar» (0x8BADF00D en los builds 76 y 77: la bandeja con cientos de movimientos del banco pedía la
 propuesta de cada uno leyendo la cuenta entera; ahora `BankMatchIndex`, de 120 s a 0,13 s con 820) y trae la
@@ -35,8 +47,7 @@ Quedan sin hacer dos lentitudes menores (registrar con libros grandes e Inicio r
 **Hecho en el chat siguiente (6-dic, noche, commiteado en el 79; detalle en PLAN-1.5 «Dónde va»):** `asistente` v12
 desplegada (punto 2), revocar Apple (punto 3: `banco` v13 DESPLEGADO y secretos `APPLE_SIGNIN_KEY`/`APPLE_SIGNIN_KEY_ID` puestos;
 `prueba-apple` dice que Apple acepta la llave; la app que manda el código va en el build 79), privacidad, guía y textos de la tienda (punto 4, sin capturas), «Saldo de
-ahora» descartado para la 1.5 (punto 5). **Por decidir:** cómo prueba Apple el banco (modo de revisión con el sandbox o
-vídeo).
+ahora» descartado para la 1.5 (punto 5). **Decidido:** Apple prueba el banco con un banco falso (código de prueba, arriba).
 
 **Siguiente, en este orden salvo que el usuario diga otra cosa:**
 1. **Lo que traiga de probar el 79 con su banco** (el 79 ya no se cuelga en «Por revisar»): en una conciliación de su cuenta conectada saldrá «Falta tu permiso»,

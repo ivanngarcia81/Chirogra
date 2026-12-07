@@ -203,12 +203,20 @@ struct FrozenSchemaTests {
         "EstimatedTaxPayment": "91Xnedr1qxTFf3EAyf6JUE5uQ7xJXqnTzi9FLGFnmEU=",
     ]
 
+    /// Los tres modelos que añade el esquema 7 (1.5, builds 75 a 79 en TestFlight, desplegado a Producción en CloudKit el
+    /// 6-dic); los demás son los del 6. Calculados el 6-dic en `version-1.5`, antes de pasar al esquema 8.
+    static let hashesV7Added: [String: String] = [
+        "BankConnection": "cpjXR3OSEhKvIZ3FJT5F58rucUvN3zlzVu+DyJGyI8M=",
+        "BankFeed": "uI0uVIK+iX7nQtfnleyOD3ki6sMuf0w4eWb+5fMfAL4=",
+        "BankStatementDocument": "pzuZbZufCe2AJkt+2EnvBl5JR76PX5IFLTE6ZVG8zmY=",
+    ]
+
     static func hashes(_ models: [any PersistentModel.Type]) throws -> [String: String] {
         let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: models))
         return model.entityVersionHashesByName.mapValues { $0.base64EncodedString() }
     }
 
-    @Test("Los esquemas 1, 2, 3, 4, 5 y 6 tienen los mismos hashes que en las versiones publicadas")
+    @Test("Los esquemas 1, 2, 3, 4, 5, 6 y 7 tienen los mismos hashes que en las versiones publicadas")
     func frozenHashes() throws {
         #expect(try Self.hashes(SchemaV1.models) == Self.hashesV1)
         #expect(try Self.hashes(SchemaV2.models) == Self.hashesV2)
@@ -216,6 +224,8 @@ struct FrozenSchemaTests {
         #expect(try Self.hashes(SchemaV4.models) == Self.hashesV4)
         #expect(try Self.hashes(SchemaV5.models) == Self.hashesV5)
         #expect(try Self.hashes(SchemaV6.models) == Self.hashesV5.merging(Self.hashesV6Added) { old, _ in old })
+        let v7 = try Self.hashes(SchemaV7.models)
+        #expect(v7 == Self.hashesV5.merging(Self.hashesV6Added) { old, _ in old }.merging(Self.hashesV7Added) { old, _ in old })
     }
 
     @Test("El esquema 4 cambia las entidades (si no, SwiftData no sabría que hay que migrar)")
@@ -248,5 +258,13 @@ struct FrozenSchemaTests {
         let v7 = try Self.hashes(SchemaV7.models)
         #expect(Set(v7.keys).subtracting(v6.keys) == ["BankConnection", "BankFeed", "BankStatementDocument"])
         for (entity, hash) in v6 { #expect(v7[entity] == hash, "\(entity)") }
+    }
+
+    @Test("El esquema 8 solo cambia los movimientos del banco (el logo y la categoría del comercio)")
+    func schema8OnlyChangesBankTransactions() throws {
+        let v7 = try Self.hashes(SchemaV7.models)
+        let v8 = try Self.hashes(SchemaV8.models)
+        #expect(Set(v8.keys) == Set(v7.keys))
+        #expect(Set(v7.keys.filter { v7[$0] != v8[$0] }) == ["BankTransaction"])
     }
 }

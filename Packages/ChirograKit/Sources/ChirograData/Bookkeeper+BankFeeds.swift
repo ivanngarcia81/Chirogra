@@ -218,6 +218,8 @@ extension Bookkeeper {
                 bank.details = line.details
                 bank.payee = line.payee
                 bank.memo = line.memo
+                bank.merchantLogoURL = line.merchantLogoURL
+                bank.merchantCategory = line.merchantCategory
                 summary.updated += 1
             }
         }

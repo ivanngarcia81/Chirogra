@@ -23,9 +23,12 @@ public struct BankStatementLine: Hashable, Sendable {
     public var checkNumber: String
     /// Identificador del banco (OFX `FITID`, columna de referencia del CSV) o, si no hay, `stableID`.
     public var externalID: String
+    /// Solo de Plaid: el logo del comercio (dirección `https`) y su categoría (`FOOD_AND_DRINK`…). Vacíos en un archivo.
+    public var merchantLogoURL: String
+    public var merchantCategory: String
 
     public init(date: Date, amount: Int64, details: String, payee: String = "", memo: String = "", checkNumber: String = "",
-                externalID: String = "") {
+                externalID: String = "", merchantLogoURL: String = "", merchantCategory: String = "") {
         self.date = date
         self.amount = amount
         self.details = details
@@ -33,6 +36,8 @@ public struct BankStatementLine: Hashable, Sendable {
         self.memo = memo
         self.checkNumber = checkNumber
         self.externalID = externalID
+        self.merchantLogoURL = merchantLogoURL
+        self.merchantCategory = merchantCategory
     }
 
     /// Identificador estable para un movimiento sin id del banco: fecha, importe, descripción normalizada y el número

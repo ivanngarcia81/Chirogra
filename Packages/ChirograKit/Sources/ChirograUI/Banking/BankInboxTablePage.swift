@@ -60,7 +60,15 @@ struct BankInboxTablePage: View {
             inspectorPlaceholder: String(localized: "Selecciona un movimiento para revisarlo.")
         ) {
             TableColumn("Fecha", value: \.order) { MacCellText(text: $0.transaction.date.dayMonth) }.width(min: 46, ideal: 52, max: 90)
-            TableColumn("Descripción", value: \.title) { Text($0.title).lineLimit(1) }.width(min: 110, ideal: 150)
+            // 1.5 (canvas `MacRevisar`): el logo de 16 pt, el nombre y, en gris, el texto del banco.
+            TableColumn("Descripción", value: \.title) { row in
+                HStack(spacing: 8) {
+                    MerchantPlate(transaction: row.transaction, size: 16)
+                    Text(row.title).lineLimit(1).layoutPriority(1)
+                    if let raw = row.transaction.bankText { MacCellText(text: raw).font(.subheadline).lineLimit(1) }
+                }
+            }
+            .width(min: 140, ideal: 220)
             TableColumn("Origen", value: \.origin) { row in
                 HStack(spacing: 6) {
                     if let bank = row.bank {
@@ -247,17 +255,32 @@ nonisolated struct BankInboxRow: Identifiable {
     }
 }
 
-/// Inspector del movimiento: importe, descripción, sugerencia y detalles del banco.
+/// Inspector del movimiento (1.5, canvas `MacRevisar`): fecha y cuenta, el logo junto al nombre, el importe, el texto
+/// del banco y de dónde llegó; la sugerencia, cómo lo marca el banco y los detalles.
 private struct BankInboxInspector: View {
     let row: BankInboxRow
 
     var body: some View {
         let transaction = row.transaction
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: "\(transaction.date.shortDate) · \(row.accountFullName)").font(.subheadline).foregroundStyle(Palette.ink2)
+            HStack(spacing: 10) {
+                MerchantPlate(transaction: transaction)
+                Text(transaction.shownTitle).font(.title3.weight(.bold)).foregroundStyle(Palette.ink).lineLimit(2)
+            }
+            .padding(.top, 6)
             Text(verbatim: transaction.signedAmount).font(.amount(24)).foregroundStyle(transaction.amountColor)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(transaction.shownTitle).font(.body).foregroundStyle(Palette.ink)
-            Text(verbatim: "\(row.accountFullName) · \(transaction.date.shortDate)").font(.subheadline).foregroundStyle(Palette.ink2)
+                .padding(.top, 4)
+            if let raw = transaction.bankText {
+                Text(raw).font(.subheadline.monospaced()).foregroundStyle(Palette.ink2)
+            }
+            HStack(spacing: 5) {
+                Image(systemName: transaction.source == .plaid ? "link" : "doc").fontWeight(.semibold).accessibilityHidden(true)
+                Text(transaction.originText(bank: row.bank?.institutionName))
+            }
+            .font(.subheadline).foregroundStyle(Palette.ink2)
+            .padding(.top, 2)
         }
         .accessibilityElement(children: .combine)
         if transaction.isPending {
@@ -268,6 +291,9 @@ private struct BankInboxInspector: View {
                         Text(row.suggestion.title).foregroundStyle(row.suggestion.textColor).fontWeight(.semibold)
                     }
                     Text(row.suggestion.reason).font(.subheadline).foregroundStyle(Palette.ink2)
+                    if let plaid = transaction.plaidCategoryTitle {
+                        Text("El banco lo marca como «\(plaid)».").font(.subheadline).foregroundStyle(Palette.ink2).padding(.top, 2)
+                    }
                 }
                 .padding(.vertical, 4)
             }
@@ -280,7 +306,7 @@ private struct BankInboxInspector: View {
             }
             if !transaction.memo.isEmpty { MacInspectorRow(String(localized: "Nota"), value: transaction.memo) }
             if !transaction.checkNumber.isEmpty { MacInspectorRow(String(localized: "Cheque"), value: transaction.checkNumber) }
-            MacInspectorRow(String(localized: "Origen"), value: transaction.source == .ofx ? "OFX" : "CSV")
+            MacInspectorRow(String(localized: "Origen"), value: row.origin)
             MacInspectorRow(String(localized: "Importado"), value: transaction.importedAt.shortDate)
         }
         MacInspectorSection(title: String(localized: "Estado")) {

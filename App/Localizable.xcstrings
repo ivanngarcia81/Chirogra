@@ -4290,6 +4290,7 @@
       }
     },
     "Aceptar: %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9068,6 +9069,26 @@
         }
       }
     },
+    "Comida y bebida" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Food and drink"
+          }
+        }
+      }
+    },
+    "Comisiones del banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bank fees"
+          }
+        }
+      }
+    },
     "Como empresa nueva, se añade junto a las que ya tienes. Las demás empresas no se tocan." : {
       "localizations" : {
         "en" : {
@@ -11248,6 +11269,16 @@
         }
       }
     },
+    "Del banco, sin logo ni categoría" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the bank, no logo or category"
+          }
+        }
+      }
+    },
     "Del contador" : {
       "localizations" : {
         "en" : {
@@ -12067,6 +12098,16 @@
         }
       }
     },
+    "El banco lo marca como «%@»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bank labels it “%@.”"
+          }
+        }
+      }
+    },
     "El banco no responde ahora" : {
       "localizations" : {
         "en" : {
@@ -12333,6 +12374,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the Balance Manually"
+          }
+        }
+      }
+    },
+    "Escrito a mano" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entered by hand"
           }
         }
       }
@@ -17590,6 +17641,26 @@
         }
       }
     },
+    "Importado de un archivo CSV" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from a CSV file"
+          }
+        }
+      }
+    },
+    "Importado de un archivo OFX" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from an OFX file"
+          }
+        }
+      }
+    },
     "IMPORTE" : {
       "localizations" : {
         "en" : {
@@ -19479,6 +19550,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 transaction from %@ arrived in “To Review”."
+          }
+        }
+      }
+    },
+    "Llegó de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
           }
         }
       }
@@ -24247,6 +24328,16 @@
         }
       }
     },
+    "Pagos de préstamos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loan payments"
+          }
+        }
+      }
+    },
     "Pagos del año" : {
       "localizations" : {
         "en" : {
@@ -27604,6 +27695,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "Renta y servicios públicos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rent and utilities"
           }
         }
       }
@@ -32040,6 +32141,16 @@
         }
       }
     },
+    "Tiendas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shopping"
+          }
+        }
+      }
+    },
     "Tiene créditos aplicados: usa una nota de crédito." : {
       "localizations" : {
         "en" : {
@@ -32896,6 +33007,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transfer · %@"
+          }
+        }
+      }
+    },
+    "Transferencias" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfers"
+          }
+        }
+      }
+    },
+    "Transporte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transportation"
           }
         }
       }
@@ -34885,6 +35016,16 @@
         }
       }
     },
+    "Ver los %lld movimientos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See all %lld transactions"
+          }
+        }
+      }
+    },
     "Ver pagadas" : {
       "localizations" : {
         "en" : {
@@ -35011,6 +35152,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You’re seeing the latest that arrived"
+          }
+        }
+      }
+    },
+    "Viajes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel"
           }
         }
       }
@@ -36941,6 +37092,7 @@
       }
     },
     "✓ acepta lo que propone la app. Toca un movimiento para elegir otra categoría, emparejarlo o excluirlo." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

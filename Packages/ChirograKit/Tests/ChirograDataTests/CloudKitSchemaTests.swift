@@ -7,8 +7,8 @@ import Testing
 struct CloudKitSchemaTests {
     @Test("El modelo de Core Data del esquema actual cumple las reglas de CloudKit")
     func modelFollowsCloudKitRules() throws {
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV7.models))
-        #expect(model.entities.count == SchemaV7.models.count)
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
+        #expect(model.entities.count == SchemaV8.models.count)
         for entity in model.entities {
             for relationship in entity.relationshipsByName.values {
                 #expect(relationship.inverseRelationship != nil, "\(entity.name ?? "").\(relationship.name) sin inversa")
@@ -34,7 +34,7 @@ struct CloudKitSchemaTests {
                                      "description", "debugDescription", "hash", "superclass", "className", "objectID", "entity",
                                      "managedObjectContext", "isFault", "isDeleted", "isInserted", "isUpdated", "hasChanges",
                                      "changedValues", "faultingState", "hasPersistentChangedValues", "self", "zone"]
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV7.models))
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
         for entity in model.entities {
             for name in entity.propertiesByName.keys {
                 #expect(!reserved.contains(name), "\(entity.name ?? "").\(name) choca con un campo reservado de CloudKit")
@@ -46,7 +46,7 @@ struct CloudKitSchemaTests {
     /// used with CloudKit»): `subjectEntity` es una propiedad nueva y el valor lo copia la migración a medida.
     @Test("El historial guarda la entidad en subjectEntity, sin renombrar ninguna propiedad")
     func auditEventSubject() throws {
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV7.models))
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
         let audit = try #require(model.entitiesByName["AuditEvent"])
         #expect(audit.attributesByName["subjectEntity"] != nil)
         #expect(audit.attributesByName["entityName"] == nil)
@@ -123,5 +123,22 @@ struct CloudKitSchemaTests {
         let added = Set(new.entities.compactMap(\.name)).subtracting(old.entities.compactMap(\.name))
         #expect(added == ["BankConnection", "BankFeed", "BankStatementDocument"])
         for name in added { #expect(try #require(new.entitiesByName[name]).relationshipsByName.isEmpty, "\(name)") }
+    }
+
+    @Test("El esquema 8 solo añade: dos propiedades de texto con valor por defecto en los movimientos del banco")
+    func schema8OnlyAdds() throws {
+        let (old, new) = try Self.expectOnlyAdds(from: SchemaV7.models, to: SchemaV8.models)
+        #expect(Set(new.entities.compactMap(\.name)) == Set(old.entities.compactMap(\.name)))
+        var added: [String] = []
+        for entity in new.entities {
+            let name = try #require(entity.name)
+            let before = try #require(old.entitiesByName[name])
+            for property in entity.propertiesByName.keys where before.propertiesByName[property] == nil {
+                added.append("\(name).\(property)")
+                let attribute = try #require(entity.attributesByName[property])
+                #expect(attribute.attributeType == .stringAttributeType && attribute.defaultValue as? String == "", "\(name).\(property)")
+            }
+        }
+        #expect(Set(added) == ["BankTransaction.merchantLogoURL", "BankTransaction.merchantCategory"])
     }
 }

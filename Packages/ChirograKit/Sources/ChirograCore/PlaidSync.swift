@@ -128,14 +128,20 @@ public struct PlaidTransaction: Decodable, Sendable, Equatable {
     /// Comercio («Uber»), si Plaid lo reconoce.
     public var merchant: String
     public var checkNumber: String
+    /// Dirección del logo del comercio (PNG de 100×100 de Plaid), si lo hay. Opcional: el servidor de antes no lo manda.
+    public var logoURL: String?
+    /// Categoría de Plaid (`FOOD_AND_DRINK`, `TRANSFER_OUT`…), si la hay. Opcional, como el logo.
+    public var category: String?
 
     enum CodingKeys: String, CodingKey {
         case id, accountID = "cuenta", date = "fecha", amount = "monto", currency = "moneda", name = "nombre"
-        case originalDescription = "original", merchant = "comercio", checkNumber = "cheque"
+        case originalDescription = "original", merchant = "comercio", checkNumber = "cheque", logoURL = "logo"
+        case category = "categoria"
     }
 
     public init(id: String, accountID: String, date: String, amount: Int64, currency: String = "USD", name: String,
-                originalDescription: String = "", merchant: String = "", checkNumber: String = "") {
+                originalDescription: String = "", merchant: String = "", checkNumber: String = "", logoURL: String? = nil,
+                category: String? = nil) {
         self.id = id
         self.accountID = accountID
         self.date = date
@@ -145,6 +151,8 @@ public struct PlaidTransaction: Decodable, Sendable, Equatable {
         self.originalDescription = originalDescription
         self.merchant = merchant
         self.checkNumber = checkNumber
+        self.logoURL = logoURL
+        self.category = category
     }
 
     /// El día, al inicio del día en `calendar` (como los extractos importados a mano).
@@ -154,14 +162,17 @@ public struct PlaidTransaction: Decodable, Sendable, Equatable {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    /// El movimiento normalizado: la descripción de Plaid, el comercio como beneficiario, la del banco en la nota y el
-    /// id de Plaid como `externalID` (con él no se importa dos veces).
+    /// El movimiento normalizado: la descripción de Plaid, el comercio como beneficiario, la del banco en la nota, el
+    /// logo y la categoría del comercio, y el id de Plaid como `externalID` (con él no se importa dos veces). Del logo
+    /// solo vale una dirección `https`.
     public func statementLine(calendar: Calendar) -> BankStatementLine? {
         guard let day = day(in: calendar) else { return nil }
         let details = name.isEmpty ? originalDescription : name
         let memo = originalDescription == details ? "" : originalDescription
+        let logo = logoURL.flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" && $0.host != nil ? $0.absoluteString : nil }
         return BankStatementLine(date: day, amount: amount, details: details, payee: merchant, memo: memo,
-                                 checkNumber: checkNumber, externalID: id)
+                                 checkNumber: checkNumber, externalID: id, merchantLogoURL: logo ?? "",
+                                 merchantCategory: String((category ?? "").prefix(60)))
     }
 }
 

@@ -302,9 +302,6 @@ extension Bill {
 }
 
 extension BankTransaction {
-    /// Descripción para la lista: la del banco o, si una regla o el usuario puso un beneficiario, ese.
-    var shownTitle: String { details.isEmpty ? payee : details }
-
     /// «+$2,250.00» / «−$18.40».
     var signedAmount: String {
         amount > 0 ? "+\(amount.money)" : "−\((-amount).money)"

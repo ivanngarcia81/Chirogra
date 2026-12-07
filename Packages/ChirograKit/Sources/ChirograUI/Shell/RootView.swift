@@ -192,6 +192,7 @@ public struct ChirograRootView: View {
                         if QALaunch.loadsSample && !Self.qaLoadedSample {
                             Self.qaLoadedSample = true
                             try? SampleData.populate(modelContext, locale: .app)
+                            QABanking.addSampleLogos(modelContext)
                         }
                     }
                     #endif
