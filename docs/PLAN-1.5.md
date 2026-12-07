@@ -3,7 +3,13 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
-## Dónde va (7-dic, mañana): `banco` v17 DESPLEGADO, tarjeta «Por revisar» del canvas; build 80 con logos y código de prueba
+## Dónde va (7-dic, mañana): BUILD 80 (1.5.0) SUBIDO a TestFlight, iOS y Mac; `banco` v17 DESPLEGADO
+
+`version-1.5` en `2aac6cf` (+ docs), SIN EMPUJAR: `a316336` (código de prueba para la revisión de Apple), `56019f9`
+(logos, esquema 8 y la tarjeta de Banca), `2aac6cf` (build 80). Verificación completa bien antes de commitear. Subido
+desde una copia limpia (`git clone`) con `xcodebuild archive` + `-exportArchive` (iOS y Mac, «Upload succeeded»).
+Para que Apple pruebe el banco falta lo suyo: el secreto `REVISION_CODIGO` en Supabase y el mismo código en las notas
+de App Store Connect (APP-STORE.md, punto 5).
 
 El usuario dijo «Hacer las 3» (7-dic): desplegar el servidor, la tarjeta de Banca como su canvas y commitear y subir el
 build 80.

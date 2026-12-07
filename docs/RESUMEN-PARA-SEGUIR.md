@@ -26,7 +26,13 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
   Ya conectó su banco real.
 - **1.4.0 aprobada** (lo dijo el 6-dic). Está apuntada en APP-STORE.md y `main` = `version-1.4` en `c13d96a`.
 
-**Logos de los comercios (6-dic, noche, 4; 7-dic: hechos y commiteados para el build 80):** él los quiere en la 1.5.
+**BUILD 80 SUBIDO (7-dic, mañana, iOS y Mac; `version-1.5` en `2aac6cf` + docs, SIN EMPUJAR):** los logos de los
+comercios (esquema 8, ya en Producción de CloudKit; `banco` v17 desplegado), la tarjeta «Por revisar» de Banca como su
+canvas y el código de prueba para la revisión de Apple. Commits `a316336` (revisión de Apple), `56019f9` (logos y
+tarjeta) y `2aac6cf` (número de build). Subido con `xcodebuild -exportArchive` desde una copia limpia, como el 79 (el
+aviso de LinkKit sin dSYM sale igual que en el 79).
+
+**Logos de los comercios (6-dic, noche, 4; 7-dic: en el build 80):** él los quiere en la 1.5.
 Esquema 8 (`merchantLogoURL`, `merchantCategory` en `BankTransaction`, DATOS-V8.md) DESPLEGADO A PRODUCCIÓN de
 CloudKit por él el 7-dic; `banco` v17 (manda `logo` y `categoria`) DESPLEGADO el 7-dic con su permiso («Hacer las
 3»). Interfaz según su canvas (página 6) en `MerchantLogo.swift`, y la tarjeta «Por revisar» de Banca como su canvas
@@ -50,7 +56,7 @@ desplegada (punto 2), revocar Apple (punto 3: `banco` v13 DESPLEGADO y secretos 
 ahora» descartado para la 1.5 (punto 5). **Decidido:** Apple prueba el banco con un banco falso (código de prueba, arriba).
 
 **Siguiente, en este orden salvo que el usuario diga otra cosa:**
-1. **Lo que traiga de probar el 79 con su banco** (el 79 ya no se cuelga en «Por revisar»): en una conciliación de su cuenta conectada saldrá «Falta tu permiso»,
+1. **Lo que traiga de probar el 80 con su banco** (el 80 trae los logos en lo que llegue nuevo; el 79 ya no se colgaba en «Por revisar»): en una conciliación de su cuenta conectada saldrá «Falta tu permiso»,
    porque su banco se conectó antes de los extractos. Primero «Dar permiso para extractos» (Plaid en modo actualizar con
    `products: ["statements"]`), después «Bajar el extracto de [mes]». En Producción no se pudo comprobar que Plaid acepte
    los extractos. Si algo falla, mirar:
@@ -284,6 +290,8 @@ acumule: está en `git show 1fe35ff:docs/RESUMEN-PARA-SEGUIR.md` y en los mensaj
 | 76 | `cd8feb3` | 1.5.0: «Conectar mi banco al terminar» en el alta (saldo inicial desde el banco), los 290 textos de la 1.5 en inglés, `banco_apagado` como fallo del servidor. |
 | 77 | `7af4123` | 1.5.0: la forma propia del Mac (inspector de la cuenta, «Origen» en Por revisar, tabla de Bancos conectados, hojas de conectar, Ajustes › Cuenta de Chirogra). |
 | 78 | `2ac00fc` | 1.5.0: **extractos** al conciliar (bajar del banco o adjuntar el PDF; paquete del contador; servidor `banco` v11) y «Hoy» en la conciliación; en el Mac, «Elige las cuentas» en tabla y los planes en fila. |
+| 79 | `38d6a57` | 1.5.0: «Por revisar» ya no se cuelga con cientos de movimientos del banco (`BankMatchIndex`); borrar la cuenta revoca Iniciar sesión con Apple. |
+| 80 | `2aac6cf` | 1.5.0: **logos de los comercios** (esquema 8; `banco` v17), la tarjeta «Por revisar» de Banca con 4 y «Ver los N», y el código de prueba para la revisión de Apple. |
 
 ## Último chat (6-dic, de la madrugada a la noche): builds 75 a 78 de la 1.5
 
