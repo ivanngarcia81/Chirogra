@@ -452,6 +452,8 @@ enum BankText {
         case .notFound: String(localized: "Este banco ya no está conectado.")
         case .disabled: String(localized: "La conexión con bancos de Chirogra no está disponible ahora. Inténtalo más tarde.")
         case .plaid: String(localized: "El banco no respondió. Inténtalo más tarde.")
+        case .reviewCode: String(localized: "Ese código de prueba no vale. Revísalo o sigue sin él.")
+        case .reviewHasBanks: String(localized: "El código de prueba es para una cuenta sin bancos conectados.")
         case .turnExpired, .server, nil: String(localized: "No se pudo hablar con el servidor de Chirogra.")
         }
     }

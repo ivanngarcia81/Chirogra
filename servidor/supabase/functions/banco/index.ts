@@ -22,6 +22,7 @@
 //   cuentas-vistas { conexion }                    → { ok }   (quita el aviso de cuentas nuevas sin volver a traer)
 //   prueba-aviso { conexion, codigo }              → { ok }   (solo pruebas, sandbox: Plaid manda ese webhook)
 //   prueba-apple                                   → { llave, apple? } (solo pruebas: ¿Apple acepta la llave?)
+//   revision     { codigo }                        → { ok }   (revisión de Apple: esta cuenta pasa a bancos de prueba)
 //   aparato      { token, apns, plataforma, idioma } → { ok }   (para las notificaciones push)
 //   quitar-aparato { token }                       → { ok }
 // `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas); con
@@ -46,7 +47,7 @@ import {
   plaidPDF,
   quitarItem,
 } from "./plaid.ts";
-import { type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
+import { iguales, type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
 import { avisar, avisoPideEntrar } from "./avisos.ts";
 import { comprobarLlave, revocarApple } from "./apple-id.ts";
 import { estadoDeLaSuscripcion, tiendaEncendida } from "./tienda.ts";
@@ -713,6 +714,36 @@ async function barrido() {
 }
 
 // ===========================================================================
+// Revisión de Apple: bancos de prueba para la cuenta del revisor
+// ===========================================================================
+
+/// En Producción de Plaid no hay bancos de prueba. El revisor de Apple escribe en «Conecta tu banco» el código de las
+/// notas para Apple (secreto REVISION_CODIGO) y su cuenta pasa al sandbox de Plaid: First Platypus Bank,
+/// `user_good` / `pass_good`. Le sigue pidiendo el plan con banco, como a cualquiera. Las demás cuentas no cambian.
+async function enRevision(quien: Quien): Promise<Quien> {
+  if (quien.prueba || !UUID.test(quien.usuario)) return quien;
+  const [r] = await sql`select 1 as si from banco.revisores where usuario = ${quien.usuario}`;
+  return r ? { ...quien, ambiente: "sandbox" } : quien;
+}
+
+async function revision(quien: Quien, cuerpo: Cuerpo) {
+  if (quien.prueba) throw new Fallo("solo_cuentas", "las pruebas ya van con bancos de prueba", 403);
+  const esperado = (Deno.env.get("REVISION_CODIGO") ?? "").trim().toLowerCase();
+  const dado = texto(cuerpo.codigo, 100).toLowerCase();
+  if (!esperado) console.error("revision sin REVISION_CODIGO");
+  if (!esperado || !dado || !iguales(dado, esperado)) throw new Fallo("codigo", "ese código de prueba no vale", 403);
+  if (quien.ambiente === "sandbox") return json({ ok: true });
+  // Con bancos de verdad conectados dejarían de verse (y Plaid los seguiría cobrando): solo para una cuenta sin ellos.
+  const [{ n }] = await sql`
+    select count(*)::int as n from banco.conexiones
+     where usuario = ${quien.usuario} and ambiente = 'production' and estado <> 'desconectada'`;
+  if (n > 0) throw new Fallo("con_bancos", "esta cuenta ya tiene bancos de verdad conectados", 409);
+  await sql`insert into banco.revisores (usuario) values (${quien.usuario}) on conflict do nothing`;
+  console.log("revision: una cuenta pasa a bancos de prueba");
+  return json({ ok: true });
+}
+
+// ===========================================================================
 // Desconectar y borrar la cuenta
 // ===========================================================================
 
@@ -751,6 +782,7 @@ async function borrarCuenta(quien: Quien, cuerpo: Cuerpo) {
   await sql`delete from banco.enlaces where usuario = ${quien.usuario}`;
   await sql`delete from banco.aparatos where usuario = ${quien.usuario}`;
   await sql`delete from banco.planes where usuario = ${quien.usuario}`;
+  await sql`delete from banco.revisores where usuario = ${quien.usuario}`;
   if (UUID.test(quien.usuario) && quien.usuario !== USUARIO_DE_PRUEBA) {
     const servicio = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const r = await fetch(`https://nybetiuxfzkbfoijssfo.supabase.co/auth/v1/admin/users/${quien.usuario}`, {
@@ -804,7 +836,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const quien = await quienLlama(req);
+    const quien = await enRevision(await quienLlama(req));
     switch (cuerpo.accion) {
       case "conexiones":
         return await conexiones(quien);
@@ -814,6 +846,8 @@ Deno.serve(async (req) => {
         return await cuentasVistas(quien, cuerpo);
       case "prueba-aviso":
         return await pruebaAviso(quien, cuerpo);
+      case "revision":
+        return await revision(quien, cuerpo);
       case "prueba-apple":
         if (!quien.prueba) throw new Fallo("solo_pruebas", "solo en las pruebas", 403);
         return json(await comprobarLlave());

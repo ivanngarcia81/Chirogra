@@ -24,8 +24,8 @@ export type Quien = {
   prueba: boolean;
 };
 
-/// Comparación en tiempo constante para el secreto de las pruebas.
-function iguales(a: string, b: string): boolean {
+/// Comparación en tiempo constante para el secreto de las pruebas (y el código de la revisión de Apple).
+export function iguales(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
   if (x.length !== y.length) return false;
   let d = 0;

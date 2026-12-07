@@ -518,7 +518,9 @@ Preparado el 6-dic (rama `version-1.5`). **Antes de enviar:**
 3. capturas con el banco (Banca con el estado del banco, «Elige las cuentas», la conciliación con «Hoy» y el extracto);
 4. mandar a revisión la suscripción **«Chirogra + Bank»** junto con la versión (la primera vez que se envía una
    suscripción tiene que ir con un build);
-5. **decidir cómo prueba Apple el banco** (abajo, en las notas): en Producción de Plaid no hay banco de prueba.
+5. **el código de prueba para Apple** (decidido el 6-dic: un banco falso de Plaid): poner el secreto `REVISION_CODIGO`
+   en Supabase (proyecto Chirogra › Edge Functions › Secrets; un código que no se adivine, p. ej. 8–10 letras) y
+   escribir ese mismo código en las notas de abajo **solo en App Store Connect** (no en el repo).
 
 **Promotional text (en)** (156 caracteres)
 New: connect your bank. Transactions arrive on their own in To Review, and you can download the month’s statement when you reconcile. Plus the AI assistant.
@@ -722,8 +724,13 @@ Chirogra 1.5 conecta tu banco.
 >   Plaid, deletes the server data and revokes Sign in with Apple; the books stay in the user's iCloud.
 > - Transactions pass through Chirogra's server to the device and are saved in the user's books; the server doesn't
 >   store them.
-> - [PENDIENTE DE DECIDIR: cómo prueba el revisor el banco. Plaid de Producción no tiene banco de prueba: o un modo de
->   revisión con el banco falso de Plaid (sandbox), o un vídeo de la conexión adjunto aquí.]
+> - To test the bank connection, please use Plaid's test bank (Plaid's live environment has no test banks):
+>   1. Banking › Connect Bank. On the "Connect your bank" screen, tap "Have a test code?" and enter: [CÓDIGO]
+>   2. Tap Continue. Subscribe to "Chirogra + Bank" (sandbox) and Sign in with Apple when asked.
+>   3. In the Plaid window, choose "First Platypus Bank" and sign in with username user_good and password pass_good
+>      (if Plaid asks for a verification code, enter 1234).
+>   4. Choose the accounts and tap Continue: the test transactions arrive in Banking › To Review.
+>   The test code only switches the reviewer's account to Plaid's test banks; everyone else connects their real bank.
 >
 > The assistant (since 1.4): the round bubble with three blocks at the bottom right (⌘K on Mac). iCloud sync is
 > optional. Books stay on the device and in the user's private iCloud database.

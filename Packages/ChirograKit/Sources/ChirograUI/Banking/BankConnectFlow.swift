@@ -58,6 +58,10 @@ struct BankConnectFlow: View {
     @State private var lastLinkToken: String?
     /// Cuentas del banco que ya había antes de «Elegir otras cuentas»: las demás son las nuevas.
     @State private var feedsBefore: Set<UUID> = []
+    /// Revisión de Apple: el código de prueba de las notas para el revisor. Se manda al servidor justo antes de abrir
+    /// Plaid (hace falta la sesión de Apple): desde entonces esa cuenta conecta bancos de prueba.
+    @State private var reviewCode: String?
+    @State private var reviewCodeError: String?
 
     init(reconnect: BankConnection? = nil, signInOnly: Bool = false, newAccountsFor: BankConnection? = nil,
          statementsFor: BankConnection? = nil, onManageBanks: (() -> Void)? = nil) {
@@ -172,7 +176,9 @@ struct BankConnectFlow: View {
         case .opening:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.background)
         case .explain:
-            BankExplainStep(working: working) { Task { await advance(fromExplain: true) } }
+            BankExplainStep(working: working, reviewCode: $reviewCode, reviewCodeError: $reviewCodeError) {
+                Task { await advance(fromExplain: true) }
+            }
         case .plans:
             BankPlansView(origin: .connect) { Task { await advance(fromExplain: true) } }
         case .apple:
@@ -249,6 +255,18 @@ struct BankConnectFlow: View {
             feedsBefore = Set(((try? Bookkeeper(context: modelContext).bankFeeds(of: newAccountsFor)) ?? []).map(\.id))
         }
         do {
+            if let code = reviewCode, reconnect == nil {
+                do {
+                    try await BankServer.useReviewCode(code)
+                    reviewCode = nil
+                } catch let error as BankServerError where error == .reviewCode || error == .reviewHasBanks {
+                    // De vuelta a «Conecta tu banco», con el aviso debajo del código, para corregirlo o seguir sin él.
+                    reviewCode = nil
+                    reviewCodeError = BankText.message(for: error)
+                    withAnimation { step = .explain }
+                    return
+                }
+            }
             #if DEBUG
             // `-qa.bancoSinVentana 1`: el banco de prueba de Plaid sin su ventana (en el simulador no se puede escribir en ella).
             if reconnect == nil, BankServer.testSecret != nil, UserDefaults.standard.bool(forKey: "qa.bancoSinVentana") {
@@ -572,7 +590,11 @@ struct BankIndeterminateBar: View {
 
 private struct BankExplainStep: View {
     let working: Bool
+    @Binding var reviewCode: String?
+    @Binding var reviewCodeError: String?
     let onContinue: () -> Void
+    @State private var askingCode = false
+    @State private var typedCode = ""
 
     var body: some View {
         ScrollView {
@@ -618,6 +640,7 @@ private struct BankExplainStep: View {
                         .font(.footnote).tint(Palette.brand)
                         .padding(.horizontal, 32).padding(.top, 10)
                 }
+                reviewCodeLink
             }
             .padding(.bottom, 20)
         }
@@ -627,6 +650,46 @@ private struct BankExplainStep: View {
             BankSheetFooter(note: String(localized: "Al continuar se abre la ventana de Plaid para elegir tu banco."),
                             title: String(localized: "Continuar"), working: working, action: onContinue)
         }
+        .alert("Código de prueba", isPresented: $askingCode) {
+            TextField("Código", text: $typedCode)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+            Button("Cancelar", role: .cancel) {}
+            Button("Usar") {
+                let code = typedCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                reviewCode = code.isEmpty ? nil : code
+                reviewCodeError = nil
+            }
+        } message: {
+            Text("Con él conectas un banco de prueba de Plaid, no el tuyo.")
+        }
+    }
+
+    /// Revisión de Apple (decisión del usuario, 6-dic): el revisor escribe aquí el código de las notas para Apple y
+    /// conecta un banco de prueba de Plaid. Para todos los demás es solo un enlace discreto.
+    private var reviewCodeLink: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                typedCode = reviewCode ?? ""
+                askingCode = true
+            } label: {
+                if reviewCode != nil {
+                    Label("Código de prueba listo", systemImage: "checkmark")
+                } else {
+                    Text("¿Tienes un código de prueba?")
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.footnote)
+            .foregroundStyle(Palette.brand)
+            if let reviewCodeError {
+                Text(reviewCodeError).font(.footnote).foregroundStyle(Palette.negative)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 32).padding(.top, 8)
     }
 
     private func point(_ systemImage: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey, first: Bool = false) -> some View {

@@ -7286,6 +7286,26 @@
         }
       }
     },
+    "Código de prueba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test code"
+          }
+        }
+      }
+    },
+    "Código de prueba listo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test code ready"
+          }
+        }
+      }
+    },
     "Coincide con el cargo de esta tarjeta que sigue en «Por revisar»." : {
       "localizations" : {
         "en" : {
@@ -7392,6 +7412,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Check Again"
+          }
+        }
+      }
+    },
+    "Con él conectas un banco de prueba de Plaid, no el tuyo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With it, you connect a Plaid test bank, not your own."
           }
         }
       }
@@ -12097,6 +12127,16 @@
         }
       }
     },
+    "El código de prueba es para una cuenta sin bancos conectados." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test code is for an account with no connected banks."
+          }
+        }
+      }
+    },
     "El saldo y los movimientos llegan solos · con Chirogra + Bank" : {
       "localizations" : {
         "en" : {
@@ -12293,6 +12333,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter the Balance Manually"
+          }
+        }
+      }
+    },
+    "Ese código de prueba no vale. Revísalo o sigue sin él." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That test code isn’t valid. Check it or continue without it."
           }
         }
       }
@@ -31468,6 +31518,16 @@
         }
       }
     },
+    "¿Tienes un código de prueba?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Have a test code?"
+          }
+        }
+      }
+    },
     "TIN" : {
       "localizations" : {
         "en" : {
@@ -33712,6 +33772,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use the same Apple ID you connected the bank with. Your transactions already arrive through iCloud; this doesn’t change your books."
+          }
+        }
+      }
+    },
+    "Usar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use"
           }
         }
       }

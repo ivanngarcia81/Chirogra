@@ -27,6 +27,10 @@ enum BankServerError: Error, Equatable {
     case disabled
     /// Plaid devolvió un error (`INSTITUTION_DOWN`…).
     case plaid(String)
+    /// Revisión de Apple: el código de prueba no vale.
+    case reviewCode
+    /// Revisión de Apple: el código es para una cuenta sin bancos de verdad conectados.
+    case reviewHasBanks
     case server
 }
 
@@ -99,6 +103,12 @@ enum BankServer {
         if newAccounts { body["cuentas"] = true }
         if statements { body["extractos"] = true }
         return try await call("enlace", body, purchase: true, as: LinkToken.self)
+    }
+
+    /// Revisión de Apple: con el código de las notas para el revisor, esta cuenta conecta bancos de prueba de Plaid (el
+    /// sandbox) en vez de bancos de verdad. Las demás cuentas no cambian.
+    static func useReviewCode(_ code: String) async throws {
+        _ = try await raw("revision", ["codigo": code])
     }
 
     /// Vuelve a traer todo el historial de un banco (al traer una cuenta que antes no se traía o al poner «Traer desde»
@@ -298,6 +308,8 @@ enum BankServer {
         case "banco_apagado": throw BankServerError.disabled
         case "plaid": throw BankServerError.plaid(failure?.plaid ?? "")
         case "plaid_sin_conexion": throw BankServerError.plaid("")
+        case "codigo": throw BankServerError.reviewCode
+        case "con_bancos": throw BankServerError.reviewHasBanks
         default: throw BankServerError.server
         }
     }
