@@ -130,8 +130,10 @@ extension Bookkeeper {
                                   date: period.deadline, days: until, amount: owed, party: agency.name, reference: "", documentID: agency.id))
         }
 
-        notices += try budgetNotices(asOf: date, calendar: calendar, basis: basis)
-        notices += try estimatedTaxNotices(asOf: date, calendar: calendar, basis: basis)
+        // Una sola lectura del diario para los dos (y solo si alguno la pide).
+        let reading = LedgerReading(self, basis: basis)
+        notices += try budgetNotices(asOf: date, calendar: calendar, reading: reading)
+        notices += try estimatedTaxNotices(asOf: date, calendar: calendar, reading: reading)
 
         // Citas hechas sin facturar de los últimos 30 días (las de hoy, también).
         if let from = calendar.date(byAdding: .day, value: -Self.appointmentToInvoiceDays, to: today),
@@ -205,11 +207,11 @@ extension Bookkeeper {
 
     /// Categorías de gasto del mes de `date` por encima de lo presupuestado (el presupuesto del año fiscal que lo contiene;
     /// con varios, el primero de `budgets()`). Sin presupuesto, nada.
-    private func budgetNotices(asOf date: Date, calendar: Calendar, basis: AccountingBasis) throws -> [Notice] {
+    private func budgetNotices(asOf date: Date, calendar: Calendar, reading: LedgerReading) throws -> [Notice] {
         for budget in try budgets() {
             let months = try months(ofFiscalYear: budget.fiscalYear, calendar: calendar)
             guard let month = months.firstIndex(where: { $0.start <= date && date <= $0.end }) else { continue }
-            let report = try budgetVsActual(budget, grouping: .month, basis: basis, calendar: calendar)
+            let report = try budgetVsActual(budget, grouping: .month, calendar: calendar, reading: reading)
             let key = Self.dayKey(months[month].start, calendar).prefix(7)
             return report.expenses.compactMap { row in
                 guard month < row.budget.count, row.budget[month] > 0,
@@ -224,9 +226,9 @@ extension Bookkeeper {
 
     /// El pago estimado al IRS que toca, si vence en los próximos 15 días, queda algo por apartar y no está pagado. Solo
     /// con la tarjeta de impuestos estimados a la vista (por defecto, no en S-corp ni C-corp).
-    private func estimatedTaxNotices(asOf date: Date, calendar: Calendar, basis: AccountingBasis) throws -> [Notice] {
+    private func estimatedTaxNotices(asOf date: Date, calendar: Calendar, reading: LedgerReading) throws -> [Notice] {
         let shown = try estimatedTaxSetting()?.showsCard ?? ![.sCorp, .cCorp].contains(company()?.entityType ?? .soleProprietorship)
-        guard shown, let summary = try estimatedTaxSummary(today: date, basis: basis, calendar: calendar),
+        guard shown, let summary = try estimatedTaxSummary(today: date, calendar: calendar, reading: reading),
               (0...Self.estimatedTaxNoticeDays).contains(summary.daysLeft), !summary.focus.isPaid else { return [] }
         let owed = summary.focus.toSetAside - summary.focus.paid
         guard owed > 0 else { return [] }

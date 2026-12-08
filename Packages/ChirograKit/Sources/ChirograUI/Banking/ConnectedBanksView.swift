@@ -110,7 +110,7 @@ struct ConnectedBanksView: View {
         .sheet(isPresented: $showsPlans) {
             BankPlansSheet(origin: .settings) { showsPlans = false }
         }
-        .navigationDestination(item: $detail) { BankDetailView(connection: $0) }
+        .navigationDestination(item: $detail) { BankDetailView.page($0) }
         #if DEBUG
         .task { await QABankFeeds.run(context: modelContext) }
         // `-qa.bancoDetalle 1`: abre el detalle del primer banco.
@@ -143,7 +143,7 @@ struct ConnectedBanksView: View {
         let state = sync.liveState(of: connection)
         let access = sync.access(to: connection)
         Section {
-            NavigationLink { BankDetailView(connection: connection) } label: {
+            NavigationLink { BankDetailView.page(connection) } label: {
                 HStack(spacing: 12) {
                     BankLogo(connection: connection, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
@@ -391,6 +391,16 @@ struct BankDetailView: View {
         } catch {
             errorMessage = BankText.message(for: error)
         }
+    }
+}
+
+extension BankDetailView {
+    /// El detalle de un banco para abrirlo con `NavigationLink` o `navigationDestination`: creado una sola vez mientras
+    /// sea el mismo banco (`StablePage`). Creado a pelo, cada vez que la pantalla de detrás se rehacía se creaba de nuevo,
+    /// sus `@CompanyQuery` volvían a leer, la pila se actualizaba y lo volvía a crear: la app se quedaba colgada al 100 %
+    /// de CPU al tocar el banco en «Bancos conectados» (8-dic, build 81, en el iPhone de Iván).
+    static func page(_ connection: BankConnection) -> some View {
+        StablePage(key: connection.id) { BankDetailView(connection: connection) }.equatable()
     }
 }
 

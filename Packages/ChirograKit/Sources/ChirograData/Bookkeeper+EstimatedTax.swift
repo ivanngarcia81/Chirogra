@@ -83,6 +83,11 @@ extension Bookkeeper {
     /// La tarjeta y la pantalla de impuestos estimados a `today`. La ganancia sale del estado de resultados en `basis`.
     public func estimatedTaxSummary(today: Date = Date(), basis: AccountingBasis = .accrual,
                                     calendar: Calendar = .current) throws -> EstimatedTaxSummary? {
+        try estimatedTaxSummary(today: today, calendar: calendar, reading: LedgerReading(self, basis: basis))
+    }
+
+    /// Con `reading`, los trimestres comparten una sola lectura del diario (y los avisos, la de los presupuestos).
+    func estimatedTaxSummary(today: Date, calendar: Calendar, reading: LedgerReading) throws -> EstimatedTaxSummary? {
         let setting = try estimatedTaxSetting()
         let percent = setting?.percent ?? 25
         let payments = try estimatedTaxPayments()
@@ -94,7 +99,7 @@ extension Bookkeeper {
         let rows = try EstimatedTaxCalendar.periods(of: focus.year, calendar: calendar).map { period -> EstimatedTaxRow in
             let started = period.start <= today
             let profit = started
-                ? try incomeStatement(from: period.start, to: min(period.end.addingTimeInterval(-1), endOfToday), basis: basis).netIncome
+                ? try reading.incomeStatement(from: period.start, to: min(period.end.addingTimeInterval(-1), endOfToday)).netIncome
                 : 0
             let made = paid(period)
             return EstimatedTaxRow(period: period, profit: profit, toSetAside: EstimatedTaxCalendar.setAside(profit: profit, percent: percent),

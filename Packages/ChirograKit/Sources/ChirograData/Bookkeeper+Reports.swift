@@ -236,7 +236,7 @@ extension Bookkeeper {
     // MARK: Reportes con base
 
     public func incomeStatement(from: Date, to: Date, basis: AccountingBasis = .accrual) throws -> IncomeStatement {
-        ReportBuilder.incomeStatement(accounts: try ledgerAccounts(), lines: try ledgerLines(basis: basis), from: from, to: to)
+        try LedgerReading(self, basis: basis).incomeStatement(from: from, to: to)
     }
 
     public func balanceSheet(asOf date: Date, basis: AccountingBasis = .accrual, calendar: Calendar = .current) throws -> BalanceSheet {
@@ -413,5 +413,41 @@ struct CashBasisPending {
         let rest = parts.filter { $0.amount != 0 }.map { ($0.account, $0.amount) }
         parts = parts.map { ($0.account, 0) }
         return rest
+    }
+}
+
+/// Las cuentas y las líneas de los reportes en una base, leídas del diario **una sola vez** y solo cuando se piden.
+/// Para los cálculos que piden varios reportes seguidos: los cuatro trimestres de los impuestos estimados y los avisos
+/// (presupuesto excedido y pago al IRS). Antes cada reporte volvía a leer todo el diario (con 6.000 líneas, 0,1 s cada
+/// lectura en Debug: el resumen de impuestos estimados hacía cuatro). Vive lo que dura una llamada: no guarda nada entre
+/// una y otra, así que no puede quedar viejo.
+@MainActor
+final class LedgerReading {
+    private let books: Bookkeeper
+    let basis: AccountingBasis
+    private var readAccounts: [LedgerAccount]?
+    private var readLines: [LedgerLine]?
+
+    init(_ books: Bookkeeper, basis: AccountingBasis) {
+        self.books = books
+        self.basis = basis
+    }
+
+    func accounts() throws -> [LedgerAccount] {
+        if let readAccounts { return readAccounts }
+        let accounts = try books.ledgerAccounts()
+        readAccounts = accounts
+        return accounts
+    }
+
+    func lines() throws -> [LedgerLine] {
+        if let readLines { return readLines }
+        let lines = try books.ledgerLines(basis: basis)
+        readLines = lines
+        return lines
+    }
+
+    func incomeStatement(from: Date, to: Date) throws -> IncomeStatement {
+        ReportBuilder.incomeStatement(accounts: try accounts(), lines: try lines(), from: from, to: to)
     }
 }

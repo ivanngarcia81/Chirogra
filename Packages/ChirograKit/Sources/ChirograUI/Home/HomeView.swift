@@ -93,10 +93,25 @@ struct HomeView: View {
 
     // MARK: Datos
 
-    private var ledger: Ledger { Ledger(accounts: accounts, lines: journalLines) }
+    /// Lo caro de Inicio, una vez por evaluación de `body` (`HomeComputations`).
+    @State private var computed = HomeComputations()
+
+    private var ledger: Ledger {
+        if let ledger = computed.ledger { return ledger }
+        let ledger = Ledger(accounts: accounts, lines: journalLines)
+        computed.ledger = ledger
+        return ledger
+    }
     private var month: DateInterval { .month(containing: .now, offset: monthOffset) }
-    private var thisMonth: IncomeStatement { ledger.incomeStatement(month) }
-    private var lastMonth: IncomeStatement { ledger.incomeStatement(.month(containing: .now, offset: monthOffset - 1)) }
+    private var thisMonth: IncomeStatement { statement(month) }
+    private var lastMonth: IncomeStatement { statement(.month(containing: .now, offset: monthOffset - 1)) }
+
+    private func statement(_ interval: DateInterval) -> IncomeStatement {
+        if let statement = computed.statements[interval] { return statement }
+        let statement = ledger.incomeStatement(interval)
+        computed.statements[interval] = statement
+        return statement
+    }
     private var openInvoices: [Invoice] { invoices.filter { $0.isOpen && $0.balanceDue > 0 } }
     private var overdue: [Invoice] { openInvoices.filter { $0.daysOverdue() != nil } }
     private var overdueTotal: Int64 { overdue.reduce(0) { $0 + $1.balanceDue } }
@@ -123,7 +138,10 @@ struct HomeView: View {
     /// no depositados). Con solo el banco del alta es 1: antes la tarjeta decía «3 cuentas» contando también el ahorro
     /// y la tarjeta vacíos de la plantilla (recorrido «cliente nuevo», 5-nov).
     private var cashAccounts: [Account] {
-        let used = Set(journalLines.compactMap { $0.entry?.status == .posted ? $0.account?.id : nil })
+        // Las cuentas con alguna línea contabilizada: las del libro mayor (que ya solo tiene esas), sin volver a recorrer
+        // todas las líneas con su asiento.
+        let used = computed.usedAccountIDs ?? Set(ledger.lines.map(\.accountID))
+        computed.usedAccountIDs = used
         return ledger.moneyAccounts.filter { $0.subtype != .undepositedFunds && (used.contains($0.id) || ledger.balance(of: $0) != 0) }
     }
 
@@ -149,6 +167,8 @@ struct HomeView: View {
     }
 
     var body: some View {
+        // Lo de la evaluación anterior no sirve: los datos pueden haber cambiado (por eso se evalúa otra vez).
+        let _ = computed.reset()
         Group {
             if isFirstUse {
                 RecorridoScrollView { firstUse }
@@ -661,11 +681,11 @@ struct HomeView: View {
     private func chartPoints(months: Int) -> [MonthPoint] {
         (0..<months).reversed().flatMap { back -> [MonthPoint] in
             let interval = DateInterval.month(containing: .now, offset: monthOffset - back)
-            let statement = ledger.incomeStatement(interval)
+            let result = statement(interval)
             return [
-                MonthPoint(month: interval.start, isIncome: true, amount: Money(minorUnits: statement.totalIncome).decimalValue.doubleValue),
+                MonthPoint(month: interval.start, isIncome: true, amount: Money(minorUnits: result.totalIncome).decimalValue.doubleValue),
                 MonthPoint(month: interval.start, isIncome: false,
-                           amount: Money(minorUnits: statement.totalExpenses + statement.totalCostOfGoodsSold).decimalValue.doubleValue),
+                           amount: Money(minorUnits: result.totalExpenses + result.totalCostOfGoodsSold).decimalValue.doubleValue),
             ]
         }
     }
@@ -1008,11 +1028,19 @@ struct HomeView: View {
     @ReportBasisSetting private var reportBasis
 
     private var setAside: EstimatedTaxSummary? {
+        if let setAside = computed.setAside { return setAside }
         _ = journalLines.count
-        return try? Bookkeeper(context: modelContext).estimatedTaxSummary(basis: reportBasis)
+        let setAside = try? Bookkeeper(context: modelContext).estimatedTaxSummary(basis: reportBasis)
+        computed.setAside = .some(setAside)
+        return setAside
     }
 
-    private var today: TodayAppointments { TodayAppointments(context: modelContext, stored: appointments) }
+    private var today: TodayAppointments {
+        if let today = computed.today { return today }
+        let today = TodayAppointments(context: modelContext, stored: appointments)
+        computed.today = today
+        return today
+    }
 
     /// Las secciones de la columna; «Hoy» solo si la agenda se usa.
     private var padSections: [PadSection] {
@@ -1471,6 +1499,13 @@ struct HomeView: View {
     /// Pasos del MVP, en el orden en que se hacen (el canvas incluye importar el banco y escanear recibos, que son de
     /// la fase 2). Cada uno dice para qué sirve y abre directamente su sitio.
     private var steps: [SetupStep] {
+        if let steps = computed.steps { return steps }
+        let steps = freshSteps
+        computed.steps = steps
+        return steps
+    }
+
+    private var freshSteps: [SetupStep] {
         let company = companies.first
         let stateTax = StateSalesTax.forState(company?.state ?? "")
         let noStateTax = stateTax.map { $0.rateMillionths == nil && !$0.hasLocalTaxOnly } ?? false
@@ -1488,8 +1523,11 @@ struct HomeView: View {
         } else {
             String(localized: "Para que tus facturas cobren el impuesto de tu estado y tu ciudad. Sin tasa, salen sin impuesto.")
         }
-        // Hecho con el saldo de apertura o con un banco conectado (1.5).
-        let hasOpening = journalLines.contains { $0.entry?.source == .opening && $0.entry?.status == .posted }
+        // Hecho con el saldo de apertura o con un banco conectado (1.5). La apertura se cuenta en la base (antes se
+        // recorrían todas las líneas con su asiento: con 6.000 líneas, la mayor parte del dibujo de Inicio); leer las
+        // líneas sigue haciendo que Inicio se vuelva a dibujar al registrarla.
+        _ = journalLines.count
+        let hasOpening = ((try? Bookkeeper(context: modelContext).hasOpeningBalances()) ?? false)
             || bankConnections.contains { $0.status != .disconnected }
         let openInvoice = receivableRows.first
         return [
@@ -1786,5 +1824,30 @@ private struct ClosedBooksLine: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text("Abre Cierre de periodo"))
+    }
+}
+
+/// Lo caro de Inicio (el libro mayor y lo que sale de él, el apartado para impuestos y las citas de hoy), calculado **una
+/// vez por evaluación de `body`**. Antes cada propiedad lo volvía a calcular: un solo dibujo armaba el libro mayor 85
+/// veces, recorriendo cada vez todas las líneas con su asiento (9 s con 6.000 líneas en Debug). `body` lo vacía al
+/// empezar, así que nunca dura más que los datos de los que sale: cualquier cambio en ellos vuelve a evaluar `body`. No
+/// es estado observable: guardarlo no redibuja nada.
+final class HomeComputations {
+    var ledger: Ledger?
+    var statements: [DateInterval: IncomeStatement] = [:]
+    var usedAccountIDs: Set<UUID>?
+    /// `.some(nil)`: calculado, y no hay apartado que enseñar.
+    var setAside: EstimatedTaxSummary??
+    var today: TodayAppointments?
+    /// Los primeros pasos: «Pon el saldo de tu banco» recorre todas las líneas con su asiento buscando la apertura.
+    var steps: [HomeView.SetupStep]?
+
+    func reset() {
+        ledger = nil
+        statements = [:]
+        usedAccountIDs = nil
+        setAside = nil
+        today = nil
+        steps = nil
     }
 }

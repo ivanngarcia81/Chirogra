@@ -709,13 +709,23 @@ struct AssistantPresentation: ViewModifier {
     var enabled = true
     @State private var assistant = AssistantState.shared
 
+    /// `-qa.sinBurbuja 1` (solo Debug): sin la burbuja, para las capturas de la tienda; en el iPhone es como queda la
+    /// pantalla al bajar por una lista (la burbuja se esconde), y así no tapa el importe de una fila.
+    private var hidesBubble: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "qa.sinBurbuja")
+        #else
+        false
+        #endif
+    }
+
     func body(content: Content) -> some View {
         if !enabled {
             content
         } else if compact {
             content
                 .overlay(alignment: .bottomTrailing) {
-                    AssistantBubble().padding(.trailing, 20).padding(.bottom, 96)
+                    if !hidesBubble { AssistantBubble().padding(.trailing, 20).padding(.bottom, 96) }
                 }
                 #if os(iOS)
                 .background { AssistantScrollWatcherInstaller().frame(width: 0, height: 0).allowsHitTesting(false) }
@@ -725,7 +735,7 @@ struct AssistantPresentation: ViewModifier {
             content
                 #if os(iOS)
                 .overlay(alignment: .bottomTrailing) {
-                    AssistantBubble().padding(.trailing, 24).padding(.bottom, 24)
+                    if !hidesBubble { AssistantBubble().padding(.trailing, 24).padding(.bottom, 24) }
                 }
                 #else
                 // En el Mac, abajo a la derecha de la parte principal de la pantalla: con el inspector de la pantalla
@@ -733,9 +743,11 @@ struct AssistantPresentation: ViewModifier {
                 .overlayPreferenceValue(AssistantBubbleArea.self) { area in
                     GeometryReader { proxy in
                         let rect = area.map { proxy[$0] } ?? CGRect(origin: .zero, size: proxy.size)
-                        AssistantBubble()
-                            .padding(20)
-                            .frame(width: max(rect.maxX, 0), height: max(rect.maxY, 0), alignment: .bottomTrailing)
+                        if !hidesBubble {
+                            AssistantBubble()
+                                .padding(20)
+                                .frame(width: max(rect.maxX, 0), height: max(rect.maxY, 0), alignment: .bottomTrailing)
+                        }
                     }
                 }
                 #endif

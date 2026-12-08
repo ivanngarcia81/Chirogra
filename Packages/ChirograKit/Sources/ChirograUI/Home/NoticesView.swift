@@ -344,7 +344,7 @@ struct NoticeDestination: View {
             } else { missing }
         case .bankNeedsLogin:
             // El detalle del banco lleva «Volver a entrar».
-            if let connection = connections.first(where: { $0.id == id }) { BankDetailView(connection: connection) } else { missing }
+            if let connection = connections.first(where: { $0.id == id }) { BankDetailView.page(connection) } else { missing }
         }
     }
 

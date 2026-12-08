@@ -68,7 +68,9 @@ struct BankInboxTablePage: View {
                     if let raw = row.transaction.bankText { MacCellText(text: raw).font(.subheadline).lineLimit(1) }
                 }
             }
-            .width(min: 140, ideal: 220)
+            // Anchos ideales que caben con el inspector abierto en la ventana de 1280 pt: con 220/100/140 la tabla
+            // pasaba de su sitio y el importe se cortaba a la derecha (QA 1.5).
+            .width(min: 140, ideal: 170)
             TableColumn("Origen", value: \.origin) { row in
                 HStack(spacing: 6) {
                     if let bank = row.bank {
@@ -79,12 +81,12 @@ struct BankInboxTablePage: View {
                     MacCellText(text: row.origin)
                 }
             }
-            .width(min: 70, ideal: 100, max: 180)
+            .width(min: 70, ideal: 90, max: 180)
             TableColumn("Cuenta", value: \.accountName) { MacCellText(text: $0.accountName) }.width(min: 46, ideal: 56, max: 180)
             TableColumn(filter == .pending ? "Propuesta" : "Estado", value: \.statusText) { row in
                 MacCellStatus(chip: StatusChip(text: row.statusText, foreground: row.statusColor, compact: true, dot: row.dot))
             }
-            .width(min: 100, ideal: 140)
+            .width(min: 100, ideal: 120)
             TableColumn("Importe", value: \.amount) { row in
                 MacCellText(text: row.transaction.signedAmount, color: row.transaction.amountColor).monospacedDigit()
             }

@@ -700,7 +700,7 @@ struct BankBalanceSections: View {
                 howToFind(gap, feed: feed, connection: connection)
             }
             Section {
-                NavigationLink { BankDetailView(connection: connection) } label: {
+                NavigationLink { BankDetailView.page(connection) } label: {
                     HStack(spacing: 12) {
                         BankLogo(connection: connection, size: Metrics.iconTile)
                         VStack(alignment: .leading, spacing: 1) {
@@ -773,7 +773,7 @@ struct BankBalanceSections: View {
                        detail: String(localized: "Compara tus libros con el extracto, partida por partida. Es lo más seguro."), bold: true)
             }
             if sync.access(to: connection) == .full {
-                NavigationLink { BankDetailView(connection: connection) } label: {
+                NavigationLink { BankDetailView.page(connection) } label: {
                     howRow("calendar", color: Palette.gray, title: String(localized: "Traer desde antes del \(feed.importFrom.dayMonth)"),
                            detail: String(localized: "Si faltan movimientos anteriores a esa fecha."))
                 }
@@ -914,6 +914,11 @@ struct BankBalanceGap {
 struct BankConnectionsSummary {
     let color: Color
     let text: String
+    /// Sin el estado, cuando no cabe («2 · Al día» → «2»); el punto de color sigue diciendo cómo están.
+    private(set) var short: String?
+
+    /// Las formas del texto, de la larga a la corta, para `ViewThatFits`.
+    var forms: [String] { [text] + (short.map { [$0] } ?? []) }
 
     @MainActor
     init?(connections: [BankConnection], sync: BankFeedSync) {
@@ -923,6 +928,7 @@ struct BankConnectionsSummary {
         if connections.contains(where: { sync.access(to: $0) == .noSession }) {
             // Canvas `BancaSinSesion`: «● 2 · solo ver».
             (color, text) = (Palette.gray, String(localized: "\(connections.count) · solo ver"))
+            short = "\(connections.count)"
         } else if reentry > 0 {
             (color, text) = (Palette.orange, String(localized: "\(reentry) pide entrar"))
         } else if states.contains(where: { if case .paused = $0 { true } else { false } }) {
@@ -936,6 +942,7 @@ struct BankConnectionsSummary {
             (color, text) = (Palette.blue, count == 1 ? String(localized: "1 cuenta nueva") : String(localized: "\(count) cuentas nuevas"))
         } else if states.allSatisfy({ if case .upToDate = $0 { true } else { false } }) {
             (color, text) = (Palette.green, String(localized: "\(connections.count) · Al día"))
+            short = "\(connections.count)"
         } else {
             (color, text) = (states.first?.dot ?? Palette.gray, "\(connections.count)")
         }

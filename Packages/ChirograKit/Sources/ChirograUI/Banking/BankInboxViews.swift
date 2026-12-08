@@ -1009,12 +1009,16 @@ struct BankInboxMasterList: View {
                 Text(verbatim: subtitle(pending: inAccount.filter(\.isPending).count, total: inAccount.count))
                     .font(.footnote).foregroundStyle(Palette.ink2).frame(maxWidth: .infinity, alignment: .leading)
                 if bankAccounts.count > 1 {
-                    Picker("Cuenta", selection: $accountID) {
+                    let picker = Picker("Cuenta", selection: $accountID) {
                         Text("Todas").tag(UUID?.none)
                         ForEach(bankAccounts) { Text(verbatim: $0.last4.isEmpty ? $0.name : "••\($0.last4)").tag(Optional($0.id)) }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    // Con más de 3 cuentas los segmentos se cortaban hasta «••1…» (QA 1.5, banco conectado): menú.
+                    if bankAccounts.count <= 3 {
+                        picker.pickerStyle(.segmented).labelsHidden()
+                    } else {
+                        picker.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 FilterPicker(title: String(localized: "Filtrar"), options: BankInboxFilter.allCases, selection: $filter, label: \.localizedTitle)
             }
@@ -1115,10 +1119,15 @@ struct BankingShortcutsSection: View {
             SectionLink(item: .banking(.connected)) { ConnectedBanksView() } label: {
                 HStack(spacing: 12) {
                     IconTile(systemImage: "link", foreground: Palette.brandFill)
-                    Text("Bancos conectados").foregroundStyle(Palette.ink)
+                    Text("Bancos conectados").foregroundStyle(Palette.ink).layoutPriority(1)
                     Spacer(minLength: 8)
                     if let summary = BankConnectionsSummary(connections: connections.filter { $0.status != .disconnected }, sync: sync) {
-                        HStack(spacing: 5) { StatusDot(color: summary.color); Text(verbatim: summary.text).foregroundStyle(Palette.ink2) }
+                        // Como en Banca del iPhone: «● 2 · Up to date» se partía en la barra lateral; si no cabe, «● 2».
+                        ViewThatFits(in: .horizontal) {
+                            ForEach(summary.forms, id: \.self) { form in
+                                HStack(spacing: 5) { StatusDot(color: summary.color); Text(verbatim: form).foregroundStyle(Palette.ink2).lineLimit(1) }
+                            }
+                        }
                     }
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.chevron).accessibilityHidden(true)
                 }

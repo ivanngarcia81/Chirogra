@@ -200,9 +200,9 @@ struct ChirograAccountView: View {
             }
             Section {
                 ForEach(banks) { connection in
-                    NavigationLink { BankDetailView(connection: connection) } label: { bankRow(connection) }
+                    NavigationLink { BankDetailView.page(connection) } label: { bankRow(connection) }
                 }
-                NavigationLink { ConnectedBanksView() } label: {
+                NavigationLink { StablePage { ConnectedBanksView() }.equatable() } label: {
                     Text("Gestionar bancos").foregroundStyle(Palette.brand)
                 }
             } header: {

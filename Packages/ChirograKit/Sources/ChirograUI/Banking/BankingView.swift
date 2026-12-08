@@ -91,7 +91,7 @@ struct BankingView: View {
                 }
                 .recorridoObjetivo("banking.rules").id("banking.rules")
                 if !connections.isEmpty {
-                    NavigationLink { ConnectedBanksView() } label: { connectedBanksShortcut(connections) }
+                    NavigationLink { StablePage { ConnectedBanksView() }.equatable() } label: { connectedBanksShortcut(connections) }
                 }
                 NavigationLink { BankInboxScreen(initialFilter: .reviewed) } label: {
                     shortcut("Movimientos revisados", systemImage: "tray.full", color: Palette.gray, value: nil)
@@ -268,12 +268,18 @@ struct BankingView: View {
     private func connectedBanksShortcut(_ connections: [BankConnection]) -> some View {
         HStack(spacing: 12) {
             IconTile(systemImage: "link", foreground: Palette.brandFill)
-            Text("Bancos conectados").foregroundStyle(Palette.ink)
+            // El título en una línea: en inglés, «Connected Banks» con «● 2 · Up to date» no cabe en el iPhone y se
+            // partía en dos; entonces el estado se queda en su forma corta («● 2»: el punto ya dice cómo está).
+            Text("Bancos conectados").foregroundStyle(Palette.ink).layoutPriority(1)
             Spacer(minLength: 8)
             if let summary = BankConnectionsSummary(connections: connections, sync: sync) {
-                HStack(spacing: 5) {
-                    StatusDot(color: summary.color)
-                    Text(verbatim: summary.text).foregroundStyle(Palette.ink2)
+                ViewThatFits(in: .horizontal) {
+                    ForEach(summary.forms, id: \.self) { form in
+                        HStack(spacing: 5) {
+                            StatusDot(color: summary.color)
+                            Text(verbatim: form).foregroundStyle(Palette.ink2).lineLimit(1)
+                        }
+                    }
                 }
             }
         }

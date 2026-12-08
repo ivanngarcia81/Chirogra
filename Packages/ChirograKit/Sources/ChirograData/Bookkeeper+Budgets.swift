@@ -140,6 +140,11 @@ extension Bookkeeper {
     /// Real contra presupuesto del año fiscal del presupuesto, agrupado por mes, trimestre o año, en la base pedida.
     public func budgetVsActual(_ budget: Budget, grouping: BudgetGrouping = .month, basis: AccountingBasis = .accrual,
                                calendar: Calendar = .current) throws -> BudgetReport {
+        try budgetVsActual(budget, grouping: grouping, calendar: calendar, reading: LedgerReading(self, basis: basis))
+    }
+
+    /// Con `reading`, los avisos comparten una sola lectura del diario entre presupuestos e impuestos estimados.
+    func budgetVsActual(_ budget: Budget, grouping: BudgetGrouping, calendar: Calendar, reading: LedgerReading) throws -> BudgetReport {
         let months = try self.months(ofFiscalYear: budget.fiscalYear, calendar: calendar)
         let size = switch grouping { case .month: 1; case .quarter: 3; case .year: 12 }
         let groups = stride(from: 0, to: months.count, by: size).map { Array(months[$0..<min($0 + size, months.count)]) }
@@ -149,6 +154,6 @@ extension Bookkeeper {
             guard let accountID = line.accountID, let index = groups.firstIndex(where: { $0.contains { $0.month == line.month } }) else { continue }
             planned[accountID, default: Array(repeating: 0, count: periods.count)][index] += line.amount
         }
-        return ReportBuilder.budgetVsActual(accounts: try ledgerAccounts(), lines: try ledgerLines(basis: basis), budget: planned, periods: periods)
+        return ReportBuilder.budgetVsActual(accounts: try reading.accounts(), lines: try reading.lines(), budget: planned, periods: periods)
     }
 }
