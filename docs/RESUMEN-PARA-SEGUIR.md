@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (8-dic-2026; rama **`version-1.5`** en `e58a355` + docs SIN EMPUJAR (el remoto sigue en `0afe6f2`); último build **82** (1.5.0, TestFlight iOS y Mac; arregla el cuelgue del 81 al tocar el banco); **1.4.0 APROBADA por Apple** (build 74), `version-1.4` = `main` en `c13d96a`; **1.5 con Plaid: `REVISION_CODIGO` PUESTO el 8-dic; falta QA final, el código en las notas de ASC y el envío**, ver «Siguiente chat»)
+# Chirogra: resumen para empezar el siguiente chat (8-dic-2026; rama **`version-1.5`** = **`main`**, EMPUJADAS el 8-dic (noche) y web de la 1.5 publicada en chirogra.com; último build **82** (1.5.0, TestFlight iOS y Mac; arregla el cuelgue del 81 al tocar el banco); **1.4.0 APROBADA por Apple** (build 74), `version-1.4` en `c13d96a`; **1.5 con Plaid: `REVISION_CODIGO` PUESTO el 8-dic; falta QA final, el código en las notas de ASC y el envío**, ver «Siguiente chat»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
@@ -26,7 +26,7 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
   Ya conectó su banco real.
 - **1.4.0 aprobada** (lo dijo el 6-dic). Está apuntada en APP-STORE.md y `main` = `version-1.4` en `c13d96a`.
 
-**8-dic: BUILD 82 SUBIDO iOS y Mac** (commits `a99e1f6`, `99ec596`, `e58a355` + docs, SIN EMPUJAR; detalle en PLAN-1.5
+**8-dic: BUILD 82 SUBIDO iOS y Mac** (commits `a99e1f6`, `99ec596`, `e58a355` + docs; EMPUJADOS el 8-dic con `main` al día; detalle en PLAN-1.5
 «Dónde va (8-dic, noche)» y «Dónde va (8-dic)»):
 - **el 81 se colgaba al tocar el banco en «Bancos conectados»** (iPhone de Iván): `NavigationLink { BankDetailView }`
   sin `StablePage`; arreglado en el 82 con `BankDetailView.page(_:)`;
@@ -40,7 +40,8 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
 
 **Siguiente después del 8-dic:**
 1. Lo que traiga él de probar el 82 o de Beta Family (asignar el 82 al grupo externo, no el 81).
-2. Empujar `version-1.5` cuando él lo diga.
+2. ~~Empujar `version-1.5`~~ HECHO el 8-dic (noche, a petición suya): `version-1.5` y `main` en el mismo commit;
+   la web (guía y privacidad de la 1.5, con Plaid) quedó publicada en chirogra.com por `sitio.yml`.
 3. `REVISION_CODIGO`: **él lo puso en Supabase el 8-dic** (lo generé yo en `~/Desktop/Chirogra – código de revisión
    (REVISION_CODIGO).txt`, nunca en el repo). Él ya lo probó en su iPhone (salió «es para una cuenta sin bancos
    conectados», lo esperado: el código vale). Falta ponerlo en las notas de App Store Connect en lugar de `[CÓDIGO]`.

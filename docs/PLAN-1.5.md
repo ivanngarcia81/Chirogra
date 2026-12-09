@@ -20,7 +20,8 @@ El usuario: «se me freeza cuando entro a connected banks y no puedo ni desactiv
   `ConnectedBanksView`. Con el arreglo, la misma prueba: detalle en 1,6 s, atrás y otra vez bien, CPU a 0.
 - **Mientras tanto:** en el Mac no pasa (su tabla de bancos no usa `BankDetailView`) y desde ahí se puede desconectar.
   **Build 82 SUBIDO** (8-dic, «sí» del usuario): commits `a99e1f6` (código: este arreglo, QA de Banca e Inicio),
-  `99ec596` (guía) y `e58a355` (número de build), `version-1.5` SIN EMPUJAR. Verificación completa bien antes;
+  `99ec596` (guía) y `e58a355` (número de build); `version-1.5` y `main` EMPUJADAS el 8-dic (noche, a petición
+  suya) y la web de la 1.5 publicada. Verificación completa bien antes;
   subido desde un clon limpio con `xcodebuild archive` + `-exportArchive` («Upload succeeded» iOS y Mac).
 
 ## Dónde va (8-dic): QA, capturas, guía y lentitud de Inicio (en el build 82)
