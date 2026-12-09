@@ -1,10 +1,58 @@
-# Chirogra: resumen para empezar el siguiente chat (8-dic-2026; rama **`version-1.5`** = **`main`**, EMPUJADAS el 8-dic (noche) y web de la 1.5 publicada en chirogra.com; último build **82** (1.5.0, TestFlight iOS y Mac; arregla el cuelgue del 81 al tocar el banco); **1.4.0 APROBADA por Apple** (build 74), `version-1.4` en `c13d96a`; **1.5 con Plaid: `REVISION_CODIGO` PUESTO el 8-dic; falta QA final, el código en las notas de ASC y el envío**, ver «Siguiente chat»)
+# Chirogra: resumen para empezar el siguiente chat (9-dic-2026; **`version-1.5` = `main`**, EMPUJADAS, pruebas de GitHub en verde y web de la 1.5 publicada en chirogra.com; último build **82** (1.5.0, TestFlight iOS y Mac); **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: falta que él pegue las notas en ASC, quitar una captura del iPad y del Mac, y el envío**, ver «Siguiente chat (9-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat: seguir la 1.5 con Plaid (escrito el 6-dic, noche)
+## Siguiente chat (9-dic): terminar la 1.5 y enviarla
+
+**Dónde está todo:**
+- **Git:** `version-1.5` = `main`, empujadas el 8-dic (noche) a petición suya. Las pruebas de GitHub pasaron en
+  verde con `77a655a` (el código del 82); lo que vino después son solo notas.
+- **Web:** al unir con `main`, `sitio.yml` publicó la guía y la privacidad de la 1.5 (con Plaid) en chirogra.com. La guía
+  pública ya habla de Banca aunque la 1.5 aún no está en la tienda; él lo sabe.
+- **Build 82** en TestFlight (iOS y Mac): arregla el cuelgue del 81 al tocar un banco en «Bancos conectados» del iPhone
+  (`NavigationLink { BankDetailView }` sin `StablePage`; ahora `BankDetailView.page(_:)`). Lleva también la QA de Banca,
+  Inicio más rápido y las fotos nuevas de la guía.
+- **`REVISION_CODIGO`** puesto por él en Supabase y probado. El código vive solo en `~/Desktop/Chirogra – código de
+  revisión (REVISION_CODIGO).txt`: nunca en el repo ni en el chat. Se le dio una vez porque lo pidió. Con bancos reales
+  conectados el código responde 409 `con_bancos` («es para una cuenta sin bancos conectados»): es lo esperado.
+- **Notas de App Store Connect (9-dic):** le copié al portapapeles las notas de APP-STORE.md («Notas para la revisión
+  de la 1.5», 1.980 caracteres) con el código en lugar de `[CÓDIGO]`, y le di los pasos: iOS App y macOS App › 1.5.0 ›
+  App Review Information › Notes, pegar, «Sign-in required» sin marcar, Save. **Falta que confirme que las pegó.**
+  Para volver a copiarlas sin mostrar el código: leer el código del archivo del escritorio dentro del mismo comando,
+  sustituir `[CÓDIGO]` y mandarlo a `pbcopy`.
+
+**Lo que preguntó del historial de Plaid (8-dic, respondido):**
+- El servidor pide **730 días** (`DIAS_DE_HISTORIA` en `servidor/supabase/functions/banco/index.ts`); cuánto da de verdad
+  depende del banco.
+- Cada cuenta tiene **«Traer desde»** al conectar («Elige las cuentas»). Sugiere el 1 de enero del año, o el día
+  siguiente a la última importación CSV/OFX de esa cuenta. Lo anterior no entra en los libros.
+- En Bancos conectados › banco se puede cambiar. Moverla **atrás** vuelve a pedir el historial (`refetchRequests` →
+  `sync.restart`). Moverla **adelante** no borra lo ya traído (`setBankFeed` solo cambia la fecha).
+- Preguntó porque pensaba que el historial causaba el cuelgue: **no**. Sus 1.349 movimientos de FAIRWINDS (1-ene a
+  4-dic, todos en «Por revisar») abren en 1,6 s con el 82.
+- **Le ofrecí y no ha contestado:** que al adelantar «Traer desde» se quiten los «Por revisar» anteriores a la fecha.
+- En enero, la sugerencia del 1 de enero trae muy poco: quien quiera el año anterior tiene que elegir una fecha antes.
+
+**Siguiente:**
+1. **Él:** asignar el **82** (no el 81) al grupo externo de Beta Family; las tareas están en
+   `~/Desktop/Chirogra 1.5 – tareas Beta Family (build 82).md`. E instalar el 82 en su iPhone y comprobar FAIRWINDS.
+2. **Él:** pegar las notas en App Store Connect (iOS y Mac). Confirmarlo.
+3. Quitar una captura del iPad y una del Mac para que entre `05-banco` (propuesta: quitar `05-impuestos`).
+4. Lo que traiga de probar el 82 o de Beta Family. Si algo se cuelga en el iPhone: `xcrun devicectl device info files`
+   y `device copy from --device 00008150-0005793E3EC0401C --domain-type systemCrashLogs` (emparejado por red), y
+   simbolizar con un archive del mismo commit (`atos -o <dSYM> -l 0x100000000`).
+5. Si dice que sí: borrar los «Por revisar» anteriores al adelantar «Traer desde».
+6. La lentitud de registrar: la causa está encontrada, pero el arreglo es una migración del esquema y queda sin hacer.
+7. **Enviar la 1.5.0, solo con su permiso.**
+
+**Reglas que siguen en pie:** hablarle siempre en español; no commitear, empujar ni subir builds si él no lo dice;
+desplegar funciones de Supabase, unir a `main` y publicar la web solo con su permiso; los secretos los pone él en el
+panel de Supabase y nunca se piden por el chat; no tocar el simulador `BEB1EA39` (es de Tamio); nunca commitear una
+carpeta `.claude/`; no mover el ratón del Mac.
+
+## Antes: seguir la 1.5 con Plaid (escrito el 6-dic, noche)
 
 La 1.5 está en **`version-1.5`** (empujada, sale de `version-1.4`). El build 78 está en TestFlight y lleva todo el
 canvas «Chirogra — 1.5» (páginas 1 a 5), la forma propia del Mac y los extractos. El usuario usa la 1.5 con **su banco
@@ -38,7 +86,7 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
 - la lentitud de registrar tiene la causa encontrada, pero su arreglo es una migración del esquema y queda sin hacer;
 - **precio del asistente decidido: se queda igual** (Opus 5.5, el mismo precio y 100 al mes).
 
-**Siguiente después del 8-dic:**
+**Siguiente después del 8-dic** (ya sustituido por «Siguiente chat (9-dic)», arriba):
 1. Lo que traiga él de probar el 82 o de Beta Family (asignar el 82 al grupo externo, no el 81).
 2. ~~Empujar `version-1.5`~~ HECHO el 8-dic (noche, a petición suya): `version-1.5` y `main` en el mismo commit;
    la web (guía y privacidad de la 1.5, con Plaid) quedó publicada en chirogra.com por `sitio.yml`.
