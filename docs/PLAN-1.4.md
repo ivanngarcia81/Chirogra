@@ -159,8 +159,8 @@ no cada semestre. Hoy Chirogra no lo tiene: «estimate» en el código son las c
 
 ## Preguntas abiertas
 
-1. **Modelo:** se decide tras medir en la QA (Opus 5.5 frente a Sonnet 5.5).
-2. **¿Cuesta más la suscripción con el asistente?** ¿O se mantiene el precio y se cubre con el límite de 100 al mes?
+1. **Modelo:** se decide tras medir en la QA (Opus 5.5 frente a Sonnet 5.5). **Decidido el 8-dic: Opus 5.5** (medido: $0.051 por pregunta; PLAN-1.5 «Dónde va (8-dic)»).
+2. **¿Cuesta más la suscripción con el asistente?** ¿O se mantiene el precio y se cubre con el límite de 100 al mes? **Decidido el 8-dic: se mantiene el precio con el límite de 100.**
 3. **¿Agenda en las pestañas de entrada del iPhone?** Se decide junto con lo de Reportes (testers, build 49).
 4. **Apartado para impuestos** (el cliente confirmó el 25-nov que son los impuestos estimados trimestrales): ¿porcentaje
    fijo o cálculo con las tablas del IRS? ¿Para todos o solo para el plan de pago?

@@ -3,6 +3,80 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (8-dic, noche): el build 81 se cuelga al tocar el banco en «Bancos conectados» (ARREGLADO; BUILD 82 SUBIDO iOS y Mac)
+
+El usuario: «se me freeza cuando entro a connected banks y no puedo ni desactivar el banco ni entrar a fairwinds».
+- **Lo que pasaba:** 4 informes de su iPhone (`devicectl … systemCrashLogs`, 18:13–18:17), todos 0x8BADF00D con el hilo
+  principal dentro de `BankDetailView.body` (simbolizado con un archivo del 81 rehecho desde `0afe6f2`). El servidor
+  contestó bien (todo 200; el 409 era el código de revisión con su banco conectado, lo esperado).
+- **Reproducido** en el simulador con una copia de los datos de su Mac (FAIRWINDS, 1.349 movimientos, `ZOWNERID` puesto
+  a `-` en la copia para tener acceso completo) y una prueba de interfaz de usar y tirar (Banca › Bancos conectados ›
+  FAIRWINDS): al tocar el banco, la app quedaba al 100 % de CPU sin fin. El mismo fallo que el del 8-nov
+  (`StablePage`): el detalle abierto con `NavigationLink { BankDetailView(...) }` se creaba de nuevo cada vez que la
+  pantalla de detrás se rehacía, sus `@CompanyQuery` volvían a leer y la pila lo volvía a crear. Por
+  `navigationDestination(item:)` (`-qa.bancoDetalle 1`) no pasaba, por eso no salió en la QA.
+- **Arreglo:** `BankDetailView.page(_:)` (`StablePage` con la clave del banco) en los 6 sitios que abren el detalle
+  (Bancos conectados ×2, ficha de la cuenta ×2, Cuenta de Chirogra, avisos) y `StablePage` también en los dos enlaces a
+  `ConnectedBanksView`. Con el arreglo, la misma prueba: detalle en 1,6 s, atrás y otra vez bien, CPU a 0.
+- **Mientras tanto:** en el Mac no pasa (su tabla de bancos no usa `BankDetailView`) y desde ahí se puede desconectar.
+  **Build 82 SUBIDO** (8-dic, «sí» del usuario): commits `a99e1f6` (código: este arreglo, QA de Banca e Inicio),
+  `99ec596` (guía) y `e58a355` (número de build), `version-1.5` SIN EMPUJAR. Verificación completa bien antes;
+  subido desde un clon limpio con `xcodebuild archive` + `-exportArchive` («Upload succeeded» iOS y Mac).
+
+## Dónde va (8-dic): QA, capturas, guía y lentitud de Inicio (en el build 82)
+
+El usuario: «Haz me varias tareas para betafamily tester para que revisen build 81. Después haz del dos al cuatro»
+(2 = QA y capturas; 3 = las dos lentitudes; 4 = precio del asistente). `version-1.5` sigue en `0afe6f2`; todo lo de
+abajo está sin commitear y sin build.
+
+- **Beta Family:** `~/Desktop/Chirogra 1.5 – tareas Beta Family (build 82).md` (antes del 81; ya dice 82). Trae seis tareas en inglés y también en
+  español: datos de ejemplo, banco de prueba con el código de revisión, «Por revisar», conciliar y extracto, Bancos
+  conectados y borrar la cuenta. **`REVISION_CODIGO` puesto en Supabase por él el 8-dic** (el código lo generé yo en un archivo del
+  escritorio, nunca en el repo) y ya cambiado por `[CODE]` en el archivo. Le falta asignar el 81 al grupo externo y
+  poner el código en las notas de App Store Connect.
+- **QA (iPhone, iPad y Mac, es/en), arreglado:**
+  - «Bancos conectados» se partía en dos líneas en inglés (atajo de Banca y barra del iPad). Ahora el estado se acorta
+    a solo el número con `ViewThatFits`; el punto de color sigue (`BankConnectionsSummary.forms`).
+  - Filtro de cuenta del iPad: con más de 3 cuentas es un menú, porque los segmentos cortaban «••1…».
+  - Tabla «Por revisar» del Mac: el importe salía cortado con la ventana de 1280 y el inspector abierto. Bajé los anchos
+    ideales de Descripción, Origen y Propuesta.
+  - `-qa.sinBurbuja 1` (solo Debug) esconde la burbuja del asistente para las capturas.
+- **QA, apuntado sin arreglar:**
+  - en el iPhone, «¿Tienes un código de prueba?» queda medio debajo del pie hasta que se baja;
+  - en el Mac, la nota de Bancos conectados vacío queda en parte debajo de la burbuja;
+  - la etiqueta de la conciliación se corta en español (viene de la 1.2);
+  - Cuenta de Chirogra dice «Bancos conectados · 0 de 10» aunque el plan no tenga banco;
+  - la hoja de planes de StoreKit local no enseña «Prueba gratis» (es la elegibilidad del simulador).
+- **Capturas de la tienda:** `~/Desktop/Chirogra 1.5 – capturas para subir/{en,es}/{iPhone 6.9,iPad 13,Mac}/05-banco.png`
+  (Banca con «Por revisar» y los logos). En el iPhone ocupa el hueco 05. En el iPad y el Mac ya hay 10: **hay que
+  quitar una**, la propuesta es `05-impuestos`.
+- **Guía (es/en):** `banca-*.jpg` rehechas (Mac 1280×820) y `por-revisar-*.jpg` nuevas, con su `<figure>` en «Conectar
+  tu banco». Se publican al unir con `main`, con su permiso.
+- **Lentitud de Inicio (punto 3), arreglada:**
+  - Dibujar Inicio armaba el libro mayor 85 veces; ahora se arma una vez por evaluación de `body` (`HomeComputations`,
+    que `body` vacía al empezar).
+  - Los impuestos estimados y los avisos leían el diario una vez por trimestre; ahora comparten una lectura
+    (`LedgerReading`).
+  - «Primeros pasos» cuenta la apertura en la base (`hasOpeningBalances()`).
+  - Con 6.000 líneas en Debug: Inicio pasó de 9,1 s a 1,8 s, el resumen de impuestos de 450 a 120 ms y los avisos de 472
+    a 122 ms.
+  - Pruebas nuevas: `ReportsPerformanceTests` y `HomePerformanceTests`. Comparan contra una lectura del diario, así que
+    no dependen de la máquina, y fallan con el código de antes.
+- **Lentitud de registrar (punto 3), SIN ARREGLAR:**
+  - Causa: al poner `JournalLine.account`, SwiftData mantiene `Account.lines` y, tras cada `save()`, vuelve a leer todas
+    las líneas de esa cuenta. Cuesta 20 ms con 400 líneas, 70 ms con 1.600 y 281 ms con 6.400.
+  - El arreglo de raíz es quitar esa inversa o guardar `accountID` en la línea: una **migración del esquema con iCloud**.
+    Queda para cuando él lo decida.
+  - Guardar en lote al «aceptar todos» bajaría a 14,5 ms por asiento, pero cambia qué se deshace si falla un
+    movimiento. No se aplicó.
+- **Precio del asistente (punto 4): DECIDIDO, se queda igual.** Siguen Opus 5.5, el mismo precio y el tope de 100 al
+  mes.
+  - Costo medido en `asistente.uso`, con precios confirmados el 8-dic: 29 preguntas de noviembre a $0.051 cada una. Casi
+    tres cuartas partes son de escribir la caché.
+  - Peor caso: 100 al mes son $5.07, frente a los $21.24 netos de $24.99. Con Sonnet 5.5 sería la mitad.
+  - En diciembre todavía no hay uso. Se vuelve a mirar cuando haya más clientes.
+- **`scripts/verificar.sh`:** en verde el 8-dic con todo lo de arriba (pruebas, iOS y Mac).
+
 ## Dónde va (7-dic, tarde): BUILD 81 (1.5.0) SUBIDO a TestFlight, iOS y Mac: logos para lo que llegó antes
 
 `version-1.5` en `079441e` (+ docs), SIN EMPUJAR: `0ba67da` (el relleno) y `079441e` (build 81). Antes de subir,

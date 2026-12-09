@@ -1,4 +1,4 @@
-# Chirogra: resumen para empezar el siguiente chat (6-dic-2026, noche; rama **`version-1.5`** EMPUJADA; último build **78** (1.5.0, TestFlight iOS y Mac); **1.4.0 APROBADA por Apple** (build 74), `version-1.4` = `main` en `c13d96a`; **1.5 con Plaid: el canvas está entero en la app, falta lo de antes de enviar**, ver «Siguiente chat»)
+# Chirogra: resumen para empezar el siguiente chat (8-dic-2026; rama **`version-1.5`** en `e58a355` + docs SIN EMPUJAR (el remoto sigue en `0afe6f2`); último build **82** (1.5.0, TestFlight iOS y Mac; arregla el cuelgue del 81 al tocar el banco); **1.4.0 APROBADA por Apple** (build 74), `version-1.4` = `main` en `c13d96a`; **1.5 con Plaid: `REVISION_CODIGO` PUESTO el 8-dic; falta QA final, el código en las notas de ASC y el envío**, ver «Siguiente chat»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
@@ -25,6 +25,27 @@ real** (en Producción de Plaid desde el build 75). Si Apple pide algo de la 1.4
   Account Select «Multi select» en Plaid, creó «Chirogra + Bank» en App Store Connect y puso `PLAID_SECRET_PRODUCTION`.
   Ya conectó su banco real.
 - **1.4.0 aprobada** (lo dijo el 6-dic). Está apuntada en APP-STORE.md y `main` = `version-1.4` en `c13d96a`.
+
+**8-dic: BUILD 82 SUBIDO iOS y Mac** (commits `a99e1f6`, `99ec596`, `e58a355` + docs, SIN EMPUJAR; detalle en PLAN-1.5
+«Dónde va (8-dic, noche)» y «Dónde va (8-dic)»):
+- **el 81 se colgaba al tocar el banco en «Bancos conectados»** (iPhone de Iván): `NavigationLink { BankDetailView }`
+  sin `StablePage`; arreglado en el 82 con `BankDetailView.page(_:)`;
+- tareas de Beta Family para el build 82 en `~/Desktop/Chirogra 1.5 – tareas Beta Family (build 82).md`, con
+  el código de revisión ya puesto en lugar de `[CODE]`;
+- arreglos de la QA de Banca (textos que se partían, filtro del iPad, importe cortado en la tabla del Mac);
+- capturas `05-banco` de la 1.5 y las fotos de la guía;
+- **Inicio ya no recalcula en cada dibujo**: de 9,1 s a 1,8 s con 6.000 líneas;
+- la lentitud de registrar tiene la causa encontrada, pero su arreglo es una migración del esquema y queda sin hacer;
+- **precio del asistente decidido: se queda igual** (Opus 5.5, el mismo precio y 100 al mes).
+
+**Siguiente después del 8-dic:**
+1. Lo que traiga él de probar el 82 o de Beta Family (asignar el 82 al grupo externo, no el 81).
+2. Empujar `version-1.5` cuando él lo diga.
+3. `REVISION_CODIGO`: **él lo puso en Supabase el 8-dic** (lo generé yo en `~/Desktop/Chirogra – código de revisión
+   (REVISION_CODIGO).txt`, nunca en el repo). Él ya lo probó en su iPhone (salió «es para una cuenta sin bancos
+   conectados», lo esperado: el código vale). Falta ponerlo en las notas de App Store Connect en lugar de `[CÓDIGO]`.
+4. Quitar una captura del iPad y del Mac para que entre `05-banco`.
+5. Enviar la 1.5.0, solo con su permiso.
 
 **BUILD 80 SUBIDO (7-dic, mañana, iOS y Mac; `version-1.5` en `2aac6cf` + docs, SIN EMPUJAR):** los logos de los
 comercios (esquema 8, ya en Producción de CloudKit; `banco` v17 desplegado), la tarjeta «Por revisar» de Banca como su
@@ -109,7 +130,7 @@ ahora» descartado para la 1.5 (punto 5). **Decidido:** Apple prueba el banco co
 - **El MCP de Supabase no deja crear secretos** (`create_edge_function_secret` lo rechazó el clasificador): los pone el
   usuario en el panel.
 
-**Pendiente de decidir:** el precio del asistente. Pendientes pequeños que pueden ir en la 1.5: «Impuestos estimados» en
+**Precio del asistente:** decidido el 8-dic, se queda igual (PLAN-1.5 «Dónde va (8-dic)»). Pendientes pequeños que pueden ir en la 1.5: «Impuestos estimados» en
 la lista de Más del iPhone y los de «Lo siguiente» 2 y 3.
 
 ## Estado
