@@ -3,6 +3,35 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (10-dic, después 4): revisión externa, 3.ª captura: las dos de prioridad «Alta» (HECHAS, commit `e1befe9`, EMPUJADAS)
+
+El usuario pidió empezar por las dos de prioridad alta de «Lo que todavía corregiría» (abajo, **3** y **4**). Solo son
+pruebas: **no cambia nada de la app ni del servidor desplegado** (nada que desplegar ni build nuevo). Con su «Si»:
+commit `e1befe9`, `version-1.5` y `main` empujadas.
+- **4. Pruebas del servidor** (`servidor/pruebas/`, ver `servidor/README.md`): de 9 a 48. `sesion_test.ts` (la sesión
+  de Auth en todas sus formas malas, el secreto de las pruebas, el del barrido, el código de la revisión, una cuenta no
+  toca lo de otra, entradas mal formadas), `webhook_test.ts` (la firma de Plaid: sin firma, otra llave, otro cuerpo,
+  vieja, HS256, llave vencida; cada aviso y los push; APNs 410/BadDeviceToken olvida el aparato), `plaid_test.ts`
+  (sincronizar con ITEM_LOGIN_REQUIRED, otro error, sin conexión, sin llaves, MUTATION_DURING_PAGINATION; conectar
+  que falla tras el canje; desconectar con ITEM_NOT_FOUND o con Plaid caído) y `apple_test.ts` (la cadena de la App
+  Store entera, el plan con banco, TestFlight, la prueba gratis, el permiso del asistente, la App Store Server API del
+  barrido caída o con cada estado, borrar la cuenta con Iniciar sesión con Apple bien, mal, de otro Apple ID o sin
+  llaves, y que si Plaid no quita un banco no se borra el usuario). El arnés (`base.ts`) ahora simula Auth (sus llaves
+  públicas y `sesion()`) y respuestas con error o sin conexión; `apple.ts` firma compras con una cadena propia
+  (`confiarEnLaRaizDePrueba()` es la única trampa). Comprobado que fallan al romper a propósito la firma del webhook,
+  las sesiones anónimas y las compras reembolsadas.
+- **3. Migración con bases de las versiones publicadas** (`PublishedStoresTests`, corre en cada `swift test` y en
+  GitHub): `Packages/ChirograKit/Tests/BasesPublicadas/` tiene la base de la **1.0.1 (15, esquema 3)**, la **1.3.0 (64,
+  esquema 5)** y la **1.4.0 (74, esquema 6)**, las que llegaron a la tienda (1.1 y 1.2 solo fueron a TestFlight).
+  Cada una la escribió el código de esa versión sacado de git (`scripts/bases-publicadas.sh` con
+  `scripts/bases-publicadas/GenerarBasePublicada.swift`): sus datos de ejemplo, un recibo grande en el almacenamiento
+  externo y un cierre de libros; su `manifiesto.json` es lo que esa versión contaba y sumaba. La prueba migra una copia
+  y compara (cada modelo, el saldo de cada cuenta, cada factura, la empresa, el cierre, los bytes del recibo), mira que
+  los libros sigan bien (empresa, balanzas en devengo y caja, saldos guardados, avisos, índices del 9) y que se pueda
+  seguir (la factura siguiente, lo cerrado cerrado, reabrir). Todo inventado; el script no copia una base que lleve el
+  nombre del usuario o del Mac. Comprobado que falla sin `adoptOrphans` en la etapa 3→4 y con un saldo cambiado.
+  Para una versión nueva publicada: sumarla a `VERSIONES` del script y a `PublishedStoresTests.versions`.
+
 ## Dónde va (10-dic, después 3): revisión externa, 3.ª captura («Lo que todavía corregiría»): saltados por repetidos (BUILD 86 SUBIDO iOS+Mac)
 
 La revisión, ya con el 85, listó 8 cosas. Se comprobaron todas: ninguna estaba hecha del todo. El usuario eligió
@@ -26,7 +55,7 @@ arreglar solo la **1** («Alta») antes de enviar; las otras 7 quedan para la 1.
     en español e inglés.
   - En el Mac, el pie de sección de una `List` sale en una línea y cortado: la explicación va como fila.
 
-**Quedan de esa revisión, para la 1.5.1** (el usuario no ha decidido):
+**Quedan de esa revisión, para la 1.5.1** (el usuario no ha decidido; la 3 y la 4, hechas: arriba):
 - **2.** Lentitud al registrar (`Account.lines` se relee tras cada `save()`): pide cambiar el esquema con iCloud.
 - **3.** Migración con bases reales en GitHub: hoy se prueba con bases de cada esquema creadas por las pruebas; las
   reales (la de la 1.0 y la copia de su Mac) se probaron a mano y no pueden ir al repo, que es público.

@@ -1,10 +1,16 @@
-# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 3)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 4)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
 ## Siguiente chat (10-dic): enviar la 1.5 con el build 86
+
+**10-dic, después (4): las dos de prioridad «Alta» de esa revisión, HECHAS y EMPUJADAS (`e1befe9`).** Solo pruebas (ni la
+app ni el servidor desplegado cambian; el 86 sigue siendo el que se envía): 39 pruebas nuevas del servidor (sesión,
+webhooks, fallos de Plaid y de Apple; de 9 a 48) y `PublishedStoresTests`, que migra las bases de la 1.0, la 1.3 y la
+1.4 escritas con el código de cada una (`Tests/BasesPublicadas/`, `scripts/bases-publicadas.sh`). Detalle en
+PLAN-1.5, «Dónde va (10-dic, después 4)». En GitHub corren las dos (trabajos `verificar` y `servidor`).
 
 **10-dic, después (3): 3.ª captura de la revisión externa y BUILD 86 SUBIDO.** La revisión, ya con el 85, listó 8
 cosas («Lo que todavía corregiría»); ninguna estaba hecha del todo. Con su «Sí» se arregló solo la 1 (la única que
@@ -28,7 +34,7 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
 (build 84); detalle en PLAN-1.5, «Dónde va (10-dic)». **En App Store Connect hay que elegir el 84, no el 83.**
 
 **Dónde está todo (comprobado el 10-dic):**
-- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 3), encima de `c23c804`. `main` está
+- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 4), encima de `e1befe9`. `main` está
   protegida: se sube como siempre (`git push origin version-1.5:main` o desde `main`), pero GitHub la rechaza si ese
   commit no tiene `cambios`, `verificar` y `servidor` en verde: primero empujar `version-1.5` y esperar al verde. Para
   saltársela, Settings › Branches en GitHub. Los commits del 9-dic por la noche son `5e27fb7` (código), `a6f8f28`
