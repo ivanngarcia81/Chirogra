@@ -1,28 +1,77 @@
-# Chirogra: resumen para empezar el siguiente chat (9-dic-2026, noche; **`version-1.5` = `main`**, EMPUJADAS, web de la 1.5 publicada en chirogra.com; último build **83** (1.5.0, TestFlight iOS y Mac); servidor `banco` v19 y `asistente` v17 con la migración del 9-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (9-dic, noche)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en `e5a12a7`**, todo EMPUJADO y pruebas de GitHub en verde; web de la 1.5 publicada en chirogra.com; último build **83** (1.5.0, TestFlight iOS y Mac); servidor `banco` v19 y `asistente` v17 con la migración del 9-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat (9-dic, noche): la 1.5 con el build 83, lista para enviar
+## Siguiente chat (10-dic): enviar la 1.5 con el build 83
 
-El 9-dic se revisó su lista entera tres veces (los informes están en su escritorio, **fuera del repo a propósito**: el
-repo es público) y se arregló lo que salió; el detalle está en PLAN-1.5, «Dónde va (9-dic, noche 2)» y las dos de debajo.
-Con «Hacer del 1 al 5» se aplicó la migración `20261209120000`, se desplegaron `asistente` v17 y `banco` v19, se publicó
-la web (privacidad y guía), se commiteó (`5e27fb7` código, `a6f8f28` build) y se subió el **build 83** (iOS y Mac).
+**Dónde está todo (comprobado el 10-dic):**
+- **Git:** `version-1.5` = `main` = `origin` en `e5a12a7`, sin nada sin commitear. Los commits del 9-dic por la noche
+  son `5e27fb7` (código), `a6f8f28` (build 83) y `e5a12a7` (notas). Las pruebas de GitHub (`pruebas.yml`) pasaron en
+  verde con `a6f8f28` en las dos ramas.
+- **Web:** `sitio.yml` publicó la privacidad es/en del 9-dic y la guía con los topes y «hasta 100 preguntas»;
+  comprobado en chirogra.com.
+- **Supabase** (proyecto `nybetiuxfzkbfoijssfo`): migración `20261209120000_banco_compras_de_prueba` aplicada
+  (`banco.uso` y `banco.produccion_con_compra_de_prueba`, sin acceso para `anon` ni `authenticated`); `banco` v19 y
+  `asistente` v17 desplegados tal como están en el repo.
+- **Build 83** (1.5.0) en TestFlight, iOS y Mac, subido desde un clon limpio de `a6f8f28` con `scripts/verificar.sh` en
+  verde (receta en CONTEXTO, «Subir un build»). Avisó «Account credentials have expired» y subió igual: si la próxima
+  falla, que él vuelva a entrar en Xcode › Settings › Accounts.
+- **Qué lleva la 1.5 desde el 82:** la revisión de su lista (tres pasadas el 9-dic; los informes están en su
+  escritorio, **fuera del repo a propósito**: el repo es público): topes de Plaid en ventana de 31 días, tope de gasto
+  del asistente, apuntes de traslape ocultos, esquema 9 (solo índices) y los arreglos de rendimiento. Detalle en
+  PLAN-1.5, «Dónde va (9-dic, noche 2)» y las dos de debajo.
 
-**Le toca a él:**
-- En App Store Connect: el precio de **$29.99** del plan normal, la captura de «+ Bank», App Privacy de la 1.5 (Product
-  Interaction vinculado a la cuenta), la descripción de la 1.5 (APP-STORE.md, 3.988 caracteres), las notas de la
-  revisión con el código (ver abajo, «Notas de App Store Connect») y elegir el **83** para el envío.
-- Decidir qué pasa al bajar del plan de contadores a «+ Bank»: hoy los 25 bancos siguen funcionando y Plaid los cobra.
-- El permiso del asistente se vuelve a pedir a todos (`assistant.consent.2`) porque el texto cambió; si no lo quiere,
-  se vuelve a `assistant.consent` en una línea.
-- Si la próxima subida falla, volver a entrar en Xcode › Settings › Accounts (el 83 avisó «Account credentials have
-  expired» y subió igual).
+**Le toca a él en App Store Connect (aún no ha dicho que esté hecho):**
+1. Precio de **$29.99** del plan normal.
+2. La captura de revisión de «Chirogra + Bank» (`~/Desktop/Chirogra + Bank – captura de revision.png`).
+3. App Privacy de la 1.5: Product Interaction vinculado a la cuenta (el texto está en APP-STORE.md).
+4. La descripción de la 1.5 (APP-STORE.md, 3.988 caracteres).
+5. Las notas de la revisión con el código, en iOS y Mac (ver «Notas de App Store Connect» más abajo). **Falta que
+   confirme que las pegó.**
+6. Capturas `05-banco` (`~/Desktop/Chirogra 1.5 – capturas para subir/`): en el iPad y el Mac ya hay 10, hay que
+   quitar una (la propuesta es `05-impuestos`).
+7. Elegir el **83** y enviar la 1.5.0 iOS y Mac. **Enviar, solo con su permiso.**
 
-**Ver en un aparato:** la primera apertura del 83 rehace una vez los índices del esquema 9; su cuenta sigue con su banco
-real (FAIRWINDS) con TestFlight porque está en `banco.produccion_con_compra_de_prueba`.
+Si quiere testers con el 83: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
+(build 82).md`), pero hay que asignar el **83** al grupo externo.
+
+**Esperan su decisión:**
+- **Bajar del plan de contadores a «+ Bank»:** hoy conserva los 25 bancos (siguen funcionando y Plaid los cobra).
+- **Permiso del asistente:** se vuelve a pedir a todos porque el texto cambió (`consentKey = "assistant.consent.2"` en
+  `Packages/ChirograKit/Sources/ChirograUI/Assistant/AssistantModel.swift:71`); si no lo quiere, volver a
+  `"assistant.consent"` en esa línea.
+- **Ofrecido el 8-dic, sin respuesta:** al adelantar «Traer desde», quitar los «Por revisar» anteriores a la fecha.
+- **Lentitud de registrar:** la causa está encontrada (`Account.lines` se relee tras cada `save()`), pero el arreglo
+  es una migración del esquema con iCloud; queda para cuando él diga (PLAN-1.5, «Dónde va (8-dic)»).
+
+**Queda abierto, para después de la 1.5** (PLAN-1.5, «Dónde va (9-dic, noche)», «Queda abierto»):
+- la campana de Inicio tarda unos 1,7 s por dibujo con un diario grande (`ledgerLines()` lee asiento a asiento);
+- `BankInboxMasterList` (iPad y Mac) sigue leyendo todos los movimientos;
+- las listas de documentos suman con `+`;
+- `MAX_MENSAJES = 60` corta las conversaciones largas del asistente;
+- el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra (raro).
+
+**Ver en un aparato:** la primera apertura del 83 rehace una vez los índices del esquema 9 (puede tardar un poco más
+esa vez). Su cuenta sigue con su banco real (FAIRWINDS) con TestFlight porque está en
+`banco.produccion_con_compra_de_prueba`.
+
+**Si Apple rechaza la 1.5:** se arregla en `version-1.5`, `scripts/verificar.sh`, build 84 y, con su permiso, se
+empuja y se une a `main`. La 1.4 ya está aprobada; `version-1.4` no hace falta tocarla.
+
+**Reglas que siguen en pie:**
+- hablarle siempre en español;
+- no commitear, empujar ni subir builds si él no lo dice;
+- desplegar funciones de Supabase, aplicar migraciones, unir a `main` y publicar la web, solo con su permiso;
+- los secretos los pone él en el panel de Supabase y nunca se piden por el chat;
+- `REVISION_CODIGO` y `BANCO_PRUEBA` no se imprimen ni se guardan en el repo ni en la memoria;
+- no abrir el archivo del código del escritorio salvo dentro de un comando que lo pegue sin mostrarlo;
+- el repo es **público**: nada de detalles de seguridad en él (los informes van a su escritorio) y nunca su id de
+  usuario escrito en el código;
+- no tocar el simulador `BEB1EA39` (es de Tamio);
+- nunca commitear una carpeta `.claude/`;
+- no mover el ratón del Mac.
 
 ## Antes: terminar la 1.5 y enviarla (9-dic, mañana)
 
