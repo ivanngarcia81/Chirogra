@@ -3,7 +3,7 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
-## Dónde va (9-dic, noche 2): cierre de la lista y los 8 arreglos de antes de la 1.5 (migración APLICADA, `banco` v19 y `asistente` v17 DESPLEGADOS, web PUBLICADA, build 83)
+## Dónde va (9-dic, noche 2): cierre de la lista y los 8 arreglos de antes de la 1.5 (migración APLICADA, `banco` v19 y `asistente` v17 DESPLEGADOS, web PUBLICADA, BUILD 83 SUBIDO iOS+Mac)
 
 El usuario pidió un último recorrido de su lista «para ya cerrar por completo» (el informe de cierre está en su
 escritorio, **fuera del repo a propósito**) y luego «las 8 que no piden decisión». Lo hicieron cuatro grupos en copias
@@ -35,7 +35,11 @@ corrección, más un cruce final entre servidor, app y web; juntado en este árb
   - `asistente` v17 y `banco` v19 desplegados con los archivos del repo (MCP de Supabase, `verify_jwt` false) y
     comprobados sin sesión ni compra (405, 400, 401 `sin_sesion`, 401 `firma`, 403 `suscripcion`; los bloques
     `*_tool_result` y `source` anidado, 400);
-  - commit en `version-1.5`, `main` adelantada al mismo commit (publica la web) y build 83.
+  - código en `5e27fb7` y número de build en `a6f8f28`; `version-1.5` = `main` empujadas, y `sitio.yml` publicó la
+    privacidad (es/en, 9-dic) y la guía con los topes (comprobado en chirogra.com);
+  - `scripts/verificar.sh` en verde con el 83; **build 83 SUBIDO** iOS y Mac desde un clon limpio de `a6f8f28`
+    («Upload succeeded»). Avisos: LinkKit sin dSYM (el de siempre) y «Account credentials have expired» de la cuenta
+    de Xcode (la subida pasó igual; si la próxima falla, volver a entrar en Xcode › Settings › Accounts).
 - **Le toca a él en App Store Connect:** el precio de $29.99, la captura de «+ Bank», App Privacy de la 1.5 (Product
   Interaction vinculado) y la descripción de la 1.5.
 
