@@ -3,6 +3,40 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (10-dic, después 3): revisión externa, 3.ª captura («Lo que todavía corregiría»): saltados por repetidos (BUILD 86 SUBIDO iOS+Mac)
+
+La revisión, ya con el 85, listó 8 cosas. Se comprobaron todas: ninguna estaba hecha del todo. El usuario eligió
+arreglar solo la **1** («Alta») antes de enviar; las otras 7 quedan para la 1.5.1 (abajo). Commits `ef42abd` (código) y
+`c23c804` (build 86). **En App Store Connect, elegir el 86.**
+- **1. Duplicados de Plaid al reconectar** (`droppingOverlap`): lo que coincidía en día e importe con lo que la cuenta
+  ya tenía de otro banco o de un archivo se saltaba sin verse (un «Uber» de $5 del banco se perdía si el archivo tenía
+  un «Starbucks» de $5 ese día y Starbucks no llegaba nunca). Exigir el nombre no se hizo: archivos y Plaid escriben
+  los comercios distinto y saldrían repetidos. Ahora:
+  - `BankFeedRules.overlapSkipped` da los apuntes de traslape de una conexión (por cuenta, desde que se conectó hasta
+    que otra conexión toma la cuenta, sin repetir el mismo número de Plaid).
+  - El detalle del banco (iPhone y iPad) tiene la fila **«Saltados por repetidos»** con el número, que abre la lista
+    (`OverlapSkippedList`); en el Mac, la fila y el botón «Ver saltados por repetidos…» del inspector abren una hoja.
+  - Cada uno se trae a «Por revisar» con `Bookkeeper.restoreOverlapSkipped`: entra como un movimiento más de Plaid
+    (con sus reglas, en la bitácora `restoreOverlap`), se borran sus apuntes y, si el banco lo vuelve a mandar, no se
+    repite (se deduplica por el número de Plaid). Si la cuenta está archivada, lo dice; si ya estaba, no hace nada.
+  - Pruebas en `RevExternaPlaidTests` («Revisión externa (3)»): el caso Uber/Starbucks, por conexión y sin repetir, y
+    que no toca un movimiento normal. 11 textos nuevos con su inglés (en el Mac, «haz clic en él» en vez de «tócalo»).
+  - QA: `-qa.saltados 1` añade la muestra (un banco «First Platypus Bank» con Uber y Zelle saltados);
+    `-qa.bancoSaltados 1` abre la lista (iPhone, iPad y la hoja del Mac) y `2` la pregunta. Visto en iPhone, iPad y Mac,
+    en español e inglés.
+  - En el Mac, el pie de sección de una `List` sale en una línea y cortado: la explicación va como fila.
+
+**Quedan de esa revisión, para la 1.5.1** (el usuario no ha decidido):
+- **2.** Lentitud al registrar (`Account.lines` se relee tras cada `save()`): pide cambiar el esquema con iCloud.
+- **3.** Migración con bases reales en GitHub: hoy se prueba con bases de cada esquema creadas por las pruebas; las
+  reales (la de la 1.0 y la copia de su Mac) se probaron a mano y no pueden ir al repo, que es público.
+- **4.** Pruebas del servidor de inicio de sesión, webhooks y fallos de Plaid y de Apple (hoy: arranque, tope y bajar
+  de plan).
+- **5.** `BankInboxMasterList` (iPad y Mac) lee todos los movimientos.
+- **6.** La campana de Inicio, ~1,7 s por dibujo con un diario grande.
+- **7.** `MAX_MENSAJES = 60` del asistente.
+- **8.** Las bases `pruebas_…` que quedan con `PRUEBAS_DB_URL` en un Postgres que no se borra.
+
 ## Dónde va (10-dic, después): revisión externa, 2.ª captura («Lo que corregiría antes de publicar») (`banco` v21 y migración DESPLEGADOS, BUILD 85 SUBIDO iOS+Mac, `main` protegida)
 
 La misma revisión, ya con el 84, pidió 7 cosas. Las 7 son ciertas y están hechas («Sí» a commit, despliegue, build 85,

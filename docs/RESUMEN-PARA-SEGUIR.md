@@ -1,10 +1,17 @@
-# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **85** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 3)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat (10-dic): enviar la 1.5 con el build 85
+## Siguiente chat (10-dic): enviar la 1.5 con el build 86
+
+**10-dic, después (3): 3.ª captura de la revisión externa y BUILD 86 SUBIDO.** La revisión, ya con el 85, listó 8
+cosas («Lo que todavía corregiría»); ninguna estaba hecha del todo. Con su «Sí» se arregló solo la 1 (la única que
+podía hacer perder un movimiento): lo que Plaid se salta al reconectar por coincidir en día e importe ahora se ve en
+**«Saltados por repetidos»** (detalle del banco; en el Mac, el inspector) y se puede traer a «Por revisar». Commits
+`ef42abd` (código) y `c23c804` (build 86); detalle y las 7 que quedan en PLAN-1.5, «Dónde va (10-dic, después 3)».
+**En App Store Connect hay que elegir el 86, no el 85.**
 
 **10-dic, después (2): 2.ª captura de la revisión externa arreglada y BUILD 85 SUBIDO.** La misma revisión, ya con el
 84, pidió 7 cosas («Lo que corregiría antes de publicar»); las 7 son ciertas y están hechas, con su «Sí»: traslape entre
@@ -21,7 +28,7 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
 (build 84); detalle en PLAN-1.5, «Dónde va (10-dic)». **En App Store Connect hay que elegir el 84, no el 83.**
 
 **Dónde está todo (comprobado el 10-dic):**
-- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después), encima de `9cf8687`. `main` está
+- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 3), encima de `c23c804`. `main` está
   protegida: se sube como siempre (`git push origin version-1.5:main` o desde `main`), pero GitHub la rechaza si ese
   commit no tiene `cambios`, `verificar` y `servidor` en verde: primero empujar `version-1.5` y esperar al verde. Para
   saltársela, Settings › Branches en GitHub. Los commits del 9-dic por la noche son `5e27fb7` (código), `a6f8f28`
@@ -33,8 +40,9 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
   `20261210120000_banco_bancos_de_mas` (`banco.conexiones.de_mas_desde`) aplicadas; `banco` v21 (10-dic) y `asistente`
   v17 desplegados tal como están en el repo. Al desplegar la v21 solo había una compra con banco (1 banco, tope 10):
   nada marcado.
-- **Build 85** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic desde un clon limpio de `ee4120a` con
-  `scripts/verificar.sh` en verde (receta en CONTEXTO, «Subir un build»). El 84 sigue ahí, pero es el 85 el que va.
+- **Build 86** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic desde un clon limpio de `c23c804` con
+  `scripts/verificar.sh` en verde (receta en CONTEXTO, «Subir un build»). El 84 y el 85 siguen ahí, pero es el 86 el
+  que va.
 - **Qué lleva la 1.5 desde el 82:** la revisión de su lista (tres pasadas el 9-dic; los informes están en su
   escritorio, **fuera del repo a propósito**: el repo es público): topes de Plaid en ventana de 31 días, tope de gasto
   del asistente, apuntes de traslape ocultos, esquema 9 (solo índices) y los arreglos de rendimiento. Detalle en
@@ -49,10 +57,10 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
    confirme que las pegó.**
 6. Capturas `05-banco` (`~/Desktop/Chirogra 1.5 – capturas para subir/`): en el iPad y el Mac ya hay 10, hay que
    quitar una (la propuesta es `05-impuestos`).
-7. Elegir el **85** y enviar la 1.5.0 iOS y Mac. **Enviar, solo con su permiso.**
+7. Elegir el **86** y enviar la 1.5.0 iOS y Mac. **Lo envía él** (eligió «Lo envío yo» el 10-dic): se le da la lista.
 
-Si quiere testers con el 85: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
-(build 82).md`), pero hay que asignar el **85** al grupo externo.
+Si quiere testers con el 86: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
+(build 82).md`), pero hay que asignar el **86** al grupo externo.
 
 **Esperan su decisión:**
 - **Permiso del asistente:** se vuelve a pedir a todos porque el texto cambió (`consentKey = "assistant.consent.2"` en
@@ -69,13 +77,16 @@ Si quiere testers con el 85: las tareas de Beta Family siguen valiendo (`~/Deskt
 - `MAX_MENSAJES = 60` corta las conversaciones largas del asistente;
 - el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra (raro).
 - bajar de plan no mira la prueba gratis (2 bancos): `banco.planes` no sabe si la compra es de prueba;
-- con `PRUEBAS_DB_URL` en el Mac, cada archivo de pruebas deja una base `pruebas_…` en ese servidor.
+- con `PRUEBAS_DB_URL` en el Mac, cada archivo de pruebas deja una base `pruebas_…` en ese servidor;
+- de la 3.ª captura de la revisión: probar en GitHub la migración con bases reales (no pueden ir al repo, que es
+  público) y pruebas del servidor de inicio de sesión, webhooks y fallos de Plaid y Apple (PLAN-1.5, «Dónde va
+  (10-dic, después 3)»).
 
 **Ver en un aparato:** la primera apertura del 83 o el 84 rehace una vez los índices del esquema 9 (puede tardar un poco más
 esa vez). Su cuenta sigue con su banco real (FAIRWINDS) con TestFlight porque está en
 `banco.produccion_con_compra_de_prueba`.
 
-**Si Apple rechaza la 1.5:** se arregla en `version-1.5`, `scripts/verificar.sh`, build 85 y, con su permiso, se
+**Si Apple rechaza la 1.5:** se arregla en `version-1.5`, `scripts/verificar.sh`, build siguiente y, con su permiso, se
 empuja y se une a `main`. La 1.4 ya está aprobada; `version-1.4` no hace falta tocarla.
 
 **Reglas que siguen en pie:**

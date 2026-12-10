@@ -414,6 +414,11 @@ tabla del principio. Se programa cuando la 1.3 esté en la tienda.
 - **Catálogo de textos:** `scripts/sync-strings.sh` solo compila iOS y marca «stale» los textos del Mac (y reordena
   claves): para pocos textos nuevos, añadirlos con un script de Python que conserve el formato (`json.dumps(indent=2,
   ensure_ascii=False, separators=(',', ' : '))`). En inglés, títulos de las tarjetas del recorrido en tipo oración.
+- **Pie de sección en una `List` del Mac (10-dic):** sale en una línea y cortado, aunque lleve `fixedSize`; un texto
+  largo va como fila (`listRowBackground(.clear)`, sin separador). En el iPhone y el iPad el pie sí crece.
+- **Disco lleno (10-dic):** con el disco lleno no arranca ningún comando (ni para borrar) y las capturas que manda el
+  usuario llegan vacías. Las compilaciones de `build/` (unos 13 GB entre todas) y los clones de cada build en el
+  scratchpad son lo más grande que dejamos; apagar los simuladores que no se usan (llegaron a estar 5 encendidos).
 
 - **CloudKit en Producción es para siempre:** solo añadir (opcionales o con valor por defecto), **nunca renombrar** (con
   CloudKit Core Data se niega y la app se cierra al abrir; `originalName` no sirve), nunca reutilizar un nombre, ningún
