@@ -22,10 +22,25 @@ Secretos del proyecto (Edge Functions › Secrets), nunca en el repo:
 
 ## Pruebas
 
-`pruebas/` prueba la función `banco` tal cual (el tope de bancos al conectar, los bancos de más al bajar de plan, el
-barrido) contra un Postgres con las migraciones del repo. Plaid, la App Store y APNs no se llaman: `pruebas/base.ts`
-simula sus respuestas y lo propio de Supabase (Vault, pg_cron). GitHub Actions las corre en cada push que toca
-`servidor/` (trabajo `servidor` de `.github/workflows/pruebas.yml`, con un Postgres 17 de verdad).
+`pruebas/` prueba la función `banco` tal cual contra un Postgres con las migraciones del repo. Plaid, la App Store,
+Iniciar sesión con Apple, APNs y Auth no se llaman: `pruebas/base.ts` simula sus respuestas (también las que fallan:
+un estado de error o sin conexión) y lo propio de Supabase (Vault, pg_cron, `auth`). GitHub Actions las corre en cada
+push que toca `servidor/` (trabajo `servidor` de `.github/workflows/pruebas.yml`, con un Postgres 17 de verdad).
+
+- `banco_test.ts`: el tope de bancos al conectar y los bancos de más al bajar de plan.
+- `sesion_test.ts`: quién entra (la sesión de Auth: caducada, de otro proyecto, anónima, mal firmada…; el secreto de
+  las pruebas; el del barrido; el código de la revisión de Apple), que una cuenta no toca lo de otra y lo que llega mal.
+- `webhook_test.ts`: la firma de los avisos de Plaid y lo que hace cada aviso; las notificaciones push y los aparatos
+  que Apple ya no conoce.
+- `plaid_test.ts`: cuando Plaid falla al sincronizar (volver a entrar, otro error, sin conexión, sin llaves, cambios
+  mientras pagina), al conectar (el banco se quita en Plaid) y al desconectar.
+- `apple_test.ts`: las compras firmadas (la cadena entera, el plan con banco, TestFlight, la prueba gratis, el
+  asistente), la App Store Server API del barrido (30 días sin plan) y borrar la cuenta con Iniciar sesión con Apple.
+
+`pruebas/apple.ts` firma compras con una cadena de certificados hecha en las pruebas. La función solo acepta la raíz de
+Apple (por su huella), así que esas compras no valen, y así se prueba. Para probar una compra buena,
+`confiarEnLaRaizDePrueba()` hace que la huella de esa raíz salga como la de Apple. Es la única trampa: la cadena, las
+fechas, las extensiones y la firma se comprueban de verdad.
 
 En el Mac, sin instalar nada en el sistema (`npm i deno` en una carpeta aparte), con PGlite en vez de Postgres:
 

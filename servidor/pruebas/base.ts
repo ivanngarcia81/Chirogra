@@ -7,12 +7,17 @@
 //   `pruebas_…` nueva en ese servidor (hace falta poder crear bases; no se borra al acabar).
 // - Lo de Supabase que un Postgres normal no tiene (`vault`, `pg_cron`, `pg_net`, `auth`, los roles) se simula aquí
 //   (`PRELUDIO`); las migraciones se aplican en orden, saltando solo los `create extension` de `pg_cron` y `pg_net`.
-// - `fetch` no sale a internet: cada prueba dice qué contesta Plaid (`respuestas`) y se apunta qué se pidió (`pedidos`).
+// - `fetch` no sale a internet: cada prueba dice qué contestan Plaid, Apple o APNs (`respuestas`, por ruta; una respuesta
+//   puede ser un `Response` con su estado, o lanzar para simular que no hay conexión) y se apunta qué se pidió
+//   (`pedidos`).
+// - La sesión de Supabase Auth (Iniciar sesión con Apple): las llaves públicas del proyecto (`/auth/v1/.well-known/
+//   jwks.json`) son las de una llave de aquí, y `sesion()` firma un token como los de Auth.
 // - `Deno.serve` no abre ningún puerto: se guarda el manejador (`manejador`) para llamarlo con un `Request`.
 //
 // Correrlas: `cd servidor && deno test -A pruebas/` (Deno 2). Ver `servidor/README.md`.
 
 import postgres from "npm:postgres@3.4.9";
+import { exportJWK, generateKeyPair, SignJWT } from "npm:jose@6.2.18";
 
 const RAIZ = new URL("../supabase/", import.meta.url);
 
@@ -79,26 +84,58 @@ async function arrancarPostgres(): Promise<string> {
 
 // ── fetch ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type Pedido = { url: string; cuerpo: Record<string, unknown> };
-/// Lo que se le pidió a fuera (Plaid, APNs, la App Store) desde la última `limpiar()`.
+export type Pedido = { url: string; metodo: string; cabeceras: Headers; cuerpo: Record<string, unknown> };
+/// Lo que se le pidió a fuera (Plaid, APNs, la App Store, Apple, Auth) desde la última `limpiar()`.
 export const pedidos: Pedido[] = [];
-/// Qué contesta Plaid a cada ruta (`/item/remove`…). Sin respuesta, 200 con `{}`.
-export const respuestas = new Map<string, (cuerpo: Record<string, unknown>) => unknown>();
+/// Qué contesta cada ruta (`/item/remove`, `/auth/token`…): lo que devuelve va como JSON con 200, salvo un `Response`,
+/// que va tal cual (con su estado). Si lanza, `fetch` falla como sin conexión. Sin respuesta, 200 con `{}`.
+export const respuestas = new Map<string, (cuerpo: Record<string, unknown>, pedido: Pedido) => unknown>();
+/// Lo que se pidió a las rutas que terminan así.
+export const pedidosA = (fin: string) => pedidos.filter((p) => new URL(p.url).pathname.endsWith(fin));
 
-globalThis.fetch = ((entrada: string | URL | Request, init?: RequestInit) => {
+/// Una respuesta con su estado, para `respuestas` (los errores de Plaid y de Apple).
+export const respuesta = (estado: number, cuerpo: unknown = {}) =>
+  new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } });
+
+// La llave de Auth del proyecto simulado: sus llaves públicas se contestan siempre (también tras `limpiar()`).
+const LLAVE_DE_AUTH = await generateKeyPair("ES256", { extractable: true });
+const JWKS_DE_AUTH = { keys: [{ ...(await exportJWK(LLAVE_DE_AUTH.publicKey)), kid: "auth-de-prueba", alg: "ES256", use: "sig" }] };
+export const PROYECTO = "https://nybetiuxfzkbfoijssfo.supabase.co";
+
+globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) => {
   const url = entrada instanceof Request ? entrada.url : String(entrada);
   let cuerpo: Record<string, unknown> = {};
-  try {
-    cuerpo = init?.body ? JSON.parse(String(init.body)) : {};
-  } catch (_) { /* no era JSON */ }
-  pedidos.push({ url, cuerpo });
+  if (init?.body instanceof URLSearchParams) cuerpo = Object.fromEntries(init.body);
+  else {
+    try {
+      cuerpo = init?.body ? JSON.parse(String(init.body)) : {};
+    } catch (_) { /* no era JSON */ }
+  }
   const ruta = new URL(url).pathname;
-  const respuesta = respuestas.get(ruta);
-  return Promise.resolve(new Response(JSON.stringify(respuesta ? respuesta(cuerpo) : {}), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  }));
+  if (ruta === "/auth/v1/.well-known/jwks.json") return respuesta(200, JWKS_DE_AUTH);
+  const pedido = { url, metodo: init?.method ?? "GET", cabeceras: new Headers(init?.headers), cuerpo };
+  pedidos.push(pedido);
+  const hacer = respuestas.get(ruta);
+  const dada = hacer ? await hacer(cuerpo, pedido) : {};
+  return dada instanceof Response ? dada : respuesta(200, dada);
 }) as typeof fetch;
+
+/// Un token de sesión de Supabase Auth para `usuario`, como los de Iniciar sesión con Apple. `cambios` cambia lo que
+/// lleva (otro emisor, otra audiencia, anónimo, caducado…); `llave`, con qué se firma.
+export async function sesion(
+  usuario: string,
+  cambios: { emisor?: string; audiencia?: string; rol?: string; anonimo?: boolean; caduca?: string | number; kid?: string } = {},
+  llave: CryptoKey = LLAVE_DE_AUTH.privateKey,
+): Promise<string> {
+  return await new SignJWT({ role: cambios.rol ?? "authenticated", is_anonymous: cambios.anonimo ?? false })
+    .setProtectedHeader({ alg: "ES256", kid: cambios.kid ?? "auth-de-prueba", typ: "JWT" })
+    .setSubject(usuario)
+    .setIssuer(cambios.emisor ?? `${PROYECTO}/auth/v1`)
+    .setAudience(cambios.audiencia ?? "authenticated")
+    .setIssuedAt()
+    .setExpirationTime(cambios.caduca ?? "1h")
+    .sign(llave);
+}
 
 // ── La función ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -125,7 +162,8 @@ export const banco = await import("../supabase/functions/banco/index.ts");
 
 /// Deja la base y lo pedido como al empezar (las migraciones se quedan).
 export async function limpiar() {
-  await sql`truncate banco.conexiones, banco.planes, banco.uso, banco.aparatos, banco.enlaces`;
+  await sql`truncate banco.conexiones, banco.planes, banco.uso, banco.aparatos, banco.enlaces, banco.revisores,
+    banco.produccion_con_compra_de_prueba, auth.identities`;
   await sql`delete from vault.secrets where name is distinct from 'banco_barrido'`;
   pedidos.length = 0;
   respuestas.clear();
@@ -138,4 +176,19 @@ export function peticion(cuerpo: Record<string, unknown>, ruta = "/banco", cabec
     headers: { "Content-Type": "application/json", "x-chirogra-prueba": SECRETO_DE_PRUEBA, ...cabeceras },
     body: JSON.stringify(cuerpo),
   }));
+}
+
+/// Una petición como la de la app publicada: con la sesión de `token` (o sin ninguna) y sin el secreto de las pruebas.
+export function peticionConSesion(cuerpo: Record<string, unknown>, token: string | null, ruta = "/banco") {
+  return manejador(new Request(`http://localhost${ruta}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(cuerpo),
+  }));
+}
+
+/// El código y el cuerpo de una respuesta de la función.
+export async function contesta(r: Response | Promise<Response>): Promise<[number, Record<string, unknown>]> {
+  const hecha = await r;
+  return [hecha.status, await hecha.json()];
 }

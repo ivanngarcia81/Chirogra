@@ -1,0 +1,88 @@
+{
+  "adjuntos" : [
+    300009
+  ],
+  "cierre" : "2026-08-22T05:00:00Z",
+  "conteos" : {
+    "Account" : 45,
+    "Attachment" : 1,
+    "AuditEvent" : 34,
+    "BankImportProfile" : 0,
+    "BankRule" : 1,
+    "BankTransaction" : 4,
+    "Bill" : 1,
+    "BillLine" : 1,
+    "BillPayment" : 0,
+    "Budget" : 1,
+    "BudgetLine" : 36,
+    "Company" : 1,
+    "CreditApplication" : 0,
+    "CreditNote" : 0,
+    "Customer" : 3,
+    "CustomerNote" : 2,
+    "Estimate" : 1,
+    "EstimateLine" : 3,
+    "Expense" : 5,
+    "ExpenseLine" : 5,
+    "Invoice" : 5,
+    "InvoiceEvent" : 6,
+    "InvoiceLine" : 7,
+    "InvoiceTaxLine" : 6,
+    "Item" : 0,
+    "JournalEntry" : 14,
+    "JournalLine" : 33,
+    "NoticeState" : 0,
+    "NumberSequence" : 4,
+    "PaymentApplication" : 2,
+    "PaymentReceived" : 2,
+    "PeriodClose" : 1,
+    "Reconciliation" : 0,
+    "RecurringTemplate" : 1,
+    "RecurringTemplateLine" : 1,
+    "TaxAgency" : 1,
+    "TaxGroup" : 1,
+    "TaxRate" : 3,
+    "Vendor" : 3
+  },
+  "empresa" : "Ríos Diseño & Obra LLC",
+  "esquema" : "5.0.0",
+  "facturas" : {
+    "F-1001" : {
+      "pendiente" : 0,
+      "total" : 180000
+    },
+    "F-1002" : {
+      "pendiente" : 210000,
+      "total" : 210000
+    },
+    "F-1003" : {
+      "pendiente" : 110002,
+      "total" : 110002
+    },
+    "F-1004" : {
+      "pendiente" : 157000,
+      "total" : 257000
+    },
+    "F-1005" : {
+      "pendiente" : 240000,
+      "total" : 240000
+    }
+  },
+  "saldos" : {
+    "1010" : 3929000,
+    "1020" : 950000,
+    "1100" : 717002,
+    "2000" : -84230,
+    "2100" : -29314,
+    "2200" : -5335,
+    "3000" : -4750000,
+    "4000" : -927000,
+    "4100" : -64667,
+    "5000" : 84230,
+    "6050" : 1840,
+    "6200" : 31000,
+    "6400" : 120000,
+    "6500" : 21475,
+    "6750" : 5999
+  }
+}
