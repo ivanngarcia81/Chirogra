@@ -96,6 +96,10 @@ final class BankFeedSync {
         didSet { UserDefaults.standard.set(planDisconnectedAt, forKey: "banca.desconectadosSinPlan") }
     }
 
+    /// Tras bajar a un plan con menos bancos, los de esta cuenta que pasan del tope y cuándo se desconectan (`nil` si
+    /// caben todos).
+    private(set) var overLimit: BankServer.OverLimit?
+
     /// Días sin plan con banco hasta que el servidor desconecta los bancos (decisión del usuario del 6-dic).
     static let daysWithoutPlan = 30
 
@@ -276,6 +280,7 @@ final class BankFeedSync {
         newAccounts = snapshot.newAccounts
         hiddenNewAccounts.formIntersection(snapshot.newAccounts)
         planExpires = snapshot.planExpires
+        overLimit = snapshot.overLimit
         for (id, date) in snapshot.planDisconnected { planDisconnectedAt[id] = date }
         let all = (try? books.context.fetch(FetchDescriptor<BankConnection>())) ?? []
         for connection in all where connection.status != .disconnected && isMine(connection) {
@@ -287,6 +292,8 @@ final class BankFeedSync {
                 // Por pasar 30 días sin plan con banco (canvas `BancaDesconectados`).
                 if snapshot.planDisconnected[connection.serverID] != nil {
                     try? books.markBankConnection(connection, status: .disconnected, errorCode: Self.noPlanCode)
+                } else if snapshot.overLimitDisconnected[connection.serverID] != nil {
+                    try? books.markBankConnection(connection, status: .disconnected, errorCode: Self.overLimitCode)
                 }
             }
         }
@@ -315,6 +322,8 @@ final class BankFeedSync {
 
     /// `lastErrorCode` de un banco desconectado por pasar 30 días sin plan con banco.
     static let noPlanCode = "SIN_PLAN"
+    /// `lastErrorCode` de un banco desconectado por pasar del tope del plan tras bajar de plan.
+    static let overLimitCode = "TOPE_DEL_PLAN"
 
     /// El servidor lo desconectó por pasar 30 días sin plan con banco (lo sabe cualquier aparato por iCloud).
     func isPlanDisconnected(_ connection: BankConnection) -> Bool {

@@ -16,6 +16,10 @@ Packages/ChirograKit/
                              y Bookkeeper, el único punto de escritura contable
   Sources/ChirograUI/        Sistema de diseño (tokens del canvas) y pantallas
   Tests/                     Swift Testing: dominio y contabilización de punta a punta
+UITests/                     Pruebas de interfaz en el simulador del iPhone
+servidor/supabase/           Funciones de Supabase (`banco`: Plaid; `asistente`: Claude) y sus migraciones
+sitio/                       chirogra.com: guía, privacidad y soporte (lo publica `.github/workflows/sitio.yml`)
+scripts/                     Verificar, sincronizar textos, tasas de sales tax, copia de seguridad
 project.yml                  Definición del proyecto para XcodeGen
 Chirogra.xcodeproj           Proyecto generado (se puede abrir directamente)
 ```
@@ -36,8 +40,7 @@ Es lo mismo que corre GitHub Actions en cada push (`.github/workflows/pruebas.ym
 (`UITests/`, objetivo `PruebasInterfaz`: cobrar, anular un cobro, emitir una factura y base caja en Reportes, tocando la
 app en el simulador del iPhone con los datos de ejemplo) se corren con `scripts/interfaz.sh` (unos 4 minutos); Actions
 las corre en un trabajo aparte. Las pruebas sueltas:
-`cd Packages/ChirograKit && swift test --skip ScreenSmokeTests` (`ScreenSmokeTests` falla desde el build 54 por
-`ImageRenderer`, pendiente). Para probar la migración con un almacén real de una versión publicada:
+`cd Packages/ChirograKit && swift test`. Para probar la migración con un almacén real de una versión publicada:
 `CHIROGRA_STORE=/ruta/Chirogra.store swift test --filter MigrationTests`.
 
 Si cambias `project.yml`, regenera el proyecto con `xcodegen generate` (y restaura `App/Chirogra.entitlements` con
@@ -64,8 +67,8 @@ en *Ajustes › iCloud y copias › Sincronizar con iCloud*.
 
 ## Estado
 
-Versiones en App Store Connect: la **1.0** (build 15) está aprobada; la **1.3.0** (build 64), que junta la 1.1, la 1.2
-y la 1.3, está en revisión. Lo que hay hoy en el código (rama `version-1.3`):
+En la App Store: la **1.4.0** (build 74; aprobada el 6-dic-2026). La **1.5.0**, con el banco por Plaid, está en
+TestFlight (build 84) y falta enviarla a revisión. Lo que hay hoy en el código (rama `version-1.5`, igual que `main`):
 
 - **Alta y empresas:** alta con sector (plan de cuentas por plantilla), varias empresas, datos de ejemplo, bienvenida y
   recorrido de la primera vez; plan para contadores con panel de clientes.
@@ -77,6 +80,11 @@ y la 1.3, está en revisión. Lo que hay hoy en el código (rama `version-1.3`):
 - **Compras:** proveedores con W-9 y aviso 1099, facturas por pagar, pagos programados y en lote, gastos con recibo
   (escaneo y lectura del texto con Vision), reclasificación en lote.
 - **Banca:** importación de extractos, bandeja de movimientos con reglas, dividir y excluir, traspasos, conciliación.
+  Desde la 1.5, **bancos conectados con Plaid** (suscripción «Chirogra + Bank»; LinkKit en iPhone y iPad, el navegador
+  en el Mac): movimientos con logo y categoría, extractos en PDF al conciliar y el traslape al reconectar el mismo banco.
+  El servidor es la función `banco` de Supabase; el detalle, en [docs/PLAN-1.5.md](docs/PLAN-1.5.md).
+- **Agenda y asistente (1.4):** avisos y calendario, impuestos estimados, resumen diario; asistente con Claude por la
+  función `asistente` de Supabase (pregunta, registra con una frase y lleva a la pantalla).
 - **Sales tax:** tasas y grupos, sugerencia por código postal (27 583 ZIP de 34 estados, aproximada y con fecha;
   `scripts/tasas/`), resumen por periodo y pago a la agencia.
 - **Reportes:** resultados, balance general y balanza en base devengado o **caja**, flujo de efectivo, antigüedad,
@@ -87,6 +95,5 @@ y la 1.3, está en revisión. Lo que hay hoy en el código (rama `version-1.3`):
 La copia de seguridad se genera desde los modelos: después de cambiar el esquema, ejecuta `scripts/gen-backup.py`
 (`BackupTests` falla si no está al día).
 
-**Previsto, no hecho:** la 1.4 (agenda y asistente con IA, [docs/PLAN-1.4.md](docs/PLAN-1.4.md)) y la 2.0 con servidor
-(Plaid, Stripe, el contador dentro de los libros, nómina; [docs/PLAN-2.0.md](docs/PLAN-2.0.md)). Hoy no hay conexión
-directa con bancos: los movimientos entran por archivo.
+**Previsto, no hecho:** la 2.0 (Stripe, el contador dentro de los libros, nómina; [docs/PLAN-2.0.md](docs/PLAN-2.0.md);
+para el banco manda [docs/PLAN-1.5.md](docs/PLAN-1.5.md)). Para seguir el trabajo: [docs/RESUMEN-PARA-SEGUIR.md](docs/RESUMEN-PARA-SEGUIR.md).

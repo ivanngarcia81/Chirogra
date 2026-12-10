@@ -70,6 +70,11 @@ const TOPES_DEL_BANCO: Record<string, number> = {
   "com.chirogra.app.contador.mensual": 25,
 };
 
+/// Cuántos bancos admite el plan (0 si no trae el banco).
+export function topeDelProducto(producto: string): number {
+  return TOPES_DEL_BANCO[producto] ?? 0;
+}
+
 /// El plan trae el banco.
 export function productoConBanco(producto: string): boolean {
   return !!TOPES_DEL_BANCO[producto];

@@ -416,6 +416,15 @@ struct CashBasisPending {
     }
 }
 
+/// Cuántas veces se lee el diario entero (`postedEntries`) dentro de `DiaryReads.$current.withValue(...)`. Para las
+/// pruebas de `LedgerReading`: antes medían el tiempo contra una lectura y en GitHub, con las pruebas en paralelo, el
+/// tiempo variaba de más (revisión externa del 10-dic). Fuera de una prueba no hay contador y no cuenta nada.
+@MainActor
+final class DiaryReads {
+    @TaskLocal static var current: DiaryReads?
+    var count = 0
+}
+
 /// Las cuentas y las líneas de los reportes en una base, leídas del diario **una sola vez** y solo cuando se piden.
 /// Para los cálculos que piden varios reportes seguidos: los cuatro trimestres de los impuestos estimados y los avisos
 /// (presupuesto excedido y pago al IRS). Antes cada reporte volvía a leer todo el diario (con 6.000 líneas, 0,1 s cada

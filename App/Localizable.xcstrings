@@ -39591,6 +39591,52 @@
           }
         }
       }
+    },
+    "%lld bancos se desconectan el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld banks will be disconnected on %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld bancos se desconectan el %2$@"
+          }
+        }
+      }
+    },
+    "1 banco se desconecta el %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bank will be disconnected on %@"
+          }
+        }
+      }
+    },
+    "Desde que cambiaste de plan tienes más bancos de los que admite. Ese día se desconectan los conectados más recientemente; si antes desconectas tú los que no uses (en «Gestionar bancos»), los demás siguen. Lo que ya llegó se queda en tus libros." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Since you changed plans you have more banks than it includes. On that day the most recently connected ones will be disconnected; if you disconnect the ones you don’t use before then (in “Manage Banks”), the rest stay connected. What already arrived stays in your books."
+          }
+        }
+      }
+    },
+    "Tu plan admite %lld bancos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your plan includes %lld banks"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

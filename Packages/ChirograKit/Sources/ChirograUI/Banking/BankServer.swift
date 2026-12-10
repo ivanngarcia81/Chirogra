@@ -68,25 +68,51 @@ enum BankServer {
         let planExpires: Date?
         /// `serverID` → cuándo se desconectó por pasar 30 días sin plan con banco.
         let planDisconnected: [String: Date]
+        /// Tras bajar a un plan con menos bancos, los de esta cuenta que pasan del tope (`nil` si caben todos).
+        let overLimit: OverLimit?
+        /// `serverID` → cuándo se desconectó por pasar del tope del plan tras bajar de plan.
+        let overLimitDisconnected: [String: Date]
+    }
+
+    /// Revisión externa del 10-dic (2): al bajar a un plan con menos bancos, el servidor desconecta a los 30 días los
+    /// conectados más recientemente que pasan del tope, salvo que antes la persona desconecte otros.
+    struct OverLimit: Sendable, Equatable {
+        /// Cuántos bancos admite el plan.
+        let cap: Int
+        /// `serverID` de los de esta cuenta que se desconectan.
+        let connections: [String]
+        /// Cuándo se desconectan.
+        let date: Date
     }
 
     static func snapshot() async throws -> Snapshot {
+        try snapshot(from: try await raw("conexiones", [:]))
+    }
+
+    /// La respuesta de `conexiones` (aparte, para las pruebas).
+    static func snapshot(from data: Data) throws -> Snapshot {
         struct Flag: Decodable { let id: String; let cuentas_nuevas: Bool? }
         struct Gone: Decodable { let id: String; let desconectada_el: Date }
+        struct Over: Decodable { let tope: Int; let conexiones: [String]; let el: Date }
         struct Reply: Decodable {
             let conexiones: [PlaidConnectionInfo]
             let plan_vence: Date?
             let desconectadas: [Gone]?
+            /// Un servidor anterior no los manda.
+            let de_mas: Over?
+            let quitadas_por_tope: [Gone]?
         }
         struct Flags: Decodable { let conexiones: [Flag] }
-        let data = try await raw("conexiones", [:])
         guard let reply = try? decoder.decode(Reply.self, from: data) else { throw BankServerError.server }
         let flags = (try? decoder.decode(Flags.self, from: data))?.conexiones ?? []
         return Snapshot(connections: reply.conexiones,
                         newAccounts: Set(flags.filter { $0.cuentas_nuevas == true }.map(\.id)),
                         planExpires: reply.plan_vence,
                         planDisconnected: Dictionary((reply.desconectadas ?? []).map { ($0.id, $0.desconectada_el) },
-                                                     uniquingKeysWith: { first, _ in first }))
+                                                     uniquingKeysWith: { first, _ in first }),
+                        overLimit: reply.de_mas.map { OverLimit(cap: $0.tope, connections: $0.conexiones, date: $0.el) },
+                        overLimitDisconnected: Dictionary((reply.quitadas_por_tope ?? []).map { ($0.id, $0.desconectada_el) },
+                                                          uniquingKeysWith: { first, _ in first }))
     }
 
     /// Los bancos conectados de esta persona (de todas sus empresas).

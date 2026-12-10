@@ -180,6 +180,7 @@ public struct Bookkeeper {
 
     /// Asientos contabilizados de la empresa.
     public func postedEntries() throws -> [JournalEntry] {
+        DiaryReads.current?.count += 1
         let posted = EntryStatus.posted.rawValue
         return try fetch(JournalEntry.self, #Predicate { $0.statusRaw == posted })
     }

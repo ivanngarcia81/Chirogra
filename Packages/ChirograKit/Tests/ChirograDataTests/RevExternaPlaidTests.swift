@@ -65,6 +65,65 @@ extension PlaidSyncTests {
         #expect(try details(checking, day: -3) == ["Amazon", "Pago"])
     }
 
+    func overlapMarks() throws -> [BankTransaction] {
+        try container.mainContext.fetch(FetchDescriptor<BankTransaction>()).filter(\.isOverlapMark)
+    }
+
+    @Test("Revisión externa (2): si el que faltaba llega primero y el que estaba en otra vuelta, entra el que faltaba")
+    func overlapAcrossPagesWrongFirst() throws {
+        let (_, new, checking, _) = try reconnectToSameAccount(lastOld: -3, oldAmounts: [-2_500])
+        let amazon = PlaidTransaction(id: "q-amazon", accountID: "b-che", date: plaidDate(-3), amount: -2_500, name: "Amazon",
+                                      merchant: "Amazon", logoURL: "https://logos/amazon.png", category: "GENERAL_MERCHANDISE")
+        let first = try books.applyPlaidSync(PlaidSyncPage(turn: "1", added: [amazon]), to: new, now: today)
+        #expect(first.added == 0)        // solo hay un sitio y nada mejor todavía: se salta
+        let pago = newLine("q-pago", -3, -2_500, "Pago")
+        let second = try books.applyPlaidSync(PlaidSyncPage(turn: "2", added: [pago]), to: new, now: today)
+        #expect(second.added == 1)       // «Amazon», que vuelve a entrar
+        #expect(second.duplicates == 1)  // «Pago», que ya estaba
+        #expect(try details(checking, day: -3) == ["Amazon", "Pago"])
+        let back = try #require(try books.bankTransactions(account: checking).first { $0.externalID == "q-amazon" })
+        #expect(back.status == .toReview)
+        #expect(back.payee == "Amazon")
+        #expect(back.merchantLogoURL == "https://logos/amazon.png")
+        #expect(back.merchantCategory == "GENERAL_MERCHANDISE")
+        #expect(try overlapMarks().map(\.externalID) == ["q-pago"])
+
+        // Si las dos vueltas vuelven a llegar (el turno no se confirmó), nada cambia.
+        for page in [PlaidSyncPage(turn: "1", added: [amazon]), PlaidSyncPage(turn: "2", added: [pago])] {
+            #expect(try books.applyPlaidSync(page, to: new, now: today).added == 0)
+        }
+        #expect(try details(checking, day: -3) == ["Amazon", "Pago"])
+        #expect(try overlapMarks().map(\.externalID) == ["q-pago"])
+    }
+
+    @Test("Revisión externa (2): sin nombres parecidos, lo saltado en una vuelta se queda saltado (como antes)")
+    func overlapAcrossPagesWithoutNamesKeepsMark() throws {
+        let (_, new, checking, _) = try reconnectToSameAccount(lastOld: -3, oldAmounts: [-2_500])
+        try books.applyPlaidSync(PlaidSyncPage(turn: "1", added: [newLine("x1", -3, -2_500, "Uno")]), to: new, now: today)
+        let second = try books.applyPlaidSync(PlaidSyncPage(turn: "2", added: [newLine("x2", -3, -2_500, "Dos")]), to: new, now: today)
+        #expect(second.added == 1)
+        #expect(try details(checking, day: -3) == ["Dos", "Pago"])
+        #expect(try overlapMarks().map(\.externalID) == ["x1"])
+    }
+
+    @Test("Revisión externa (2): dos de la otra fuente y tres vueltas: al final faltan justo los que no estaban")
+    func overlapAcrossThreePages() throws {
+        // La otra fuente: «Pago» y «Shell» de $25 el día -3. El banco nuevo trae «Amazon», «Shell» y «Pago», uno por vuelta.
+        let checking = try account("1010")
+        try books.importStatementLines([
+            BankStatementLine(date: day(-3), amount: -2_500, details: "Pago", externalID: "csv1"),
+            BankStatementLine(date: day(-3), amount: -2_500, details: "POS SHELL OIL", externalID: "csv2"),
+        ], source: .csv, into: checking)
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-3))
+        for (turn, name) in [("1", "Amazon"), ("2", "Shell"), ("3", "Pago")] {
+            try books.applyPlaidSync(PlaidSyncPage(turn: turn, added: [transaction("p-\(name)", -3, -2_500, name)]),
+                                     to: connection, now: today)
+        }
+        #expect(try details(checking, day: -3) == ["Amazon", "POS SHELL OIL", "Pago"])
+        #expect(Set(try overlapMarks().map(\.externalID)) == ["p-Shell", "p-Pago"])
+    }
+
     @Test("Revisión externa: las palabras del traslape, sin mayúsculas, acentos ni números sueltos; el cheque aparte")
     func overlapWordsNormalize() {
         #expect(Bookkeeper.overlapWords("Café TOSTADO 063015", "SF**POOL**", check: "") == ["cafe", "tostado", "pool"])

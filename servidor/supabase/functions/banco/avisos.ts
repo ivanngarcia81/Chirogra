@@ -110,3 +110,20 @@ export function avisoMovimientos(c: Record<string, any>) {
     datos: { chirogra: "banco-movimientos", conexion: String(c.id), empresa: String(c.empresa ?? "") },
   });
 }
+
+/// Al bajar a un plan con menos bancos (revisión externa del 10-dic, 2): «Tu plan admite 10 bancos y tienes 12. Los 2
+/// conectados más recientemente se desconectan el 9 ene; antes puedes desconectar tú los que no uses.»
+export function avisoDeMas(tope: number, tienes: number, el: Date) {
+  return (idioma: "es" | "en"): Aviso => {
+    const sobran = tienes - tope;
+    const dia = new Intl.DateTimeFormat(idioma === "en" ? "en-US" : "es-US", { day: "numeric", month: "short", timeZone: "UTC" })
+      .format(el);
+    return {
+      texto: idioma === "en"
+        ? `Your plan includes ${tope} banks and you have ${tienes}. ${sobran === 1 ? "The most recently connected one" : `The ${sobran} most recently connected`} will be disconnected on ${dia}; before then you can disconnect the ones you don't use.`
+        : `Tu plan admite ${tope} bancos y tienes ${tienes}. ${sobran === 1 ? "El conectado más recientemente se desconecta" : `Los ${sobran} conectados más recientemente se desconectan`} el ${dia}; antes puedes desconectar tú los que no uses.`,
+      datos: { chirogra: "banco-de-mas" },
+      grupo: "banco-de-mas",
+    };
+  };
+}

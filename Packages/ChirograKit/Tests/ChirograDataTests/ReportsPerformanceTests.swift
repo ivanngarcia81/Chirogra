@@ -52,11 +52,13 @@ struct ReportsPerformanceTests {
         try books.setAnnualBudget(1_200, account: supplies, in: budget, calendar: calendar)
     }
 
-    /// La más rápida de tres: lo que cuesta de verdad, sin el ruido de la máquina.
-    private func fastest(_ work: () throws -> Void) rethrows -> Duration {
-        var best = Duration.seconds(1_000)
-        for _ in 0..<3 { best = min(best, try ContinuousClock().measure(work)) }
-        return best
+    /// Cuántas veces lee `work` el diario entero. Antes se medía el tiempo contra una lectura (la más rápida de tres),
+    /// y en GitHub, con todas las pruebas a la vez, fallaba sin motivo (revisión externa del 10-dic): contar no depende
+    /// de la máquina.
+    private func diaryReads(_ work: () throws -> Void) rethrows -> Int {
+        let reads = DiaryReads()
+        try DiaryReads.$current.withValue(reads) { try work() }
+        return reads.count
     }
 
     @Test("Impuestos estimados: los trimestres con una lectura del diario y los mismos números", arguments: AccountingBasis.allCases)
@@ -77,9 +79,8 @@ struct ReportsPerformanceTests {
         #expect(summary.focus.profit > 0)
 
         // Antes, una lectura del diario por trimestre empezado (2 a 4); ahora, una.
-        let read = try fastest { _ = try books.ledgerLines(basis: basis) }
-        let elapsed = try fastest { _ = try books.estimatedTaxSummary(today: asOf, basis: basis, calendar: calendar) }
-        #expect(elapsed < read * 2, "El resumen tardó \(elapsed); leer el diario, \(read)")
+        #expect(try diaryReads { _ = try books.ledgerLines(basis: basis) } == 1)
+        #expect(try diaryReads { _ = try books.estimatedTaxSummary(today: asOf, basis: basis, calendar: calendar) } == 1)
     }
 
     @Test("Avisos: presupuesto e impuestos estimados con una lectura del diario y los mismos avisos", arguments: AccountingBasis.allCases)
@@ -103,8 +104,6 @@ struct ReportsPerformanceTests {
         #expect(tax.first?.days == 5)
 
         // Antes, una lectura por trimestre más la del presupuesto (3 a 5); ahora, una para todos.
-        let read = try fastest { _ = try books.ledgerLines(basis: basis) }
-        let elapsed = try fastest { _ = try books.notices(asOf: asOf, calendar: calendar, basis: basis) }
-        #expect(elapsed < read * 2, "Los avisos tardaron \(elapsed); leer el diario, \(read)")
+        #expect(try diaryReads { _ = try books.notices(asOf: asOf, calendar: calendar, basis: basis) } == 1)
     }
 }

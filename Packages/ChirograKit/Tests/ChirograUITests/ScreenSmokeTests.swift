@@ -11,10 +11,18 @@ import Testing
 struct ScreenSmokeTests {
     let container = SampleData.makeContainer()
 
-    func render<V: View>(_ view: V) -> Bool {
+    func render<V: View>(_ view: V, in container: ModelContainer? = nil) -> Bool {
         // Sin el inspector nativo del Mac: `ImageRenderer` no puede alojarlo (en la app sí se ve).
-        ImageRenderer(content: view.environment(\.macReportInspectorEnabled, false).modelContainer(container)
-            .frame(width: 390, height: 844)).nsImage != nil
+        let renderer = ImageRenderer(content: AnyView(view.environment(\.macReportInspectorEnabled, false)
+            .modelContainer(container ?? self.container).frame(width: 390, height: 844)))
+        let drawn = renderer.nsImage != nil
+        // Se desmonta dentro de un dibujo: al soltar el `ImageRenderer` con la pantalla puesta, las filas de una
+        // `List` del Mac (vistas propias de AppKit con su propio grafo) quitan sus `onAppear`/`onDisappear` fuera
+        // de una actualización y SwiftUI se cae con «no current update to enqueue action to» (Facturas, por las
+        // filas con `recorridoObjetivo`, desde el build 54).
+        renderer.content = AnyView(EmptyView())
+        _ = renderer.nsImage
+        return drawn
     }
 
     @Test func home() { #expect(render(HomeView())) }
@@ -28,8 +36,7 @@ struct ScreenSmokeTests {
     @Test func journalEditor() { #expect(render(JournalEntryEditorView())) }
     @Test func taxes() { #expect(render(TaxesView())) }
     @Test func onboarding() throws {
-        let empty = try ChirograStore.makeContainer(inMemory: true)
-        #expect(ImageRenderer(content: OnboardingView().modelContainer(empty).frame(width: 390, height: 844)).nsImage != nil)
+        #expect(render(OnboardingView(), in: try ChirograStore.makeContainer(inMemory: true)))
     }
 }
 

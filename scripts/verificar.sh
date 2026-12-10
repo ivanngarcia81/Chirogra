@@ -6,7 +6,7 @@
 # Uso: scripts/verificar.sh           (todo, unos minutos)
 #      scripts/verificar.sh --rapido  (solo las pruebas)
 #
-# ScreenSmokeTests se salta: falla desde el build 54 (pendiente de arreglar, docs/RESUMEN-PARA-SEGUIR.md).
+# ScreenSmokeTests vuelve a correr (10-dic): se caía desde el build 54 al soltar el `ImageRenderer` con Facturas puesta.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,7 +41,7 @@ mismo_build() {
 }
 
 pruebas() {
-  (cd Packages/ChirograKit && swift test --skip ScreenSmokeTests)
+  (cd Packages/ChirograKit && swift test)
 }
 
 compilar() {

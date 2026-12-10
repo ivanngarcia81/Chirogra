@@ -28,8 +28,10 @@
 //   quitar-aparato { token }                       → { ok }
 // `enlace` con `conexion` y `cuentas: true` abre Plaid para elegir otras cuentas del banco (cuentas nuevas); con
 // `conexion` y `extractos: true`, para dar permiso de extractos a un banco conectado antes de ellos.
-// `conexiones` trae también `cuentas_nuevas` de cada una, `plan_vence` (el último plan con banco visto) y
-// `desconectadas` (las que se desconectaron por pasar 30 días sin plan, con su fecha).
+// `conexiones` trae también `cuentas_nuevas` de cada una, `plan_vence` (el último plan con banco visto),
+// `desconectadas` (las que se desconectaron por pasar 30 días sin plan, con su fecha), `de_mas` (tras bajar a un plan
+// con menos bancos: `{ tope, conexiones, el }`, las que se desconectan y cuándo; `null` si caben todas) y
+// `quitadas_por_tope` (las que ya se desconectaron por eso, con su fecha).
 // Sin sesión: `/banco/webhook` (los avisos de Plaid, firmados) y `/banco/barrido` (pg_cron, cada día, con su secreto).
 // Errores: { error: <código> } con el estado HTTP del caso; los de Plaid, { error: "plaid", plaid, solicitud }.
 // `terminar-navegador` con `canjear: false` (el Mac nuevo) no conecta el banco nuevo: devuelve su `public_token`, el
@@ -59,8 +61,8 @@ import {
   quitarItem,
 } from "./plaid.ts";
 import { iguales, type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
-import { planDelBanco } from "../_shared/apple.ts";
-import { avisar, avisoPideEntrar } from "./avisos.ts";
+import { planDelBanco, topeDelProducto } from "../_shared/apple.ts";
+import { avisar, avisoDeMas, avisoPideEntrar } from "./avisos.ts";
 import { comprobarLlave, revocarApple } from "./apple-id.ts";
 import { estadoDeLaSuscripcion, tiendaEncendida } from "./tienda.ts";
 import { DIRECCION_WEBHOOK, recibirWebhook, webhookAutentico } from "./webhook.ts";
@@ -75,6 +77,8 @@ const TURNO_MINUTOS = 3;
 const DIAS_DE_HISTORIA = 730;
 /// Sin plan con banco, los bancos quedan en pausa y a los 30 días se desconectan (decisión del usuario del 6-dic).
 const DIAS_SIN_PLAN = 30;
+/// Tras bajar a un plan con menos bancos, los de más se desconectan a los 30 días (revisión externa del 10-dic, 2).
+const DIAS_DE_MAS = 30;
 /// Las desconectadas por falta de plan se recuerdan este tiempo (la app dice «se desconectaron el 30 dic»).
 const DIAS_DE_RECUERDO = 120;
 /// El banco falso de sandbox para `conectar-prueba` (First Platypus Bank, sin OAuth).
@@ -101,8 +105,8 @@ const DIA_MS = 86_400_000;
 ///   mes en que se conecta, aunque se desconecte enseguida.
 /// - En la prueba gratis del plan aún no hay ingreso: 2 bancos conectados, 2 pedidos de extractos al mes y 3 bancos
 ///   nuevos al mes.
-/// Lo rechazado no cuenta, y lo contado se devuelve si al final no se hace (`devolver`). Los bancos que ya están
-/// conectados no se tocan si el plan baja.
+/// Lo rechazado no cuenta, y lo contado se devuelve si al final no se hace (`devolver`). Si el plan baja, los bancos de
+/// más se desconectan a los 30 días (`revisarDeMas`).
 const DIAS_DE_LOS_TOPES = 31;
 const EXTRACTOS_POR_BANCO_AL_MES = 2;
 const bancosNuevosAlMes = (tope: number) => tope + Math.ceil(tope / 2);
@@ -857,15 +861,29 @@ async function conexiones(quien: Quien) {
      where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'
      order by creada`;
   const [plan] = await sql`select vence from banco.planes where usuario = ${quien.usuario} and ambiente = ${quien.ambiente}`;
-  const sinPlan = await sql`
-    select id, institucion, desconectada_el from banco.conexiones
+  // Las de un barrido: por pasar 30 días sin plan (`desconectadas`, también para las apps de antes) o por pasar del tope
+  // tras bajar de plan (`quitadas_por_tope`: las de antes las ven solo como desconectadas, sin decir «sin plan»).
+  const quitadas = await sql`
+    select id, institucion, desconectada_el, error from banco.conexiones
      where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado = 'desconectada'
        and desconectada_el is not null
      order by desconectada_el desc`;
+  const fecha = (c: Fila) => ({ id: c.id, institucion: c.institucion, desconectada_el: c.desconectada_el });
+  // Tras bajar de plan, los suyos que pasan del tope y cuándo se desconectan (los de otras cuentas con la misma compra
+  // no se ven aquí: no los puede tocar desde esta cuenta).
+  let deMas = null;
+  for (const r of await revisarDeMas({ usuario: quien.usuario, ambiente: quien.ambiente })) {
+    const suyas = r.conexiones.filter((c) => c.usuario === quien.usuario);
+    if (suyas.length) {
+      deMas = { tope: r.tope, conexiones: suyas.map((c) => c.id), el: new Date(Math.min(...suyas.map(seDesconecta))) };
+    }
+  }
   return json({
     conexiones: filas.map(conexionParaLaApp),
     plan_vence: plan?.vence ?? null,
-    desconectadas: sinPlan.map((c) => ({ id: c.id, institucion: c.institucion, desconectada_el: c.desconectada_el })),
+    desconectadas: quitadas.filter((c) => c.error !== ERROR_DE_MAS).map(fecha),
+    de_mas: deMas,
+    quitadas_por_tope: quitadas.filter((c) => c.error === ERROR_DE_MAS).map(fecha),
   });
 }
 
@@ -873,13 +891,75 @@ async function conexiones(quien: Quien) {
 // El barrido de cada día (pg_cron): recordatorios, los 30 días sin plan y lo viejo
 // ===========================================================================
 
+/// Quita en Plaid un banco que desconecta el barrido (deja de cobrarse) y lo deja apuntado con su motivo y su fecha.
+async function quitarPorElBarrido(c: Fila, error: string) {
+  if (c.llave) {
+    await quitarItem(c.ambiente, await llaveDe(c));
+    await sql`delete from vault.secrets where id = ${c.llave}`;
+  }
+  await sql`
+    update banco.conexiones
+       set estado = 'desconectada', llave = null, error = ${error}, desconectada_el = now(), de_mas_desde = null,
+           turno = null, turno_hasta = null, cursor_pendiente = null
+     where id = ${c.id}`;
+}
+
+/// `error` de los bancos que el barrido desconectó por pasar del tope del plan tras bajar de plan.
+const ERROR_DE_MAS = "TOPE_DEL_PLAN";
+
+/// Un banco de más: cuándo se desconecta (30 días después de marcarlo), en milisegundos.
+type DeMas = { id: string; usuario: string; institucion: string; de_mas_desde: Date };
+const seDesconecta = (c: DeMas) => new Date(c.de_mas_desde).getTime() + DIAS_DE_MAS * DIA_MS;
+
+/// Los bancos de más de cada compra de un plan con banco vigente (con `solo`, la de esa persona), revisión externa del
+/// 10-dic (2). El tope es del plan: cuentan juntos los bancos de todas las cuentas de Chirogra con la misma compra, como
+/// en `contarConexiones`. Pasan del tope los conectados más recientemente: se marcan desde hoy (`de_mas_desde`) y los que
+/// vuelven a caber (desconectó otros o subió de plan) se desmarcan. No quita nada: lo hace el barrido a los 30 días. Una
+/// compra con el plan vencido se queda como está: de eso se ocupan los 30 días sin plan.
+async function revisarDeMas(solo?: { usuario: string; ambiente: Ambiente }) {
+  const compras = solo
+    ? await sql`
+      select ambiente, tienda, transaccion_original from banco.planes
+       where usuario = ${solo.usuario} and ambiente = ${solo.ambiente}`
+    : await sql`select distinct ambiente, tienda, transaccion_original from banco.planes`;
+  const revisadas: { tope: number; usuarios: string[]; conexiones: DeMas[]; marcadas: number }[] = [];
+  for (const compra of compras) {
+    const planes = await sql`
+      select usuario, producto, vence from banco.planes
+       where ambiente = ${compra.ambiente} and tienda = ${compra.tienda}
+         and transaccion_original = ${compra.transaccion_original}
+       order by vence desc`;
+    const tope = topeDelProducto(String(planes[0]?.producto ?? ""));
+    if (!tope || new Date(planes[0].vence).getTime() < Date.now()) continue;
+    const usuarios = planes.map((p) => String(p.usuario));
+    const filas = await sql`
+      select id, usuario, institucion, de_mas_desde from banco.conexiones
+       where ambiente = ${compra.ambiente} and estado <> 'desconectada' and usuario in ${sql(usuarios)}
+       order by creada, id`;
+    const caben = filas.slice(0, tope).filter((c) => c.de_mas_desde).map((c) => c.id);
+    if (caben.length) await sql`update banco.conexiones set de_mas_desde = null where id in ${sql(caben)}`;
+    const sobran = filas.slice(tope);
+    const nuevas = sobran.filter((c) => !c.de_mas_desde).map((c) => c.id);
+    let conexiones = sobran as unknown as DeMas[];
+    if (nuevas.length) {
+      const marcadas = await sql`
+        update banco.conexiones set de_mas_desde = now() where id in ${sql(nuevas)} and de_mas_desde is null
+        returning id, de_mas_desde`;
+      const desde = new Map(marcadas.map((m) => [m.id, m.de_mas_desde]));
+      conexiones = sobran.map((c) => ({ ...c, de_mas_desde: c.de_mas_desde ?? desde.get(c.id) ?? new Date() })) as DeMas[];
+    }
+    revisadas.push({ tope, usuarios, conexiones, marcadas: nuevas.length });
+  }
+  return revisadas;
+}
+
 async function secretoDelBarrido(): Promise<string> {
   const [s] = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'banco_barrido'`;
   return (s?.decrypted_secret as string | undefined) ?? "";
 }
 
 async function barrido() {
-  const hecho = { recordatorios: 0, desconectadas: 0, revisadas: 0, asistente: 0 };
+  const hecho = { recordatorios: 0, desconectadas: 0, revisadas: 0, asistente: 0, de_mas_avisadas: 0, de_mas_quitadas: 0 };
 
   // «Pide volver a entrar» sin arreglar: recordatorio a los 3 días y otro a los 7; nunca más.
   const pendientes = await sql`
@@ -905,7 +985,10 @@ async function barrido() {
       const estado = await estadoDeLaSuscripcion(p.transaccion_original, p.tienda);
       if (!estado) continue;
       if (estado.vigente && estado.conBanco) {
-        await sql`update banco.planes set vence = ${new Date(estado.vence)}, visto = now() where usuario = ${p.usuario} and ambiente = ${p.ambiente}`;
+        // También el producto: al bajar de plan, Apple renueva con el nuevo y aquí se ve antes que en la app.
+        await sql`
+          update banco.planes set vence = ${new Date(estado.vence)}, producto = ${estado.producto}, visto = now()
+           where usuario = ${p.usuario} and ambiente = ${p.ambiente}`;
         continue;
       }
       const sinBancoDesde = Math.max(new Date(p.vence).getTime(), estado.conBanco ? estado.vence : 0);
@@ -914,19 +997,30 @@ async function barrido() {
         select * from banco.conexiones where usuario = ${p.usuario} and ambiente = ${p.ambiente} and estado <> 'desconectada'`;
       for (const c of filas) {
         try {
-          if (c.llave) {
-            await quitarItem(c.ambiente, await llaveDe(c));
-            await sql`delete from vault.secrets where id = ${c.llave}`;
-          }
-          await sql`
-            update banco.conexiones
-               set estado = 'desconectada', llave = null, error = 'SIN_PLAN', desconectada_el = now(),
-                   turno = null, turno_hasta = null, cursor_pendiente = null
-             where id = ${c.id}`;
+          await quitarPorElBarrido(c, "SIN_PLAN");
           hecho.desconectadas++;
         } catch (e) {
           console.error("barrido", c.id, String(e));
         }
+      }
+    }
+  }
+
+  // Bancos de más tras bajar de plan: aviso al marcarlos y, a los 30 días, se quitan en Plaid.
+  for (const r of await revisarDeMas()) {
+    if (r.marcadas > 0) {
+      const el = new Date(Math.min(...r.conexiones.map((c) => seDesconecta(c))));
+      for (const usuario of r.usuarios) await avisar(sql, usuario, avisoDeMas(r.tope, r.tope + r.conexiones.length, el));
+      hecho.de_mas_avisadas += r.marcadas;
+    }
+    for (const c of r.conexiones.filter((c) => seDesconecta(c) <= Date.now())) {
+      try {
+        const [fila] = await sql`select * from banco.conexiones where id = ${c.id} and estado <> 'desconectada'`;
+        if (!fila) continue;
+        await quitarPorElBarrido(fila, ERROR_DE_MAS);
+        hecho.de_mas_quitadas++;
+      } catch (e) {
+        console.error("barrido de más", c.id, String(e));
       }
     }
   }
@@ -1165,3 +1259,6 @@ Deno.serve(async (req) => {
     return json({ error: "servidor" }, 500);
   }
 });
+
+/// Para las pruebas del servidor (`servidor/pruebas/`). La función se usa igual, por `Deno.serve`.
+export { barrido, conectarCon, contarConexiones, revisarDeMas, type Topes };

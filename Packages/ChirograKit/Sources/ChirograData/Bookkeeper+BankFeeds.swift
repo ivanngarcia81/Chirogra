@@ -346,15 +346,21 @@ extension Bookkeeper {
         // banco de antes no cuentan: son líneas de ese banco que nunca entraron en los libros, y lo de la otra fuente
         // (`others`) sigue ahí entero. Cuenta todo apunte suyo, también si la build 82 lo devolvió a la bandeja.
         var skippedIDs = Set<String>()
-        var skipped: [OverlapKey: Int] = [:]
+        var marks: [OverlapKey: [String]] = [:]
+        var markRecords: [String: [BankTransaction]] = [:]
         for mark in try fetch(BankTransaction.self, #Predicate {
             $0.accountID == nil && $0.categoryAccountID == accountID && $0.importedAt >= ownSince
-        }) where skippedIDs.insert(mark.externalID).inserted {
-            skipped[OverlapKey(day: calendar.startOfDay(for: mark.date), amount: mark.amount), default: 0] += 1
+        }) {
+            markRecords[mark.externalID, default: []].append(mark)
+            guard skippedIDs.insert(mark.externalID).inserted else { continue }
+            marks[OverlapKey(day: calendar.startOfDay(for: mark.date), amount: mark.amount), default: []].append(mark.externalID)
         }
 
-        // Qué líneas no entran: por cada clave, las que quedan por saltar (`others` menos lo ya saltado). Si el banco trae
-        // más con esa clave, las que más palabras comparten con alguno de la otra fuente; a igual parecido, las primeras.
+        // Qué líneas no entran. Por cada clave hay tantos sitios como movimientos de la otra fuente (o como apuntes ya
+        // hechos, si son más). Se los quedan los que más palabras comparten con alguno de la otra fuente, compitiendo
+        // con lo ya saltado en vueltas anteriores: si ahora llega el que de verdad estaba, lo saltado por error vuelve a
+        // entrar (revisión externa del 10-dic, 2: «Amazon» en una vuelta y «Pago» en otra dejaban fuera «Amazon»). A
+        // igual parecido, se queda lo ya saltado y después las primeras líneas: sin nombres, como antes.
         var candidates: [OverlapKey: [Int]] = [:]
         var seen = Set<String>()
         for (index, line) in lines.enumerated() {
@@ -364,21 +370,36 @@ extension Bookkeeper {
             candidates[OverlapKey(day: day, amount: line.amount), default: []].append(index)
         }
         var toSkip = Set<Int>()
+        var toRevive: [String] = []
         for (key, indices) in candidates {
-            let room = others[key, default: 0] - skipped[key, default: 0]
-            guard room > 0 else { continue }
-            guard indices.count > room else {
+            let markIDs = marks[key, default: []].sorted()
+            let slots = max(others[key, default: 0], markIDs.count)
+            guard slots > 0 else { continue }
+            guard indices.count + markIDs.count > slots else {
                 toSkip.formUnion(indices)
                 continue
             }
             let words = otherWords[key, default: []]
-            let likeness = Dictionary(uniqueKeysWithValues: indices.map { index in
+            func likeness(_ texts: (String, String, String), check: String) -> Int {
+                let mine = Self.overlapWords(texts.0, texts.1, texts.2, check: check)
+                return words.map { $0.intersection(mine).count }.max() ?? 0
+            }
+            // De mayor a menor (parecido, 1 si ya estaba saltado, orden al revés).
+            var pool: [(rank: (Int, Int, Int), line: Int?, mark: String?)] = []
+            for (order, id) in markIDs.enumerated() {
+                guard let mark = markRecords[id]?.first else { continue }
+                let rank = likeness((mark.details, mark.payee, mark.memo), check: mark.checkNumber)
+                pool.append(((rank, 1, -order), nil, id))
+            }
+            for index in indices {
                 let line = lines[index]
-                let mine = Self.overlapWords(line.details, line.payee, line.memo, check: line.checkNumber)
-                return (index, words.map { $0.intersection(mine).count }.max() ?? 0)
-            })
-            let ranked = indices.sorted { (likeness[$0]!, -$0) > (likeness[$1]!, -$1) }
-            toSkip.formUnion(ranked.prefix(room))
+                pool.append(((likeness((line.details, line.payee, line.memo), check: line.checkNumber), 0, -index), index, nil))
+            }
+            pool.sort { $0.rank > $1.rank }
+            for (position, entry) in pool.enumerated() {
+                if let index = entry.line, position < slots { toSkip.insert(index) }
+                if let id = entry.mark, position >= slots { toRevive.append(id) }
+            }
         }
 
         // La empresa, una vez: `insert` la buscaba en cada apunte (dos o tres consultas con todo lo insertado sin
@@ -402,12 +423,27 @@ extension Bookkeeper {
             skippedIDs.insert(line.externalID)
             let mark = BankTransaction(accountID: nil, date: day, amount: line.amount, details: line.details,
                                        externalID: line.externalID, source: .plaid)
+            // Todo lo de la línea, por si en otra vuelta vuelve a entrar (`toRevive`).
+            mark.payee = line.payee
+            mark.memo = line.memo
+            mark.checkNumber = line.checkNumber
+            mark.merchantLogoURL = line.merchantLogoURL
+            mark.merchantCategory = line.merchantCategory
             mark.status = .ignored
             mark.ignoreReason = Self.overlapReason
             mark.categoryAccountID = account.id
             mark.companyID = companyID
             insert(mark)
             summary.duplicates += 1
+        }
+        // Lo saltado por error en una vuelta anterior entra ahora como un movimiento más del banco (con sus reglas y su
+        // revisión), y su apunte se borra: `importStatementLines` solo busca repetidos en la cuenta, no entre los apuntes.
+        for id in toRevive {
+            guard let records = markRecords[id], let mark = records.first else { continue }
+            kept.append(BankStatementLine(date: mark.date, amount: mark.amount, details: mark.details, payee: mark.payee,
+                                          memo: mark.memo, checkNumber: mark.checkNumber, externalID: id,
+                                          merchantLogoURL: mark.merchantLogoURL, merchantCategory: mark.merchantCategory))
+            records.forEach(context.delete)
         }
         return kept
     }

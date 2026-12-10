@@ -1,11 +1,14 @@
 # Verificación de cada cambio (revisión externa del 21-nov): en cada push y pull request corre scripts/verificar.sh
-# (pruebas del paquete, apps de iOS y Mac compiladas, número de build). El repo es público: los minutos de macOS de
-# GitHub Actions no se cobran.
+# (pruebas del paquete, apps de iOS y Mac compiladas, número de build) y, desde el 10-dic, las pruebas del servidor
+# (`servidor/pruebas/`, contra un Postgres de verdad). El repo es público: los minutos de GitHub Actions no se cobran.
+#
+# `main` está protegida (revisión externa del 10-dic, 5): para subirla, `verificar` y `servidor` tienen que estar en
+# verde en ese commit. Por eso el flujo corre en todo push, también solo de notas: `cambios` mira qué cambió y, si no
+# toca la app o el servidor, sus trabajos se saltan (para GitHub, saltado cuenta como en verde).
 name: Pruebas
 on:
   push:
     branches: [main, "version-*"]
-    paths-ignore: ["sitio/**", "docs/**", "**.md"]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -14,7 +17,38 @@ concurrency:
   group: pruebas-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  cambios:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.mira.outputs.app }}
+      servidor: ${{ steps.mira.outputs.servidor }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: mira
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Sin con qué comparar (rama nueva, a mano): todo.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "app=true" >> "$GITHUB_OUTPUT"; echo "servidor=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          app=false; servidor=false
+          while IFS= read -r f; do
+            case "$f" in
+              "") ;;
+              servidor/*) servidor=true ;;
+              .github/workflows/pruebas.yml) app=true; servidor=true ;;
+              sitio/*|docs/*|*.md) ;;
+              *) app=true ;;
+            esac
+          done < <(git diff --name-only "$BASE" "$GITHUB_SHA")
+          echo "app=$app servidor=$servidor"
+          echo "app=$app" >> "$GITHUB_OUTPUT"; echo "servidor=$servidor" >> "$GITHUB_OUTPUT"
   verificar:
+    needs: cambios
+    if: needs.cambios.outputs.app == 'true'
     # macos-26 solo trae hasta Xcode 26.6, que se cae compilando el paquete (21-nov). La imagen xcode-27 (en
     # «preview» de GitHub) trae Xcode 27; se usa el 27.0, el mismo con que se suben los builds.
     runs-on: xcode-27
@@ -27,8 +61,11 @@ jobs:
           xcodebuild -version
       - name: Verificar
         run: zsh scripts/verificar.sh
-  # Pruebas de interfaz (23-nov): los flujos principales en el simulador del iPhone (scripts/interfaz.sh).
+  # Pruebas de interfaz (23-nov): los flujos principales en el simulador del iPhone (scripts/interfaz.sh). No es de las
+  # obligatorias para `main`: el simulador de GitHub a veces no abre la app o pierde el teclado (3 de 30 hasta el 10-dic).
   interfaz:
+    needs: cambios
+    if: needs.cambios.outputs.app == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -46,3 +83,34 @@ jobs:
           name: interfaz-xcresult
           path: build/interfaz/Resultado.xcresult
           retention-days: 7
+  # Pruebas del servidor (revisión externa del 10-dic, 3): la función `banco` contra un Postgres 17 con las migraciones
+  # del repo; Plaid, la App Store y APNs, simulados (`servidor/pruebas/base.ts`). En el Mac corren con PGlite.
+  servidor:
+    needs: cambios
+    if: needs.cambios.outputs.servidor == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PRUEBAS_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: servidor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Tipos y lint
+        run: |
+          deno check supabase/functions/banco/index.ts supabase/functions/asistente/index.ts pruebas/*.ts
+          deno lint supabase/functions pruebas
+      - name: Pruebas
+        run: deno test -A pruebas/

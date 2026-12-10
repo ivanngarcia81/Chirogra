@@ -29,6 +29,8 @@ export type EstadoDeLaSuscripcion = {
   vigente: boolean;
   /// El plan de la última transacción trae el banco.
   conBanco: boolean;
+  /// El producto de la última transacción (al bajar de plan, el nuevo desde que se renueva).
+  producto: string;
   /// Cuándo vence (o venció) la última transacción, en milisegundos.
   vence: number;
 };
@@ -54,7 +56,8 @@ export async function estadoDeLaSuscripcion(original: string, tienda: string): P
         const t = await verificarJWS(String(ultima.signedTransactionInfo ?? ""));
         const vence = typeof t.expiresDate === "number" ? t.expiresDate : 0;
         // 1 vigente, 3 reintento de cobro, 4 periodo de gracia; 2 vencida, 5 revocada.
-        const estado = { vigente: [1, 3, 4].includes(Number(ultima.status)), conBanco: productoConBanco(String(t.productId)), vence };
+        const producto = String(t.productId);
+        const estado = { vigente: [1, 3, 4].includes(Number(ultima.status)), conBanco: productoConBanco(producto), producto, vence };
         if (!mejor || estado.vence > mejor.vence) mejor = estado;
       }
     }

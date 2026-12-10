@@ -179,6 +179,8 @@ struct BankBanner: Equatable {
         case planEnding(Date)
         /// Se desconectaron por pasar 30 días sin plan con banco (canvas `BancaDesconectados`).
         case planDisconnected(Date?)
+        /// Tras bajar a un plan con menos bancos, los de más se desconectan en esa fecha (revisión externa del 10-dic).
+        case overLimit(BankServer.OverLimit)
         case offline
     }
 
@@ -197,6 +199,9 @@ struct BankBanner: Equatable {
         let reachable = zip(connections, access).filter { $0.1 != .otherAccount }.map(\.0)
         if let connection = reachable.first(where: { sync.liveState(of: $0) == .needsLogin }) {
             return BankBanner(kind: .needsLogin(connection))
+        }
+        if !connections.isEmpty, let over = sync.overLimit, !over.connections.isEmpty {
+            return BankBanner(kind: .overLimit(over))
         }
         let states = connections.filter { sync.access(to: $0) == .full }.map { ($0, sync.liveState(of: $0)) }
         if let (connection, _) = states.first(where: { $0.1 == .fetchingHistory }) { return BankBanner(kind: .fetching(connection)) }
@@ -270,6 +275,8 @@ struct BankBannerCard: View {
             IconTile(systemImage: "person.fill", foreground: Palette.gray)
         case .planDisconnected:
             IconTile(systemImage: "powerplug", foreground: Palette.gray)
+        case .overLimit:
+            IconTile(systemImage: "calendar.badge.clock", foreground: Palette.gray)
         case .paused, .planEnding:
             IconTile(systemImage: "pause", foreground: Palette.gray)
         case .offline:
@@ -343,6 +350,13 @@ struct BankBannerCard: View {
                          date.map { String(localized: "Tus bancos se desconectaron el \($0.dayMonth)") }
                             ?? String(localized: "Tus bancos se desconectaron"),
                          String(localized: "Pasaron 30 días sin plan con banco. Lo que ya llegó sigue en tus libros. Para que vuelvan a llegar movimientos, elige un plan con banco y conéctalos otra vez; o sigue importando CSV u OFX."),
+                         action: Action(title: String(localized: "Ver planes"), run: showPlans))
+        case .overLimit(let over):
+            let extra = over.connections.count
+            return Texts(dot: Palette.orange, color: Palette.warning, String(localized: "Tu plan admite \(over.cap) bancos"),
+                         extra == 1 ? String(localized: "1 banco se desconecta el \(over.date.dayMonth)")
+                             : String(localized: "\(extra) bancos se desconectan el \(over.date.dayMonth)"),
+                         String(localized: "Desde que cambiaste de plan tienes más bancos de los que admite. Ese día se desconectan los conectados más recientemente; si antes desconectas tú los que no uses (en «Gestionar bancos»), los demás siguen. Lo que ya llegó se queda en tus libros."),
                          action: Action(title: String(localized: "Ver planes"), run: showPlans))
         case .paused:
             return Texts(.paused(nil), String(localized: "Sin plan con banco"), String(localized: "Tus bancos están en pausa"),
