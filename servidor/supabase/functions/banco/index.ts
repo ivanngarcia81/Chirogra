@@ -229,21 +229,30 @@ async function llaveDe(c: Fila): Promise<string> {
 }
 
 /// Los bancos conectados de esta persona y, con `compra`, también los de las otras cuentas de Chirogra con la misma
-/// compra (`banco.planes`): el tope de bancos conectados es del plan.
-async function contarConexiones(quien: Quien, compra: Compra | null = null): Promise<number> {
+/// compra (`banco.planes`): el tope de bancos conectados es del plan. `db`: la transacción de `conectarCon`.
+async function contarConexiones(
+  quien: Quien,
+  compra: Compra | null = null,
+  db: postgres.Sql | postgres.TransactionSql = sql,
+): Promise<number> {
   const [{ n }] = compra
-    ? await sql`
+    ? await db`
       select count(*)::int as n from banco.conexiones
        where ambiente = ${quien.ambiente} and estado <> 'desconectada'
          and (usuario = ${quien.usuario} or usuario in (
            select usuario from banco.planes
             where ambiente = ${quien.ambiente} and transaccion_original = ${compra.original}
               and tienda = ${compra.tienda}))`
-    : await sql`
+    : await db`
       select count(*)::int as n from banco.conexiones
        where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'`;
   return n;
 }
+
+/// El candado de quien comparte el tope de bancos conectados (`contarConexiones`): la compra del plan o, sin ella, la
+/// cuenta. Lo toma `conectarCon` para contar y guardar el banco nuevo de una vez.
+const candadoDelTope = (quien: Quien, compra: Compra | null) =>
+  `banco.tope:${quien.ambiente}:${compra ? claveDeLaCompra(compra) : claveDeLaCuenta(quien)}`;
 
 /// Comprueba que cabe otro banco conectado (403: `tope`, o `limite_prueba` en la prueba gratis) y devuelve los topes.
 async function cabeOtra(quien: Quien, compra: unknown): Promise<Topes> {
@@ -411,11 +420,21 @@ async function conectarCon(quien: Quien, publicToken: string, empresa: string | 
     const banco = await datosDelBanco(amb, item?.institution_id);
     const [s] = await sql`select vault.create_secret(${access_token}, ${"plaid-" + item_id}) as id`;
     llave = s.id;
-    const [c] = await sql`
-      insert into banco.conexiones (usuario, empresa, ambiente, item_id, llave, institucion_id, institucion, webhook_puesto)
-      values (${quien.usuario}, ${empresa}, ${amb}, ${item_id}, ${llave}, ${item?.institution_id ?? ""}, ${banco.nombre},
-              ${item?.webhook === DIRECCION_WEBHOOK})
-      returning *`;
+    // El tope de bancos conectados se vuelve a contar aquí, con el candado puesto y en la misma transacción que guarda
+    // el banco: `cabeOtra` contó antes de abrir Plaid, y dos aparatos que terminaban a la vez cerca del tope pasaban
+    // los dos (revisión externa del 10-dic). El que llega segundo se para y su Item se quita en Plaid (abajo).
+    const c = await sql.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext(${candadoDelTope(quien, topes.compra)}))`;
+      if (await contarConexiones(quien, topes.compra, tx) >= topes.bancos) {
+        throw new Fallo(topes.prueba ? "limite_prueba" : "tope", `ya hay ${topes.bancos} bancos conectados`, 403);
+      }
+      const [fila] = await tx`
+        insert into banco.conexiones (usuario, empresa, ambiente, item_id, llave, institucion_id, institucion, webhook_puesto)
+        values (${quien.usuario}, ${empresa}, ${amb}, ${item_id}, ${llave}, ${item?.institution_id ?? ""}, ${banco.nombre},
+                ${item?.webhook === DIRECCION_WEBHOOK})
+        returning *`;
+      return fila;
+    });
     id = c.id;
     const { accounts } = await plaid(amb, "/accounts/get", { access_token });
     // deno-lint-ignore no-explicit-any

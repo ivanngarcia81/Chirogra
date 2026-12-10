@@ -298,8 +298,10 @@ extension Bookkeeper {
     // Al volver a conectar el mismo banco, «Traer desde» sugiere el último día que la cuenta ya tenía (de otro banco o de
     // un archivo) para no perder lo que el banco asentó ese día después de la última bajada. Plaid da otros ids al banco
     // nuevo, así que lo de ese día (o de antes, si la persona eligió una fecha anterior) se empareja por día e importe:
-    // si otra fuente tiene k movimientos con esa clave, los primeros k de este banco no entran. Dos cafés iguales el mismo
-    // día y uno ya estaba: entra el otro. Los saltados quedan apuntados como movimientos sin cuenta, para que el
+    // si otra fuente tiene k movimientos con esa clave, k de este banco no entran. Dos cafés iguales el mismo día y uno
+    // ya estaba: entra el otro. Si el banco trae más de k con esa clave, no entran los que más se parecen por nombre a
+    // los de la otra fuente (revisión externa del 10-dic: antes eran los primeros, y «Pago» y «Amazon» de $25 el mismo
+    // día dejaban fuera «Amazon» y repetían «Pago»). Los saltados quedan apuntados como movimientos sin cuenta, para que el
     // historial que llega en varias vueltas no salte de más ni de menos (`BankTransaction.isOverlapMark`: las pantallas y
     // los recuentos los quitan con `BankTransaction.visible`, y no se revisan, excluyen ni devuelven a la bandeja).
     // Bloque aparte de la búsqueda por `externalID` de `importStatementLines`: solo mira los días del traslape.
@@ -328,12 +330,15 @@ extension Bookkeeper {
         let plaid = BankSourceKind.plaid.rawValue
         let ownSince = feed.createdAt
         var others: [OverlapKey: Int] = [:]
+        var otherWords: [OverlapKey: [Set<String>]] = [:]
         var ownIDs = Set<String>()
         for bank in try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && $0.date >= first && $0.date < end }) {
             if bank.sourceRaw == plaid && bank.importedAt >= ownSince {
                 ownIDs.insert(bank.externalID)
             } else {
-                others[OverlapKey(day: calendar.startOfDay(for: bank.date), amount: bank.amount), default: 0] += 1
+                let key = OverlapKey(day: calendar.startOfDay(for: bank.date), amount: bank.amount)
+                others[key, default: 0] += 1
+                otherWords[key, default: []].append(Self.overlapWords(bank.details, bank.payee, bank.memo, check: bank.checkNumber))
             }
         }
         // Lo que este mismo banco ya saltó en vueltas anteriores (por id, sin contar dos veces el mismo): sus apuntes son
@@ -348,11 +353,39 @@ extension Bookkeeper {
             skipped[OverlapKey(day: calendar.startOfDay(for: mark.date), amount: mark.amount), default: 0] += 1
         }
 
+        // Qué líneas no entran: por cada clave, las que quedan por saltar (`others` menos lo ya saltado). Si el banco trae
+        // más con esa clave, las que más palabras comparten con alguno de la otra fuente; a igual parecido, las primeras.
+        var candidates: [OverlapKey: [Int]] = [:]
+        var seen = Set<String>()
+        for (index, line) in lines.enumerated() {
+            let day = calendar.startOfDay(for: line.date)
+            guard day <= lastOther, !ownIDs.contains(line.externalID), !skippedIDs.contains(line.externalID),
+                  seen.insert(line.externalID).inserted else { continue }
+            candidates[OverlapKey(day: day, amount: line.amount), default: []].append(index)
+        }
+        var toSkip = Set<Int>()
+        for (key, indices) in candidates {
+            let room = others[key, default: 0] - skipped[key, default: 0]
+            guard room > 0 else { continue }
+            guard indices.count > room else {
+                toSkip.formUnion(indices)
+                continue
+            }
+            let words = otherWords[key, default: []]
+            let likeness = Dictionary(uniqueKeysWithValues: indices.map { index in
+                let line = lines[index]
+                let mine = Self.overlapWords(line.details, line.payee, line.memo, check: line.checkNumber)
+                return (index, words.map { $0.intersection(mine).count }.max() ?? 0)
+            })
+            let ranked = indices.sorted { (likeness[$0]!, -$0) > (likeness[$1]!, -$1) }
+            toSkip.formUnion(ranked.prefix(room))
+        }
+
         // La empresa, una vez: `insert` la buscaba en cada apunte (dos o tres consultas con todo lo insertado sin
         // guardar), y una vuelta con muchos repetidos crecía con el cuadrado.
         let companyID = try resolvedCompanyID()
         var kept: [BankStatementLine] = []
-        for line in lines {
+        for (index, line) in lines.enumerated() {
             let day = calendar.startOfDay(for: line.date)
             guard day <= lastOther, !ownIDs.contains(line.externalID) else {
                 kept.append(line)
@@ -362,12 +395,10 @@ extension Bookkeeper {
                 summary.duplicates += 1
                 continue
             }
-            let key = OverlapKey(day: day, amount: line.amount)
-            guard skipped[key, default: 0] < others[key, default: 0] else {
+            guard toSkip.contains(index) else {
                 kept.append(line)
                 continue
             }
-            skipped[key, default: 0] += 1
             skippedIDs.insert(line.externalID)
             let mark = BankTransaction(accountID: nil, date: day, amount: line.amount, details: line.details,
                                        externalID: line.externalID, source: .plaid)
@@ -379,6 +410,23 @@ extension Bookkeeper {
             summary.duplicates += 1
         }
         return kept
+    }
+
+    /// Las palabras con que se comparan dos movimientos del mismo día e importe en el traslape: en minúsculas y sin
+    /// acentos, de tres caracteres o más y sin las que son solo números (las referencias cambian de un banco a otro); el
+    /// número de cheque, aparte.
+    static func overlapWords(_ texts: String..., check: String) -> Set<String> {
+        var words = Set<String>()
+        for text in texts {
+            let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+            for word in folded.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            where word.count >= 3 && !word.allSatisfy(\.isNumber) {
+                words.insert(String(word))
+            }
+        }
+        let check = check.trimmingCharacters(in: .whitespaces)
+        if !check.isEmpty { words.insert("#" + check) }
+        return words
     }
 
     /// El banco quitó un movimiento que se había saltado por traslape: deja libre su sitio. Por sus ids (índice del

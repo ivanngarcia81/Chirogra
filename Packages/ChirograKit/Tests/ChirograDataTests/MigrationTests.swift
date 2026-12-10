@@ -273,11 +273,11 @@ struct MigrationTests {
         let url = try Self.temporaryStore()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         for suffix in ["", "-wal", "-shm"] {
-            let from = URL(filePath: source.path() + suffix)
-            if FileManager.default.fileExists(atPath: from.path()) { try FileManager.default.copyItem(at: from, to: URL(filePath: url.path() + suffix)) }
+            let from = URL(filePath: source.path(percentEncoded: false) + suffix)
+            if FileManager.default.fileExists(atPath: from.path(percentEncoded: false)) { try FileManager.default.copyItem(at: from, to: URL(filePath: url.path(percentEncoded: false) + suffix)) }
         }
         let folder = source.deletingLastPathComponent().appending(path: ".Chirogra_SUPPORT")
-        if FileManager.default.fileExists(atPath: folder.path()) {
+        if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
             try FileManager.default.copyItem(at: folder, to: url.deletingLastPathComponent().appending(path: ".Chirogra_SUPPORT"))
         }
         let container = try ChirograStore.makeContainer(url: url)
