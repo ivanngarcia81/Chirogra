@@ -4852,6 +4852,26 @@
         }
       }
     },
+    "Al volver a conectar %@, no entró lo que coincidía en día e importe con lo que la cuenta ya tenía de otro banco o de un archivo. Si alguno no estaba en tus libros, haz clic en él para traerlo a «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When %@ was reconnected, anything matching the date and amount of a transaction the account already had from another bank or a file was skipped. If one wasn’t in your books, click it to bring it to “To Review”."
+          }
+        }
+      }
+    },
+    "Al volver a conectar %@, no entró lo que coincidía en día e importe con lo que la cuenta ya tenía de otro banco o de un archivo. Si alguno no estaba en tus libros, tócalo para traerlo a «Por revisar»." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When %@ was reconnected, anything matching the date and amount of a transaction the account already had from another bank or a file was skipped. If one wasn’t in your books, tap it to bring it to “To Review”."
+          }
+        }
+      }
+    },
     "Algunos gastos no se cambiaron" : {
       "localizations" : {
         "en" : {
@@ -14395,6 +14415,16 @@
         }
       }
     },
+    "Entra en «Por revisar» como un movimiento más del banco. Si ya estaba en tus libros, quedará repetido: exclúyelo allí." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It goes to “To Review” like any other bank transaction. If it was already in your books, it will be a duplicate: exclude it there."
+          }
+        }
+      }
+    },
     "Entradas y salidas" : {
       "localizations" : {
         "en" : {
@@ -15182,6 +15212,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This transaction has already been reviewed."
+          }
+        }
+      }
+    },
+    "Este movimiento ya no está entre los saltados por repetidos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This transaction is no longer among the skipped duplicates."
           }
         }
       }
@@ -18822,6 +18862,16 @@
         }
       }
     },
+    "La cuenta %@ está archivada: desarchívala para traer el movimiento." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %@ account is archived: unarchive it to bring the transaction in."
+          }
+        }
+      }
+    },
     "La cuenta de la línea %lld está archivada o es una cuenta padre." : {
       "localizations" : {
         "en" : {
@@ -21273,6 +21323,16 @@
         }
       }
     },
+    "Movimiento saltado por repetido traído a «Por revisar»: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transaction skipped as a duplicate brought to “To Review”: %@"
+          }
+        }
+      }
+    },
     "Movimientos" : {
       "localizations" : {
         "en" : {
@@ -22461,6 +22521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing left to review. Import the next statement when you have it."
+          }
+        }
+      }
+    },
+    "No queda ningún movimiento saltado." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No skipped transactions left."
           }
         }
       }
@@ -29151,6 +29221,16 @@
         }
       }
     },
+    "Saltados por repetidos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped as duplicates"
+          }
+        }
+      }
+    },
     "Saltar" : {
       "localizations" : {
         "en" : {
@@ -31839,6 +31919,16 @@
         }
       }
     },
+    "¿Traer «%@» a «Por revisar»?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring “%@” to “To Review”?"
+          }
+        }
+      }
+    },
     "TIN" : {
       "localizations" : {
         "en" : {
@@ -33110,6 +33200,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bring in your bank"
+          }
+        }
+      }
+    },
+    "Traer a Por revisar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring to To Review"
           }
         }
       }
@@ -35302,6 +35402,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View Report"
+          }
+        }
+      }
+    },
+    "Ver saltados por repetidos…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View skipped duplicates…"
           }
         }
       }

@@ -102,4 +102,28 @@ public enum BankFeedRules {
         }
         return count
     }
+
+    /// Lo que este banco se saltó por repetido al volver a conectarlo (`BankTransaction.isOverlapMark`): los apuntes de
+    /// sus cuentas de los libros hechos mientras eran suyas (el mismo reparto que `broughtCount`), uno por movimiento del
+    /// banco (dos aparatos pueden haber hecho el mismo) y del más reciente al más antiguo. `marks`: los movimientos sin
+    /// cuenta. Revisión externa del 10-dic (3): antes no se veían en ninguna parte.
+    public static func overlapSkipped(of connection: BankConnection, feeds: [BankFeed], connections: [BankConnection],
+                                      marks: [BankTransaction]) -> [BankTransaction] {
+        let connectedAt = Dictionary(connections.map { ($0.id, $0.connectedAt) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var found: [BankTransaction] = []
+        for feed in feeds where feed.connectionID == connection.id {
+            guard let accountID = feed.accountID else { continue }
+            let start = connection.connectedAt
+            let end = feeds.filter { $0.accountID == accountID && $0.connectionID != connection.id }
+                .compactMap { $0.connectionID.flatMap { connectedAt[$0] } }
+                .filter { $0 > start }
+                .min()
+            for mark in marks where mark.isOverlapMark && mark.categoryAccountID == accountID && mark.importedAt >= start
+                && end.map({ mark.importedAt < $0 }) ?? true {
+                if seen.insert("\(accountID.uuidString)|\(mark.externalID)").inserted { found.append(mark) }
+            }
+        }
+        return found.sorted { $0.date != $1.date ? $0.date > $1.date : $0.importedAt < $1.importedAt }
+    }
 }

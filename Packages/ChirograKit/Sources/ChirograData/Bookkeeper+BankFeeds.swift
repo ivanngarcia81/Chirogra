@@ -304,6 +304,10 @@ extension Bookkeeper {
     // día dejaban fuera «Amazon» y repetían «Pago»). Los saltados quedan apuntados como movimientos sin cuenta, para que el
     // historial que llega en varias vueltas no salte de más ni de menos (`BankTransaction.isOverlapMark`: las pantallas y
     // los recuentos los quitan con `BankTransaction.visible`, y no se revisan, excluyen ni devuelven a la bandeja).
+    // Emparejar por día e importe puede saltarse uno que no estaba (la otra fuente tenía «Starbucks» de $5 y el banco
+    // solo trae «Uber» de $5 ese día): por eso se ven en «Saltados por repetidos» del banco
+    // (`BankFeedRules.overlapSkipped`) y cada uno se puede traer a «Por revisar» (`restoreOverlapSkipped`; revisión
+    // externa del 10-dic, 3).
     // Bloque aparte de la búsqueda por `externalID` de `importStatementLines`: solo mira los días del traslape.
 
     /// `ignoreReason` de los apuntes de lo saltado por traslape (`accountID` vacío; la cuenta, en `categoryAccountID`).
@@ -472,6 +476,35 @@ extension Bookkeeper {
         for mark in try bankTransactions(externalIDs: removed) where mark.isOverlapMark {
             context.delete(mark)
         }
+    }
+
+    /// «Traer a Por revisar» un movimiento que se saltó por repetido al volver a conectar el banco: entra en su cuenta
+    /// como uno más del banco (con sus reglas y su revisión, como lo que vuelve a entrar en `droppingOverlap`) y se borran
+    /// sus apuntes, también la copia de otro aparato. Si la cuenta ya lo tiene, solo se borran los apuntes. Al venir con
+    /// la hora de ahora cuenta como de este banco: si el banco lo vuelve a mandar, no se repite. Devuelve el movimiento
+    /// que entró.
+    @discardableResult
+    public func restoreOverlapSkipped(_ mark: BankTransaction) throws -> BankTransaction? {
+        guard mark.isOverlapMark, let account = try account(id: mark.categoryAccountID) else {
+            throw BookkeepingError.invalidState(String(localized: "Este movimiento ya no está entre los saltados por repetidos."))
+        }
+        guard !account.isArchived else {
+            throw BookkeepingError.invalidState(String(localized: "La cuenta \(account.maskedName) está archivada: desarchívala para traer el movimiento."))
+        }
+        let accountID: UUID? = account.id
+        let line = BankStatementLine(date: mark.date, amount: mark.amount, details: mark.details, payee: mark.payee,
+                                     memo: mark.memo, checkNumber: mark.checkNumber, externalID: mark.externalID,
+                                     merchantLogoURL: mark.merchantLogoURL, merchantCategory: mark.merchantCategory)
+        var changes = Self.bankDetails(mark)
+        changes.value(String(localized: "Cuenta"), account.maskedName)
+        audit("BankTransaction", mark.id, "restoreOverlap",
+              String(localized: "Movimiento saltado por repetido traído a «Por revisar»: \(mark.details)"), changes: changes)
+        for copy in try bankTransactions(externalIDs: [mark.externalID])
+        where copy.isOverlapMark && copy.categoryAccountID == accountID {
+            context.delete(copy)
+        }
+        // Guarda el borrado, la bitácora y el movimiento nuevo juntos; si falla, `saveOrRollback` lo deshace todo.
+        return try importStatementLines([line], source: .plaid, into: account).imported.first
     }
 
     // ── Fin del traslape al reconectar ─────────────────────────────────────────────────────────────────────────────

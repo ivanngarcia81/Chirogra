@@ -199,8 +199,9 @@ extension BankTransaction {
     /// Apunte de lo que se saltó por repetido al volver a conectar un banco (`Bookkeeper.overlapReason`): sin cuenta de
     /// los libros, solo para no traerlo dos veces. Son los únicos movimientos sin cuenta (los de un archivo o de Plaid
     /// siempre entran en una), así que también lo es uno que una versión anterior devolvió a la bandeja o excluyó con
-    /// otro motivo. No sale en ninguna pantalla ni cuenta en ningún recuento (`visible(_:)`), y no se revisa, excluye ni
-    /// devuelve a la bandeja.
+    /// otro motivo. No sale en las pantallas de movimientos ni cuenta en ningún recuento (`visible(_:)`), y no se revisa,
+    /// excluye ni devuelve a la bandeja: solo se ve en «Saltados por repetidos» del banco, desde donde se trae a «Por
+    /// revisar» (`Bookkeeper.restoreOverlapSkipped`).
     public var isOverlapMark: Bool { accountID == nil }
 
     /// `filter` sin los apuntes del traslape (`isOverlapMark`): lo que piden las pantallas, las insignias y los recuentos.

@@ -211,9 +211,13 @@ struct MacConnectedBanksPage: View {
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.sourceRaw == "plaid" })) private var plaid: [BankTransaction]
+    /// Los movimientos sin cuenta: lo saltado por repetido al volver a conectar (`BankTransaction.isOverlapMark`).
+    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.accountID == nil }) private var overlapMarks: [BankTransaction]
     @State private var sync = BankFeedSync.shared
     @State private var subscription = SubscriptionStore.shared
     @State private var selection: UUID?
+    /// El banco cuya lista «Saltados por repetidos» está abierta.
+    @State private var showingSkipped: BankConnection?
     @State private var query = ""
     @State private var connecting = false
     @State private var reconnecting: BankConnection?
@@ -330,6 +334,22 @@ struct MacConnectedBanksPage: View {
         .sheet(isPresented: $showsPlans) {
             BankPlansSheet(origin: .settings) { showsPlans = false }
         }
+        .sheet(item: $showingSkipped) { connection in
+            NavigationStack {
+                OverlapSkippedList(connection: connection)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Listo") { showingSkipped = nil } }
+                    }
+            }
+            .frame(minWidth: 520, idealWidth: 560, minHeight: 420, idealHeight: 480)
+        }
+        #if DEBUG
+        .task {
+            guard QABanking.skippedStep > 0 else { return }
+            try? await Task.sleep(for: .seconds(1))
+            showingSkipped = shown.first { skippedCount($0) > 0 }
+        }
+        #endif
         .alert(Text("¿Desconectar \(disconnecting?.institutionName ?? "")?"),
                isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } })) {
             Button("Desconectar", role: .destructive) {
@@ -487,7 +507,14 @@ struct MacConnectedBanksPage: View {
             MacInspectorSection(title: String(localized: "Conexión")) {
                 MacInspectorRow(String(localized: "Conectado"), value: connectedText(connection, access: access))
                 MacInspectorRow(String(localized: "Movimientos traídos"), value: "\(broughtCount(connection))")
+                if skippedCount(connection) > 0 {
+                    MacInspectorRow(String(localized: "Saltados por repetidos"), value: "\(skippedCount(connection))")
+                }
                 MacInspectorRow(String(localized: "Acceso"), value: String(localized: "Solo lectura · con Plaid"))
+            }
+            if skippedCount(connection) > 0 {
+                Button("Ver saltados por repetidos…") { showingSkipped = connection }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
             switch access {
             case .full:
@@ -551,6 +578,11 @@ struct MacConnectedBanksPage: View {
     /// Solo lo que trajo este banco: tras reconectar, la cuenta tiene también lo del banco de antes.
     private func broughtCount(_ connection: BankConnection) -> Int {
         BankFeedRules.broughtCount(of: connection, feeds: feeds, connections: connections, transactions: plaid)
+    }
+
+    /// Lo que este banco se saltó por repetido al volver a conectarlo (revisión externa del 10-dic, 3).
+    private func skippedCount(_ connection: BankConnection) -> Int {
+        BankFeedRules.overlapSkipped(of: connection, feeds: feeds, connections: connections, marks: overlapMarks).count
     }
 
     // MARK: Cambios

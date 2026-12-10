@@ -90,6 +90,48 @@ enum QABanking {
         }
         _ = try? books.importStatementLines(lines, source: .plaid, into: checking)
     }
+
+    /// `-qa.saltados 1` (con `-qa.muestra 1`): un banco «reconectado» sin red, con dos movimientos saltados por repetidos
+    /// (revisión externa del 10-dic, 3): un archivo trajo «STARBUCKS» de $5 y el banco solo trae «Uber» de $5 ese día, y
+    /// lo mismo con un cheque. Con `-qa.pestana banking -qa.bancoBancos 1 -qa.bancoDetalle 1 -qa.bancoAcceso sinsesion`
+    /// se abre su detalle sin hablar con el servidor; `-qa.bancoSaltados 1` abre además la lista, y con `2` también la
+    /// pregunta de traer el primero.
+    static func addSkippedSample(_ context: ModelContext) {
+        guard defaults.bool(forKey: "qa.saltados") else { return }
+        let books = Bookkeeper(context: context, actor: "QA")
+        guard let checking = try? books.accounts().first(where: { $0.subtype == .bank && !$0.isArchived }) else { return }
+        let today = Calendar.current.startOfDay(for: .now)
+        func day(_ offset: Int) -> Date { Calendar.current.date(byAdding: .day, value: offset, to: today) ?? today }
+        func plaidDay(_ offset: Int) -> String {
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: day(offset))
+            return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        }
+        do {
+            try books.importStatementLines([
+                BankStatementLine(date: day(-3), amount: -500, details: "STARBUCKS STORE 1042", externalID: "qa-csv-1"),
+                BankStatementLine(date: day(-4), amount: -12_000, details: "CHECK 1043", externalID: "qa-csv-2"),
+            ], source: .csv, into: checking)
+            let connection = try books.addBankConnection(PlaidConnectResult(
+                connection: PlaidConnectionInfo(id: "qa-saltados", institution: "First Platypus Bank"),
+                accounts: [PlaidAccount(id: "qa-che", name: "Plaid Checking", mask: "0000", type: "depository",
+                                        subtype: "checking", current: 11_000)]))
+            guard let feed = try books.bankFeeds(of: connection).first else { return }
+            try books.setBankFeed(feed, account: checking, importFrom: day(-4))
+            let cdn = "https://plaid-merchant-logos.plaid.com/"
+            try books.applyPlaidSync(PlaidSyncPage(turn: "qa", added: [
+                PlaidTransaction(id: "qa-uber", accountID: "qa-che", date: plaidDay(-3), amount: -500, name: "Uber",
+                                 merchant: "Uber", logoURL: cdn + "uber_1060.png", category: "TRANSPORTATION"),
+                PlaidTransaction(id: "qa-zelle", accountID: "qa-che", date: plaidDay(-4), amount: -12_000, name: "Zelle to Ana Ruiz",
+                                 category: "TRANSFER_OUT"),
+                PlaidTransaction(id: "qa-hoy", accountID: "qa-che", date: plaidDay(0), amount: -1_462, name: "Starbucks",
+                                 merchant: "Starbucks", logoURL: cdn + "starbucks_956.png", category: "FOOD_AND_DRINK"),
+            ]), to: connection)
+        } catch {
+            print("QA saltados: fallo \(error)")
+        }
+    }
+
+    static var skippedStep: Int { defaults.integer(forKey: "qa.bancoSaltados") }
 }
 
 /// `-qa.bancaFinal 1`: lleva la lista de Banca hasta el final de «Por revisar» («Ver los N movimientos») al abrir.

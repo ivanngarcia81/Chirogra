@@ -193,6 +193,7 @@ public struct ChirograRootView: View {
                             Self.qaLoadedSample = true
                             try? SampleData.populate(modelContext, locale: .app)
                             QABanking.addSampleLogos(modelContext)
+                            QABanking.addSkippedSample(modelContext)
                         }
                     }
                     #endif

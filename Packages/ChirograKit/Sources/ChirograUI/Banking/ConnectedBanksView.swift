@@ -203,9 +203,13 @@ struct BankDetailView: View {
     @State private var choosingAccounts = false
     @State private var asksDisconnect = false
     @State private var errorMessage: String?
+    /// `-qa.bancoSaltados 1` (Debug): abre «Saltados por repetidos» al entrar.
+    @State private var showsSkipped = false
     @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.sourceRaw == "plaid" })) private var plaid: [BankTransaction]
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
+    /// Los movimientos sin cuenta: lo saltado por repetido al volver a conectar (`BankTransaction.isOverlapMark`).
+    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.accountID == nil }) private var overlapMarks: [BankTransaction]
 
     init(connection: BankConnection) {
         self.connection = connection
@@ -226,6 +230,11 @@ struct BankDetailView: View {
     /// Movimientos que llegaron de este banco (tras reconectar, sin los del banco de antes en la misma cuenta).
     private var broughtCount: Int {
         BankFeedRules.broughtCount(of: connection, feeds: feeds, connections: connections, transactions: plaid)
+    }
+
+    /// Lo que este banco se saltó por repetido al volver a conectarlo (revisión externa del 10-dic, 3).
+    private var skippedCount: Int {
+        BankFeedRules.overlapSkipped(of: connection, feeds: feeds, connections: connections, marks: overlapMarks).count
     }
 
     var body: some View {
@@ -304,6 +313,7 @@ struct BankDetailView: View {
                 VStack(spacing: 0) {
                     infoRow(String(localized: "Conectado"), connectedText, first: true)
                     infoRow(String(localized: "Movimientos traídos"), "\(broughtCount)")
+                    if skippedCount > 0 { skippedRow }
                     infoRow(String(localized: "Acceso"), String(localized: "Solo lectura · con Plaid"))
                 }
                 .bankCard()
@@ -334,6 +344,14 @@ struct BankDetailView: View {
         .failureAlert($errorMessage)
         .sheet(isPresented: $reconnecting) { BankConnectFlow(reconnect: connection) }
         .sheet(isPresented: $choosingAccounts) { BankConnectFlow(newAccountsFor: connection) }
+        #if DEBUG
+        .stableDestination(isPresented: $showsSkipped) { OverlapSkippedList(connection: connection) }
+        .task {
+            guard QABanking.skippedStep > 0 else { return }
+            try? await Task.sleep(for: .seconds(1))
+            showsSkipped = skippedCount > 0
+        }
+        #endif
         // Traer una cuenta que no se traía o «Traer desde» más atrás: lo de antes ya pasó sin entrar; se vuelve a traer.
         .onChange(of: model.refetchRequests) {
             Task { await sync.restart(connection, books: Bookkeeper(context: modelContext)) }
@@ -374,6 +392,25 @@ struct BankDetailView: View {
     private var connectedText: String {
         let date = connection.connectedAt.formatted(.appDateTime.day().month(.abbreviated).year())
         return access == .otherAccount ? String(localized: "\(date) · por otra cuenta") : date
+    }
+
+    /// «Saltados por repetidos  2 ›»: abre la lista, desde donde se traen a «Por revisar».
+    private var skippedRow: some View {
+        NavigationLink { OverlapSkippedList.page(connection) } label: {
+            HStack {
+                Text("Saltados por repetidos").foregroundStyle(Palette.ink)
+                Spacer(minLength: 8)
+                Text(verbatim: "\(skippedCount)").foregroundStyle(Palette.ink2)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink2)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Metrics.target)
+            .padding(.trailing, 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.separator).frame(height: 0.5) }
+        .padding(.leading, 16)
     }
 
     private func infoRow(_ title: String, _ value: String, first: Bool = false) -> some View {
