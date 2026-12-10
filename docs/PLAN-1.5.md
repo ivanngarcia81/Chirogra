@@ -3,6 +3,30 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (10-dic): revisión externa (`banco` v20 DESPLEGADO, BUILD 84 SUBIDO iOS+Mac)
+
+El usuario pasó una revisión hecha por otra herramienta («Lo que todavía corregiría»). Se comprobó punto por punto
+contra el código; la 1.5 seguía solo en TestFlight, así que con su «Sí» se arregló lo cierto antes de enviarla.
+- **Traslape al reconectar** (app, `Bookkeeper+BankFeeds.swift`): si el banco trae más movimientos del mismo día e
+  importe que los que ya estaban, no entran los que más palabras comparten con los de la otra fuente
+  (`overlapWords`: nombre, comercio, descripción y número de cheque, sin mayúsculas, acentos ni números sueltos); a
+  igual parecido, los primeros, como antes. Reproducido antes del arreglo: «Pago» y «Amazon» de $25 el mismo día
+  dejaban fuera «Amazon» y repetían «Pago». Pruebas en `RevExternaPlaidTests.swift`. **Queda:** si los dos llegan en
+  vueltas distintas de Plaid y el que faltaba llega primero, se sigue saltando ese (Plaid suele mandar juntos los del
+  mismo día).
+- **Tope de bancos conectados** (servidor `banco` v20): `conectarCon` vuelve a contar con `contarConexiones` dentro de
+  una transacción con `pg_advisory_xact_lock` (`candadoDelTope`: la compra del plan o la cuenta) antes de guardar el
+  banco nuevo; el segundo de dos que llegan a la vez recibe `tope` (o `limite_prueba`) y su Item se quita en Plaid.
+  Probado con postgres.js contra PGlite (fuera del repo); desplegado con los 8 archivos del repo y comprobado sin
+  sesión (401 `sin_sesion`, 401 `firma`, 405).
+- **Esquema 9 con datos reales:** `MigrationTests` con `CHIROGRA_STORE` apuntando a la copia del Mac del usuario
+  (esquema 7 del 6-dic: 1.357 movimientos del banco, 35 asientos, 6 empresas) migra al 9 y cuadra. La prueba ya acepta
+  rutas con espacios («Application Support»).
+- **Cierto, sin arreglar:** las pruebas del servidor no corren en GitHub Actions (siguen fuera del repo);
+  `ScreenSmokeTests` se sigue saltando (SwiftUI: «no current update to enqueue action to»); README habla de la 1.3.
+- Commits `276630b` (código) y `781dc0e` (build 84); `scripts/verificar.sh` en verde en el árbol y en el clon limpio;
+  **build 84 SUBIDO** iOS y Mac (mismo aviso de LinkKit sin dSYM).
+
 ## Dónde va (9-dic, noche 2): cierre de la lista y los 8 arreglos de antes de la 1.5 (migración APLICADA, `banco` v19 y `asistente` v17 DESPLEGADOS, web PUBLICADA, BUILD 83 SUBIDO iOS+Mac)
 
 El usuario pidió un último recorrido de su lista «para ya cerrar por completo» (el informe de cierre está en su
