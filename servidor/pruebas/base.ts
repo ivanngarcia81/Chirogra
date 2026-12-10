@@ -2,7 +2,9 @@
 // migraciones del repo, sin Plaid, sin la App Store y sin APNs de verdad.
 //
 // - Postgres: `PRUEBAS_DB_URL` si lo hay (en GitHub Actions, un `postgres:17` de servicio, con conexiones a la vez de
-//   verdad) o, si no, PGlite (Postgres en WebAssembly, sin instalar nada; una conexión cada vez).
+//   verdad) o, si no, PGlite (Postgres en WebAssembly, sin instalar nada; una conexión cada vez). `deno test` carga
+//   cada archivo de pruebas aparte (y este con él): cada uno tiene su base nueva. Con `PRUEBAS_DB_URL`, una base
+//   `pruebas_…` nueva en ese servidor (hace falta poder crear bases; no se borra al acabar).
 // - Lo de Supabase que un Postgres normal no tiene (`vault`, `pg_cron`, `pg_net`, `auth`, los roles) se simula aquí
 //   (`PRELUDIO`); las migraciones se aplican en orden, saltando solo los `create extension` de `pg_cron` y `pg_net`.
 // - `fetch` no sale a internet: cada prueba dice qué contesta Plaid (`respuestas`) y se apunta qué se pidió (`pedidos`).
@@ -58,7 +60,15 @@ async function migraciones(): Promise<string[]> {
 
 async function arrancarPostgres(): Promise<string> {
   const dada = Deno.env.get("PRUEBAS_DB_URL");
-  if (dada) return dada;
+  if (dada) {
+    const nombre = `pruebas_${crypto.randomUUID().replaceAll("-", "")}`;
+    const admin = postgres(dada, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`create database ${nombre}`);
+    await admin.end();
+    const nueva = new URL(dada);
+    nueva.pathname = `/${nombre}`;
+    return nueva.toString();
+  }
   const { PGlite } = await import("npm:@electric-sql/pglite@0.6.3");
   const { PGLiteSocketServer } = await import("npm:@electric-sql/pglite-socket@0.3.3");
   const db = await PGlite.create();
