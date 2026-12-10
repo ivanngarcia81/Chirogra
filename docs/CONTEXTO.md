@@ -496,6 +496,9 @@ las claves que lista como cambiadas en las dos ramas.
   `project.pbxproj`, el esquema, `Info.plist` y los `.entitlements`, comparando antes con `diff`.
 - **Antes de subir:** `scripts/verificar.sh` (pruebas, iOS y Mac compilados, número de build igual en los dos sitios; ~3 min;
   `--rapido` solo pruebas). GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
+- **`main` protegida (10-dic):** GitHub solo deja subirla si ese commit tiene `cambios`, `verificar` y `servidor` en
+  verde (también al administrador; sin forzar ni borrar). Empujar antes `version-1.5` y esperar al verde. Lo que no
+  toca la app o el servidor se salta, y saltado cuenta como verde. Las pruebas del servidor: `servidor/README.md`.
 - **Subir un build:** `CURRENT_PROJECT_VERSION` en `project.yml` **y** en el pbxproj (comprobar con xcodegen en una copia
   que coinciden); `MARKETING_VERSION` si cambia la versión. Desde un clon limpio del commit: `xcodebuild archive`
   (Release, `-destination 'generic/platform=iOS'` y luego `'generic/platform=macOS'`,

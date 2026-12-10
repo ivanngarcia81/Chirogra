@@ -3,6 +3,47 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (10-dic, después): revisión externa, 2.ª captura («Lo que corregiría antes de publicar») (`banco` v21 y migración DESPLEGADOS, BUILD 85 SUBIDO iOS+Mac, `main` protegida)
+
+La misma revisión, ya con el 84, pidió 7 cosas. Las 7 son ciertas y están hechas («Sí» a commit, despliegue, build 85,
+empujar y proteger `main`): commits `4802004` (código), `ee4120a` (build 85) y `9cf8687` (en GitHub, `deno test` carga
+cada archivo aparte y con un Postgres compartido el segundo reaplicaba las migraciones: ahora cada uno crea su base).
+La migración `20261210120000_banco_bancos_de_mas` está aplicada y `banco` v21 desplegado tal cual el repo (contesta
+`sin_sesion` sin sesión; en producción solo había una compra con banco, 1 banco y tope 10: nada marcado). El 85 subió
+desde un clon limpio con `verificar.sh` en verde; en GitHub pasaron las 9 pruebas del servidor con Postgres 17,
+también la de dos bancos a la vez (el candado). **En App Store Connect, elegir el 85.**
+- **1. Traslape entre vueltas de Plaid** (`droppingOverlap`): lo ya saltado en vueltas anteriores compite por los sitios
+  con lo que llega; si después llega el que de verdad estaba, el saltado por error vuelve a entrar como un movimiento
+  más (con sus reglas) y se salta el nuevo. A igual parecido se queda lo ya saltado (sin nombres, como antes). Los
+  apuntes nuevos guardan comercio, nota, cheque, logo y categoría para poder volver enteros. Pruebas en
+  `RevExternaPlaidTests` («Revisión externa (2)»), que fallan con el código del 84.
+- **4. Prueba de rendimiento que falló en GitHub** (`ReportsPerformanceTests`, en `version-1.5` con `7a00a80`; en `main`,
+  el mismo commit pasó): comparaba tiempos con las pruebas en paralelo. Ahora cuenta las lecturas del diario
+  (`DiaryReads`, un contador `@TaskLocal` en `postedEntries`, que fuera de una prueba no cuenta nada); comprobado que
+  falla si `LedgerReading` vuelve a leer.
+- **6. `ScreenSmokeTests` vuelve a correr** (también en `verificar.sh` y Actions): se caía al soltar el `ImageRenderer`
+  con Facturas puesta (las filas de la `List` del Mac quitan sus `onAppear`/`onDisappear`, de `recorridoObjetivo`, fuera
+  de una actualización). La prueba ahora desmonta la pantalla dentro de un dibujo; ninguna vista cambió.
+- **7. README** al día (1.4 en la tienda, 1.5 en TestFlight, Plaid, asistente, `servidor/` y `sitio/`).
+- **2. Bajar de plan con bancos de más** («hacer el 2, el 3 y el 5», como se propuso): migración
+  `20261210120000_banco_bancos_de_mas` (`banco.conexiones.de_mas_desde`). `revisarDeMas` cuenta por compra (como
+  `contarConexiones`) y con el tope del producto de `banco.planes`; marca los conectados más recientemente que pasan
+  del tope y desmarca los que vuelven a caber (desconectó otros o subió de plan). El barrido avisa por push al marcarlos
+  y a los 30 días los quita en Plaid con `error = 'TOPE_DEL_PLAN'`; también apunta el producto nuevo que da la App Store
+  al renovar (`tienda.ts`). `conexiones` trae `de_mas` (`tope`, `conexiones`, `el`) y `quitadas_por_tope`, aparte de
+  `desconectadas` (que las apps de antes leen como «30 días sin plan»). Con el plan vencido no se marca nada. La app:
+  aviso `overLimit` en Banca («N bancos se desconectan el 9 ene», «Ver planes»), 4 textos nuevos con su inglés.
+  **No mira** la prueba gratis (2 bancos): `banco.planes` no sabe si la compra es de prueba.
+- **3. Pruebas del servidor** en `servidor/pruebas/` (Deno): la función `banco` tal cual, con `Deno.serve` y `fetch`
+  simulados, contra un Postgres con las migraciones del repo y lo de Supabase simulado (Vault, pg_cron). 9 pruebas: el
+  tope al conectar (dos a la vez), la prueba gratis, los bancos de más (marca, desmarca, 30 días, compra compartida,
+  plan vencido) y el texto del push. En el Mac con PGlite; en Actions, trabajo `servidor` con `postgres:17` (solo ahí
+  se prueba de verdad el candado). También `deno check` y `deno lint` (limpio).
+- **5. `main` protegida** (se pone al empujar esto): obligatorios `cambios`, `verificar` y `servidor`, también para él
+  como administrador; `interfaz` no (falla sola en el simulador de GitHub). El flujo corre en todo push (también solo de
+  notas): `cambios` mira qué cambió y lo que no toca se salta (saltado cuenta como en verde). Para subir `main`, esperar
+  al verde de `version-1.5` en ese commit.
+
 ## Dónde va (10-dic): revisión externa (`banco` v20 DESPLEGADO, BUILD 84 SUBIDO iOS+Mac)
 
 El usuario pasó una revisión hecha por otra herramienta («Lo que todavía corregiría»). Se comprobó punto por punto
