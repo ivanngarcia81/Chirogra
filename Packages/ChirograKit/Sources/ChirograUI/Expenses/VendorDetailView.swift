@@ -568,8 +568,9 @@ struct VendorDetailView: View {
 
     private var spentThisYear: Int64 {
         let calendar = Calendar.current
-        return bills.filter { calendar.component(.year, from: $0.billDate) == year }.reduce(0) { $0 + $1.total }
-            + expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0 + $1.total }
+        // Sin desbordar con importes imposibles ya guardados (revisión del 9-dic).
+        let billed = bills.filter { calendar.component(.year, from: $0.billDate) == year }.reduce(Int64(0)) { $0.saturatingAdding($1.total) }
+        return expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(billed) { $0.saturatingAdding($1.total) }
     }
 }
 

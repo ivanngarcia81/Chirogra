@@ -7,8 +7,8 @@ import Testing
 struct CloudKitSchemaTests {
     @Test("El modelo de Core Data del esquema actual cumple las reglas de CloudKit")
     func modelFollowsCloudKitRules() throws {
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
-        #expect(model.entities.count == SchemaV8.models.count)
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV9.models))
+        #expect(model.entities.count == SchemaV9.models.count)
         for entity in model.entities {
             for relationship in entity.relationshipsByName.values {
                 #expect(relationship.inverseRelationship != nil, "\(entity.name ?? "").\(relationship.name) sin inversa")
@@ -34,7 +34,7 @@ struct CloudKitSchemaTests {
                                      "description", "debugDescription", "hash", "superclass", "className", "objectID", "entity",
                                      "managedObjectContext", "isFault", "isDeleted", "isInserted", "isUpdated", "hasChanges",
                                      "changedValues", "faultingState", "hasPersistentChangedValues", "self", "zone"]
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV9.models))
         for entity in model.entities {
             for name in entity.propertiesByName.keys {
                 #expect(!reserved.contains(name), "\(entity.name ?? "").\(name) choca con un campo reservado de CloudKit")
@@ -46,7 +46,7 @@ struct CloudKitSchemaTests {
     /// used with CloudKit»): `subjectEntity` es una propiedad nueva y el valor lo copia la migración a medida.
     @Test("El historial guarda la entidad en subjectEntity, sin renombrar ninguna propiedad")
     func auditEventSubject() throws {
-        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV8.models))
+        let model = try #require(NSManagedObjectModel.makeManagedObjectModel(for: SchemaV9.models))
         let audit = try #require(model.entitiesByName["AuditEvent"])
         #expect(audit.attributesByName["subjectEntity"] != nil)
         #expect(audit.attributesByName["entityName"] == nil)
@@ -140,5 +140,33 @@ struct CloudKitSchemaTests {
             }
         }
         #expect(Set(added) == ["BankTransaction.merchantLogoURL", "BankTransaction.merchantCategory"])
+    }
+
+    /// Esquema 9: solo índices locales. Los tipos de registro de CloudKit salen de las entidades, sus atributos (nombre,
+    /// tipo, opcional, valor por defecto) y sus relaciones; si todo eso es igual que en el 8, el esquema de CloudKit no
+    /// cambia y no hay que desplegarlo. Los índices (`NSFetchIndexDescription`) y el modificador del hash no llegan a
+    /// CloudKit.
+    @Test("El esquema 9 tiene los mismos registros de CloudKit que el 8: nada añadido, quitado ni cambiado")
+    func schema9SameCloudKitRecords() throws {
+        let (old, new) = try Self.expectOnlyAdds(from: SchemaV8.models, to: SchemaV9.models)
+        #expect(Set(new.entities.compactMap(\.name)) == Set(old.entities.compactMap(\.name)))
+        for entity in new.entities {
+            let name = try #require(entity.name)
+            let before = try #require(old.entitiesByName[name])
+            #expect(Set(entity.propertiesByName.keys) == Set(before.propertiesByName.keys), "\(name)")
+            for (property, attribute) in entity.attributesByName {
+                let was = try #require(before.attributesByName[property])
+                #expect(attribute.attributeType == was.attributeType && attribute.isOptional == was.isOptional, "\(name).\(property)")
+                // `Date()` y `UUID()` dan un valor por defecto distinto cada vez que se arma el modelo: basta con que lo haya.
+                let changing = [.dateAttributeType, .UUIDAttributeType].contains(attribute.attributeType)
+                #expect(changing ? (attribute.defaultValue == nil) == (was.defaultValue == nil)
+                                 : (attribute.defaultValue as? NSObject) == (was.defaultValue as? NSObject), "\(name).\(property)")
+            }
+            for (property, relationship) in entity.relationshipsByName {
+                let was = try #require(before.relationshipsByName[property])
+                #expect(relationship.isOptional == was.isOptional && relationship.deleteRule == was.deleteRule, "\(name).\(property)")
+            }
+            #expect(entity.uniquenessConstraints.isEmpty)
+        }
     }
 }

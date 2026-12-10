@@ -58,6 +58,8 @@ extension JournalValidationError {
         case .tooFewLines: String(localized: "Un asiento necesita al menos dos líneas.")
         case .emptyLine(let index): String(localized: "La línea \(index + 1) no tiene importe.")
         case .negativeAmount(let index): String(localized: "La línea \(index + 1) tiene un importe negativo.")
+        case .amountTooLarge(let index):
+            String(localized: "El importe de la línea \(index + 1) pasa del máximo de \(Money(minorUnits: Money.maximumMinorUnits).formatted()).")
         case .bothSides(let index): String(localized: "La línea \(index + 1) tiene importe en el debe y en el haber.")
         case .singleAccount: String(localized: "El asiento necesita al menos dos cuentas distintas.")
         case .unbalanced(let debits, let credits):
@@ -93,6 +95,10 @@ public struct Bookkeeper {
     public private(set) var allowsPostingInClosedPeriod = false
     /// `true` en la copia que devuelve `allowingReconciledChanges()`: deja revertir asientos con líneas conciliadas.
     public private(set) var allowsChangingReconciled = false
+    /// En la copia que usa `inSaveBatches`: `commit` no guarda (guarda la tanda entera)…
+    private(set) var savesDeferred = false
+    /// …y lo ya leído de su empresa (`batchCache`).
+    private var savedBatchCache: BatchCache?
 
     public init(context: ModelContext, actor: String = "", companyID: UUID? = nil) {
         self.context = context
@@ -149,7 +155,11 @@ public struct Bookkeeper {
 
     public func account(id: UUID?) throws -> Account? {
         guard let id else { return nil }
-        return try fetch(Account.self, #Predicate { $0.id == id }, limit: 1).first
+        let cache = batchCache
+        if let cached = cache?.accounts[id] { return cached }
+        let found = try fetch(Account.self, #Predicate { $0.id == id }, limit: 1).first
+        if let found { cache?.accounts[id] = found }
+        return found
     }
 
     /// Primera cuenta activa de sistema (o, si no hay, cualquiera) con ese subtipo.
@@ -175,11 +185,12 @@ public struct Bookkeeper {
     }
 
     /// Líneas contabilizadas en el formato de los reportes de `ChirograCore` (con el asiento, para el flujo de efectivo).
+    /// Con los importes recortados al tope (`JournalLine.ledgerDebit`).
     public func ledgerLines() throws -> [LedgerLine] {
         try postedEntries().flatMap { entry in
             (entry.lines ?? []).compactMap { line in
                 guard let accountID = line.account?.id else { return nil }
-                return LedgerLine(accountID: accountID, date: entry.date, debit: line.debit, credit: line.credit, entryID: entry.id)
+                return LedgerLine(accountID: accountID, date: entry.date, debit: line.ledgerDebit, credit: line.ledgerCredit, entryID: entry.id)
             }
         }
     }
@@ -190,7 +201,7 @@ public struct Bookkeeper {
     public func postedLedgerLines(of account: Account) -> [LedgerLine] {
         (account.lines ?? []).compactMap { line in
             guard let entry = line.entry, entry.status == .posted else { return nil }
-            return LedgerLine(accountID: account.id, date: entry.date, debit: line.debit, credit: line.credit, entryID: entry.id)
+            return LedgerLine(accountID: account.id, date: entry.date, debit: line.ledgerDebit, credit: line.ledgerCredit, entryID: entry.id)
         }
     }
 
@@ -256,18 +267,46 @@ public struct Bookkeeper {
     }
 
     public func validate(_ draft: JournalEntryDraft) throws {
+        try validate(draft, allowingAmountsAboveLimit: false)
+    }
+
+    /// `allowingAmountsAboveLimit`: solo para la reversión de un asiento que ya está en los libros (ver
+    /// `JournalValidator.allowsAmountsAboveLimit`).
+    func validate(_ draft: JournalEntryDraft, allowingAmountsAboveLimit: Bool) throws {
+        try validate(draft, accounts: try accounts(of: draft), allowingAmountsAboveLimit: allowingAmountsAboveLimit)
+    }
+
+    /// Con las cuentas del asiento ya leídas (`accounts(of:)`): una que no está es de otra empresa o no existe.
+    private func validate(_ draft: JournalEntryDraft, accounts: [UUID: Account], allowingAmountsAboveLimit: Bool) throws {
         do {
-            try validator().validate(draft)
+            let infos = accounts.mapValues(\.accountInfo)
+            let lockDate = allowsPostingInClosedPeriod ? nil : try company()?.lockDate
+            var checker = JournalValidator(lockDate: lockDate, accountLookup: { infos[$0] })
+            checker.allowsAmountsAboveLimit = allowingAmountsAboveLimit
+            try checker.validate(draft)
         } catch let error as JournalValidationError {
             throw BookkeepingError.invalidEntry(error)
         }
     }
 
+    /// Las cuentas de las líneas del asiento (de esta empresa, también archivadas), en una búsqueda: leer el plan entero
+    /// dos veces era lo que más costaba de cada asiento al registrar muchos movimientos del banco seguidos.
+    private func accounts(of draft: JournalEntryDraft) throws -> [UUID: Account] {
+        let ids = Array(Set(draft.lines.map(\.accountID)))
+        let found = batchCache == nil ? try fetch(Account.self, #Predicate { ids.contains($0.id) })
+                                      : try ids.compactMap { try account(id: $0) }
+        return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Valida y guarda un asiento. Se valida antes de insertar nada, así que si falla no queda nada escrito.
     @discardableResult
     public func post(_ draft: JournalEntryDraft, sourceDocumentID: UUID? = nil, save: Bool = true) throws -> JournalEntry {
-        try validate(draft)
-        let accountsByID = Dictionary(uniqueKeysWithValues: try accounts(includeArchived: true).map { ($0.id, $0) })
+        try post(draft, sourceDocumentID: sourceDocumentID, save: save, allowingAmountsAboveLimit: false)
+    }
+
+    func post(_ draft: JournalEntryDraft, sourceDocumentID: UUID?, save: Bool, allowingAmountsAboveLimit: Bool) throws -> JournalEntry {
+        let accountsByID = try accounts(of: draft)
+        try validate(draft, accounts: accountsByID, allowingAmountsAboveLimit: allowingAmountsAboveLimit)
 
         let entry = JournalEntry(number: try nextNumber(.journalEntry), date: draft.date, memo: draft.memo, source: draft.source)
         entry.sourceDocumentID = sourceDocumentID
@@ -306,7 +345,9 @@ public struct Bookkeeper {
         // La reversión de un ajuste del contador también es suya: sale con la marca y en el filtro «Del contador»
         // (decisión del usuario del 11-nov). Sigue enlazada con `reversesEntryID`, así que cuenta como reversión.
         if entry.source == .accountantAdjustment { draft.source = .accountantAdjustment }
-        let reversal = try post(draft, sourceDocumentID: entry.sourceDocumentID, save: false)
+        // Un asiento que ya pasaba del tope (de la 1.4, de iCloud o de una copia vieja) se puede revertir o anular: es la
+        // forma de quitarlo de los libros. La reversión es su espejo, así que no mete importes nuevos (revisión del 9-dic).
+        let reversal = try post(draft, sourceDocumentID: entry.sourceDocumentID, save: false, allowingAmountsAboveLimit: true)
         reversal.reversesEntryID = entry.id
         entry.reversedByEntryID = reversal.id
         if save { try saveOrRollback() }
@@ -935,9 +976,11 @@ public struct Bookkeeper {
         if Self.isReadOnly { throw BookkeepingError.readOnly }
     }
 
-    /// Guarda sin deshacer si falla (lo hace quien llama): comprueba solo lectura y pone la empresa a lo insertado.
+    /// Guarda sin deshacer si falla (lo hace quien llama): comprueba solo lectura y pone la empresa a lo insertado. En la
+    /// copia de `inSaveBatches`, solo comprueba: guarda la tanda.
     func commit() throws {
         try ensureWritable()
+        guard !savesDeferred else { return }
         stampInsertedModels()
         try context.save()
     }
@@ -950,4 +993,76 @@ public struct Bookkeeper {
             throw error
         }
     }
+
+    /// Lo que la copia de `inSaveBatches` no vuelve a buscar en cada registro: su empresa (`scope()`) y las cuentas ya
+    /// leídas, por id (leer una cuenta trae también los ids de todas sus líneas, y en una tanda se piden las mismas una
+    /// y otra vez; en la tanda no cambia ninguna cuenta).
+    final class BatchCache {
+        let scope: CompanyScope
+        var accounts: [UUID: Account] = [:]
+
+        init(scope: CompanyScope) {
+            self.scope = scope
+        }
+    }
+
+    /// `BatchCache` de la copia de `inSaveBatches`, si sigue siendo para la misma empresa (una copia para otra, con
+    /// `forCompany`, busca como siempre).
+    var batchCache: BatchCache? {
+        guard let savedBatchCache, savedBatchCache.scope.id == companyID else { return nil }
+        return savedBatchCache
+    }
+
+    /// Cuántos guarda juntos `inSaveBatches`.
+    public static let saveBatchSize = 50
+
+    /// Hace `body` con cada elemento y guarda por tandas de `size`, no uno a uno: para registrar cientos de movimientos
+    /// seguidos (reglas automáticas, «Aceptar sugeridas») en un tiempo que crezca poco más que con cuántos son. Tras cada
+    /// guardado, el asiento siguiente vuelve a leer todas las líneas de sus cuentas (así mantiene SwiftData la relación
+    /// inversa `Account.lines`), y guardando uno a uno eso crecía con lo ya registrado en la cuenta del banco. Tampoco
+    /// todo de una vez: cada búsqueda mira también lo que está sin guardar.
+    /// `body` recibe una copia de este `Bookkeeper` que no guarda, con la empresa ya resuelta y las cuentas que lee
+    /// a mano para la siguiente vez (`BatchCache`). Si uno falla (o el guardado de la tanda), la tanda se deshace y se repite uno a
+    /// uno guardando cada uno, como antes: los demás quedan hechos y el que falla va a `failures` con su error. Por eso
+    /// `body` tiene que poder repetirse con el mismo elemento.
+    public func inSaveBatches<Item>(_ items: [Item], size: Int = saveBatchSize,
+                                    _ body: (Bookkeeper, Item) throws -> Void) -> (done: [Item], failures: [(Item, any Error)]) {
+        var done: [Item] = []
+        var failures: [(Item, any Error)] = []
+        var batched = self
+        batched.savesDeferred = true
+        if let scope = try? scope() {
+            batched.companyID = scope.id
+            batched.savedBatchCache = BatchCache(scope: scope)
+        }
+        for start in stride(from: 0, to: items.count, by: max(size, 1)) {
+            let batch = items[start..<min(start + max(size, 1), items.count)]
+            do {
+                for item in batch { try body(batched, item) }
+                try saveOrRollback()
+                done.append(contentsOf: batch)
+            } catch {
+                context.rollback()
+                for item in batch {
+                    do {
+                        try body(self, item)
+                        done.append(item)
+                    } catch {
+                        context.rollback()
+                        failures.append((item, error))
+                    }
+                }
+            }
+        }
+        return (done, failures)
+    }
+}
+
+extension JournalLine {
+    /// Debe y haber como los leen los cálculos (saldos, reportes, Inicio, el mayor), recortados a ±(tope + 1) con
+    /// `Money.clampedToLimit`: un importe imposible que ya esté guardado (de la 1.4, de iCloud o de una copia vieja) no
+    /// hace desbordar las sumas ni cierra la app, y se sigue viendo por encima del tope. Los normales no cambian
+    /// (revisión del 9-dic).
+    public var ledgerDebit: Int64 { Money.clampedToLimit(debit) }
+    public var ledgerCredit: Int64 { Money.clampedToLimit(credit) }
 }

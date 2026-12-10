@@ -1,3 +1,4 @@
+import ChirograCore
 import Foundation
 import SwiftData
 
@@ -62,6 +63,8 @@ public enum BackupArchive {
         var payload: BackupPayload
     }
 
+    /// Versión de los datos de la copia. Sigue en la del 8: el esquema 9 solo añade índices locales y la copia es idéntica,
+    /// así una copia hecha con esta versión se sigue restaurando en una con el esquema 8 (`isNewer`).
     static var schemaVersion: String {
         let version = SchemaV8.versionIdentifier
         return "\(version.major).\(version.minor).\(version.patch)"
@@ -133,6 +136,9 @@ public enum BackupArchive {
         } catch {
             throw BackupError.damaged
         }
+        // Una línea del diario de más del tope (`Money.maximumMinorUnits`) no entra: una copia de la 1.4, que no tenía
+        // tope, metía en los libros importes que hacen desbordar las sumas (revisión del 9-dic).
+        try checkAmounts(file.payload)
         // Primero, de prueba en un almacén en memoria: si la copia tiene una referencia rota, falla ahí sin tocar los
         // libros (deshacer a medias un borrado con cascadas no es fiable en SwiftData).
         let trial = try ChirograStore.makeContainer(inMemory: true)
@@ -179,6 +185,14 @@ public enum BackupArchive {
             throw BackupError.damaged
         }
         return json
+    }
+
+    /// Falla con `amountTooLarge` si alguna línea del diario de la copia pasa del tope.
+    static func checkAmounts(_ payload: BackupPayload) throws {
+        let tooLarge = (payload.journalLine ?? []).contains { line in
+            !Money.isWithinLimit(line.debit ?? 0) || !Money.isWithinLimit(line.credit ?? 0)
+        }
+        if tooLarge { throw BackupError.amountTooLarge }
     }
 
     static func isNewer(_ info: Info) -> Bool {
@@ -330,6 +344,8 @@ public enum BackupError: Error, Equatable, LocalizedError {
     case needsPassword
     /// La contraseña no es la de la copia (o el archivo cifrado se modificó).
     case wrongPassword
+    /// Una línea del diario de la copia pasa del tope de importes (`Money.maximumMinorUnits`).
+    case amountTooLarge
 
     public var errorDescription: String? {
         switch self {
@@ -339,6 +355,8 @@ public enum BackupError: Error, Equatable, LocalizedError {
         case .brokenReference: String(localized: "La copia está incompleta: le falta un registro relacionado.")
         case .needsPassword: String(localized: "Esta copia tiene contraseña.")
         case .wrongPassword: String(localized: "La contraseña no es correcta.")
+        case .amountTooLarge:
+            String(localized: "La copia tiene un asiento con un importe de más de \(Money(minorUnits: Money.maximumMinorUnits).formatted()). Chirogra no la puede restaurar.")
         }
     }
 }

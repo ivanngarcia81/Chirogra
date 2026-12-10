@@ -298,12 +298,12 @@ struct MigrationTests {
         #expect(try books.trialBalance(asOf: .distantFuture, basis: .cash).isBalanced)
     }
 
-    @Test("El plan de migración va de la versión 1 a la 8 y la app usa la 8")
+    @Test("El plan de migración va de la versión 1 a la 9 y la app usa la 9")
     func plan() {
         #expect(ChirograMigrationPlan.schemas.map { $0.versionIdentifier }
                 == [Schema.Version(1, 0, 0), Schema.Version(2, 0, 0), Schema.Version(3, 0, 0), Schema.Version(4, 0, 0), Schema.Version(5, 0, 0),
-                    Schema.Version(6, 0, 0), Schema.Version(7, 0, 0), Schema.Version(8, 0, 0)])
-        #expect(ChirograMigrationPlan.stages.count == 7)
+                    Schema.Version(6, 0, 0), Schema.Version(7, 0, 0), Schema.Version(8, 0, 0), Schema.Version(9, 0, 0)])
+        #expect(ChirograMigrationPlan.stages.count == 8)
         #expect(SchemaV2.models.count == SchemaV1.models.count + 8)
         #expect(SchemaV3.models.count == SchemaV2.models.count)
         #expect(SchemaV4.models.count == SchemaV3.models.count + 6)
@@ -311,8 +311,9 @@ struct MigrationTests {
         #expect(SchemaV6.models.count == SchemaV5.models.count + 3)
         #expect(SchemaV7.models.count == SchemaV6.models.count + 3)
         #expect(SchemaV8.models.count == SchemaV7.models.count)
-        #expect(ChirograStore.schema.entities.count == SchemaV8.models.count)
-        #expect(CompanyOwnership.ownedTypes.count == SchemaV8.models.count - 1)
+        #expect(SchemaV9.models.count == SchemaV8.models.count)
+        #expect(ChirograStore.schema.entities.count == SchemaV9.models.count)
+        #expect(CompanyOwnership.ownedTypes.count == SchemaV9.models.count - 1)
         #expect(CompanyOwnership.ownedTypesV4.count == SchemaV4.models.count - 1)
         #expect(ChirograStore.schema.entities.first { $0.name == "AuditEvent" }?.storedProperties.contains { $0.name == "device" } == true)
     }
@@ -533,5 +534,68 @@ struct MigrationTests {
         transaction.merchantLogoURL = "https://plaid-merchant-logos.plaid.com/wendys.png"
         try context.save()
         #expect(try Self.ownedCount(context, companyID: companyID) == 2)
+    }
+
+    /// Esquema 8 → 9 (revisión de rendimiento del 9-dic): ligera y solo de índices. Los asientos, sus líneas, las cuentas y
+    /// los movimientos del banco siguen igual, y el almacén migrado tiene los índices (sin el modificador del hash de
+    /// `companyID`, Core Data lo abriría sin migrar y sin crearlos).
+    @MainActor
+    @Test("Un almacén del esquema 8 se migra al 9: todo se conserva y aparecen los índices")
+    func migratesV8Store() throws {
+        let url = try Self.temporaryStore()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let companyID: UUID, entryID: UUID, transactionID: UUID
+        do {
+            let schema = Schema(versionedSchema: SchemaV8.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration("Chirogra", schema: schema, url: url, cloudKitDatabase: .none))
+            let context = ModelContext(container)
+            let company = SchemaV4.Company(legalName: "Ocho LLC")
+            context.insert(company)
+            companyID = company.id
+            let checking = SchemaV4.Account(code: "1010", name: "Cuenta corriente", subtype: .bank)
+            let sales = SchemaV4.Account(code: "4000", name: "Ventas", subtype: .sales)
+            let entry = SchemaV4.JournalEntry(number: 1, date: Date(), memo: "Venta", source: .manual)
+            for model in [checking, sales] { model.companyID = companyID; context.insert(model) }
+            entry.companyID = companyID
+            context.insert(entry)
+            entryID = entry.id
+            for line in [SchemaV4.JournalLine(account: checking, debit: 12_500, credit: 0, order: 0),
+                         SchemaV4.JournalLine(account: sales, debit: 0, credit: 12_500, order: 1)] {
+                line.companyID = companyID
+                line.entry = entry
+                context.insert(line)
+            }
+            let transaction = SchemaV8.BankTransaction(accountID: checking.id, date: Date(), amount: 12_500, details: "DEPOSITO",
+                                                       externalID: "plaid-9", source: .plaid)
+            transaction.companyID = companyID
+            transaction.merchantCategory = "INCOME"
+            context.insert(transaction)
+            transactionID = transaction.id
+            try context.save()
+        }
+        #expect(try Self.indexNames(url).isEmpty)
+        do {
+            let container = try ChirograStore.makeContainer(url: url)
+            let context = container.mainContext
+            let books = Bookkeeper(context: context, actor: "Pruebas")
+            let entry = try #require(try context.fetch(FetchDescriptor<JournalEntry>()).first)
+            #expect(entry.id == entryID && entry.memo == "Venta" && entry.lines?.count == 2)
+            let checking = try #require(try context.fetch(FetchDescriptor<Account>()).first { $0.code == "1010" })
+            #expect(books.postedBalance(of: checking) == 12_500)
+            let transaction = try #require(try context.fetch(FetchDescriptor<BankTransaction>()).first)
+            #expect(transaction.id == transactionID && transaction.externalID == "plaid-9" && transaction.merchantCategory == "INCOME")
+            #expect(try Self.ownedCount(context, companyID: companyID) == 6)
+        }
+        let indexes = try Self.indexNames(url)
+        for name in ["Z_BankTransaction_SwiftDataIndexOnBinaryexternalIDaccountID", "Z_BankTransaction_SwiftDataIndexOnBinaryaccountIDdate",
+                     "Z_BankTransaction_SwiftDataIndexOnBinarycompanyIDstatusRawdate", "Z_JournalEntry_SwiftDataIndexOnBinarycompanyIDdate",
+                     "Z_JournalLine_SwiftDataIndexOnBinarycompanyID", "Z_Account_SwiftDataIndexOnBinaryid"] {
+            #expect(indexes.contains(name), "falta \(name)")
+        }
+    }
+
+    /// Los índices que declara `#Index` (`Z_<Entidad>_SwiftDataIndexOn…`) en el archivo del almacén.
+    static func indexNames(_ url: URL) throws -> Set<String> {
+        Set(try SQLitePlan.rows(url, "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE '%SwiftDataIndexOn%'"))
     }
 }

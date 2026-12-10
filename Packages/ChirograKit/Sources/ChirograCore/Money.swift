@@ -30,12 +30,43 @@ public struct Money: Hashable, Sendable, Codable, Comparable {
         self.currency = currency
     }
 
-    /// Convierte un `Decimal` (p. ej. lo que escribe el usuario) redondeando a la unidad mínima, mitad hacia arriba.
+    /// Convierte un `Decimal` (p. ej. lo que escribe el usuario) redondeando a la unidad mínima, mitad hacia arriba. Lo
+    /// que pasa del tope (`maximumMinorUnits`) se queda justo por encima de él, con su signo: antes, un número enorme
+    /// salía convertido en otro cualquiera sin aviso; así lo rechaza quien mira el tope (revisión del 9-dic).
+    /// `NaN` no es un importe: sale también justo por encima del tope (en positivo), siempre igual; antes daba un número
+    /// distinto en cada ejecución.
     public init(decimal: Decimal, currency: CurrencyCode = .usd) {
         var scaled = decimal * Decimal(currency.minorUnitsPerMajor)
         var rounded = Decimal()
         NSDecimalRound(&rounded, &scaled, 0, .plain)
-        self.init(minorUnits: NSDecimalNumber(decimal: rounded).int64Value, currency: currency)
+        let beyond = Self.maximumMinorUnits + 1
+        if rounded.isNaN || rounded > Decimal(beyond) {
+            self.init(minorUnits: beyond, currency: currency)
+        } else if rounded < Decimal(-beyond) {
+            self.init(minorUnits: -beyond, currency: currency)
+        } else {
+            self.init(minorUnits: NSDecimalNumber(decimal: rounded).int64Value, currency: currency)
+        }
+    }
+
+    /// El importe más grande que acepta la app en un campo, un archivo del banco o una línea de un asiento:
+    /// $100,000,000,000.00 (cien mil millones: holgado sobre las facturas de $50 mil millones con impuesto que ya se
+    /// prueban). Con él, las sumas no pueden desbordar (harían falta cientos de miles de líneas al tope), y un número
+    /// absurdo (una columna equivocada del CSV, varios ceros de más) no entra en los libros.
+    public static let maximumMinorUnits: Int64 = 10_000_000_000_000
+
+    /// `true` si el importe (con cualquier signo) no pasa del tope.
+    public static func isWithinLimit(_ minorUnits: Int64) -> Bool {
+        minorUnits.magnitude <= UInt64(maximumMinorUnits)
+    }
+
+    /// El importe recortado a ±(tope + 1), con su signo. Para **leer** lo que ya está guardado (de la 1.4, de iCloud o de
+    /// una copia vieja) sin que las sumas desborden y cierren la app: los importes normales no cambian, y uno imposible
+    /// se queda justo por encima del tope, así que se sigue viendo que no es válido (revisión del 9-dic).
+    @inlinable
+    public static func clampedToLimit(_ minorUnits: Int64) -> Int64 {
+        let beyond = maximumMinorUnits + 1
+        return Swift.min(Swift.max(minorUnits, -beyond), beyond)
     }
 
     public static func zero(_ currency: CurrencyCode = .usd) -> Money {
@@ -71,6 +102,22 @@ public struct Money: Hashable, Sendable, Codable, Comparable {
 }
 
 extension Int64 {
+    /// Suma que se queda en el máximo (o el mínimo) en vez de desbordar y cerrar la app.
+    @inlinable
+    public func saturatingAdding(_ other: Int64) -> Int64 {
+        let (sum, overflow) = addingReportingOverflow(other)
+        guard overflow else { return sum }
+        return other > 0 ? .max : .min
+    }
+
+    /// Resta que se queda en el máximo (o el mínimo) en vez de desbordar y cerrar la app.
+    @inlinable
+    public func saturatingSubtracting(_ other: Int64) -> Int64 {
+        let (difference, overflow) = subtractingReportingOverflow(other)
+        guard overflow else { return difference }
+        return other < 0 ? .max : .min
+    }
+
     /// División entera redondeando la mitad lejos de cero (convención contable habitual).
     @inlinable
     public func dividedRoundingHalfAwayFromZero(by divisor: Int64) -> Int64 {
@@ -93,5 +140,23 @@ extension Int64 {
         let (quotient, remainder) = divisor.dividingFullWidth(multipliedFullWidth(by: factor))
         guard remainder.magnitude >= divisor.magnitude - remainder.magnitude else { return quotient }
         return (self < 0) != (factor < 0) ? quotient - 1 : quotient + 1
+    }
+
+    /// Lo mismo que `multiplied(by:dividedRoundingHalfAwayFromZeroBy:)`, pero si el resultado pasa de ±`limit` se queda
+    /// en ±`limit` en vez de cerrar la app (`dividingFullWidth` se detiene si el cociente no cabe en 64 bits). Para
+    /// multiplicar por un porcentaje que elige el usuario: copiar un presupuesto con +400 % una y otra vez lo hacía
+    /// crecer sin fin hasta cerrar la app hacia la novena copia (revisión del 9-dic).
+    @inlinable
+    public func multiplied(by factor: Int64, dividedRoundingHalfAwayFromZeroBy divisor: Int64, clampingTo limit: Int64) -> Int64 {
+        precondition(divisor > 0 && limit >= 0, "El divisor debe ser positivo y el límite no negativo")
+        let negative = (self < 0) != (factor < 0)
+        let product = magnitude.multipliedFullWidth(by: factor.magnitude)
+        let divisor = UInt64(divisor)
+        // Con la parte alta ≥ divisor el cociente no cabe ni en 64 bits sin signo: seguro que pasa del límite.
+        guard product.high < divisor else { return negative ? -limit : limit }
+        let (quotient, remainder) = divisor.dividingFullWidth(product)
+        guard quotient < UInt64(limit) else { return negative ? -limit : limit }
+        let rounded = remainder >= divisor - remainder ? quotient + 1 : quotient
+        return negative ? -Int64(rounded) : Int64(rounded)
     }
 }

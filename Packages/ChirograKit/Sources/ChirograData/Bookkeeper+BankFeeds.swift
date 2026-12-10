@@ -50,12 +50,15 @@ extension Bookkeeper {
                          sortBy: [SortDescriptor(\.createdAt), SortDescriptor(\.name)])
     }
 
-    /// La cuenta del banco que trae movimientos a esta cuenta de los libros, si hay.
+    /// La cuenta del banco que trae movimientos a esta cuenta de los libros, si hay: la de un banco conectado (la misma
+    /// regla que las pantallas, `BankFeedRules.feed`).
     public func bankFeed(for account: Account) throws -> BankFeed? {
         let accountID: UUID? = account.id
         let feeds = try fetch(BankFeed.self, #Predicate { $0.accountID == accountID })
-        let active = try Set(bankConnections().map(\.id))
-        return feeds.first { feed in feed.connectionID.map(active.contains) ?? false }
+        let live = try bankConnections()
+        let active = Set(live.map(\.id))
+        return BankFeedRules.feed(for: account.id, feeds: feeds.filter { $0.connectionID.map(active.contains) ?? false },
+                                  connections: live)
     }
 
     /// Guarda un banco recién conectado y sus cuentas, todavía sin atar a los libros (eso lo elige la persona con
@@ -110,30 +113,48 @@ extension Bookkeeper {
         }
     }
 
+    /// Cuentas de los libros que ya reciben los movimientos de una cuenta de un banco **conectado** (salvo `except`). Las de
+    /// un banco desconectado quedan libres: al volver a conectar el mismo banco (Plaid le da otro Item), sus cuentas van a
+    /// las de antes y no a unas nuevas que repetían todo el año (revisión del 9-dic). Revisión 3: las de un banco que pide
+    /// volver a entrar, también, para otro banco de la misma institución (`BankFeedRules.takenAccounts`).
+    public func ledgerAccountsTakenByBankFeeds(except feed: BankFeed? = nil) throws -> Set<UUID> {
+        BankFeedRules.takenAccounts(feeds: try fetch(BankFeed.self), connections: try bankConnections(), except: feed)
+    }
+
     /// Una cuenta de los libros que parece la misma que esta del banco: del mismo tipo (banco o tarjeta), con los mismos
     /// últimos dígitos o, si no los tiene, el mismo nombre. `nil` = mejor crear una nueva.
     public func suggestedLedgerAccount(for feed: BankFeed) throws -> Account? {
         let subtype: AccountSubtype = feed.isCreditCard ? .creditCard : .bank
-        let taken = Set(try fetch(BankFeed.self).filter { $0.id != feed.id }.compactMap(\.accountID))
+        let taken = try ledgerAccountsTakenByBankFeeds(except: feed)
         let candidates = try accounts().filter { $0.subtype == subtype && !taken.contains($0.id) }
         if !feed.mask.isEmpty, let same = candidates.first(where: { $0.last4 == feed.mask }) { return same }
         let name = BankStatementLine.normalized(feed.name)
         return candidates.first { BankStatementLine.normalized($0.name) == name }
     }
 
-    /// Primer día a traer en una cuenta de los libros: el siguiente al último movimiento importado a mano (CSV u OFX) de
-    /// esa cuenta, para no repetirlo; si no hay ninguno, el 1 de enero de este año.
-    public func suggestedImportStart(for account: Account?, today: Date = Date(), calendar: Calendar = .current) throws -> Date {
+    /// Primer día a traer en una cuenta de los libros: el del último movimiento que ya tiene esa cuenta (importado de un
+    /// archivo o traído de un banco que se desconectó: antes solo contaban los archivos y, al reconectar, se repetía todo
+    /// el año); si no hay ninguno, el 1 de enero de este año. Revisión 3: ese mismo día y no el siguiente, para no perder
+    /// lo que el banco asentó ese día después de la última bajada; lo que ya estaba no se repite (`applyPlaidSync` lo
+    /// empareja por día e importe). Con `feed`, no cuentan los movimientos que trajo esa misma cuenta del banco: al
+    /// volver a elegir su cuenta, «Traer desde» se adelantaba hasta hoy.
+    public func suggestedImportStart(for account: Account?, excluding feed: BankFeed? = nil, today: Date = Date(),
+                                     calendar: Calendar = .current) throws -> Date {
         let startOfYear = calendar.dateInterval(of: .year, for: today)?.start ?? calendar.startOfDay(for: today)
         guard let account else { return startOfYear }
-        let plaid = BankSourceKind.plaid.rawValue
+        guard let last = try lastDayFromOtherSources(account: account, feed: feed) else { return startOfYear }
+        return min(calendar.startOfDay(for: last), calendar.startOfDay(for: today))
+    }
+
+    /// El día del último movimiento de una cuenta de los libros que no trajo `feed` (con `nil`, el último de todos).
+    /// Los que trajo `feed` son los de Plaid que llegaron desde que existe (no se apunta de qué banco vino cada uno).
+    func lastDayFromOtherSources(account: Account, feed: BankFeed?) throws -> Date? {
         let accountID: UUID? = account.id
-        let last = try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && $0.sourceRaw != plaid },
-                             sortBy: [SortDescriptor(\.date, order: .reverse)], limit: 1).first
-        guard let last, let next = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last.date)) else {
-            return startOfYear
-        }
-        return min(next, calendar.startOfDay(for: today))
+        let plaid = BankSourceKind.plaid.rawValue
+        let since = feed?.createdAt ?? .distantFuture
+        return try fetch(BankTransaction.self, #Predicate {
+            $0.accountID == accountID && ($0.sourceRaw != plaid || $0.importedAt < since)
+        }, sortBy: [SortDescriptor(\.date, order: .reverse)], limit: 1).first?.date
     }
 
     /// Ata una cuenta del banco a una cuenta de los libros (o la deja fuera con `nil`) y elige desde qué día se trae.
@@ -142,10 +163,17 @@ extension Bookkeeper {
             guard account.subtype.isMoneyAccount, !account.isArchived else {
                 throw BookkeepingError.invalidState(String(localized: "Elige una cuenta de banco o tarjeta."))
             }
-            let accountID: UUID? = account.id
-            let feedID = feed.id
-            if try !fetch(BankFeed.self, #Predicate { $0.accountID == accountID && $0.id != feedID }).isEmpty {
+            if try ledgerAccountsTakenByBankFeeds(except: feed).contains(account.id) {
                 throw BookkeepingError.invalidState(String(localized: "Esa cuenta ya recibe los movimientos de otra cuenta del banco."))
+            }
+        }
+        // Revisión 3: el mismo banco conectado otra vez mientras el de antes pide volver a entrar: el nuevo se queda la
+        // cuenta y el de antes la suelta (si no, al volver a entrar en él, los dos traerían lo mismo).
+        if let account {
+            for old in BankFeedRules.releasing(account.id, for: feed, feeds: try fetch(BankFeed.self),
+                                               connections: try bankConnections()) {
+                old.accountID = nil
+                audit("BankFeed", old.id, "map", String(localized: "\(old.displayName): no se trae"))
             }
         }
         feed.accountID = account?.id
@@ -179,6 +207,11 @@ extension Bookkeeper {
     @discardableResult
     public func applyPlaidSync(_ page: PlaidSyncPage, to connection: BankConnection, calendar: Calendar = .current,
                                now: Date = Date()) throws -> PlaidSyncSummary {
+        // Siempre en la empresa del banco, no en la abierta: si se cambiaba de empresa a mitad de una sincronización, lo
+        // traído se buscaba en la otra, se saltaba y el servidor lo daba por entregado (revisión del 9-dic).
+        if let owner = connection.companyID, owner != companyID {
+            return try forCompany(owner).applyPlaidSync(page, to: connection, calendar: calendar, now: now)
+        }
         var summary = PlaidSyncSummary()
         try updateFeeds(of: connection, with: page.accounts, now: now)
         let feeds = Dictionary(try bankFeeds(of: connection).map { ($0.plaidAccountID, $0) }, uniquingKeysWith: { first, _ in first })
@@ -198,6 +231,10 @@ extension Bookkeeper {
                 summary.skipped += accountLines.count
                 continue
             }
+            var accountLines = accountLines
+            if let feed = feeds.values.first(where: { $0.accountID == accountID }) {
+                accountLines = try droppingOverlap(accountLines, feed: feed, account: account, calendar: calendar, summary: &summary)
+            }
             let result = try importStatementLines(accountLines, source: .plaid, into: account)
             summary.added += result.imported.count
             summary.autoApplied += result.autoApplied.count
@@ -206,35 +243,39 @@ extension Bookkeeper {
         }
 
         // Corregidos o quitados por el banco: solo si siguen por revisar. Lo ya registrado no se toca.
-        let toReview = BankTransactionStatus.toReview.rawValue
-        let plaid = BankSourceKind.plaid.rawValue
+        // Rendimiento (revisión del 9-dic): una búsqueda por página por `externalID` (índice del esquema 9), no una por
+        // movimiento que recorría la tabla entera. El estado y el origen se miran aquí, no en la consulta: así SQLite usa
+        // el índice de `externalID` y no el del estado (sin estadísticas elige el que fija más columnas).
+        var corrections: [(accountID: UUID, externalID: String, line: BankStatementLine)] = []
         for transaction in page.modified {
             guard let feed = feeds[transaction.accountID], let accountID = feed.accountID,
                   let line = transaction.statementLine(calendar: calendar) else { continue }
-            let externalID = transaction.id
-            let existing = try fetch(BankTransaction.self, #Predicate {
-                $0.accountID == accountID && $0.externalID == externalID && $0.statusRaw == toReview
-            })
-            for bank in existing {
-                bank.date = line.date
-                bank.amount = line.amount
-                bank.details = line.details
-                bank.payee = line.payee
-                bank.memo = line.memo
-                bank.merchantLogoURL = line.merchantLogoURL
-                bank.merchantCategory = line.merchantCategory
-                summary.updated += 1
+            corrections.append((accountID, transaction.id, line))
+        }
+        if !corrections.isEmpty {
+            let found = Dictionary(grouping: try bankTransactions(externalIDs: corrections.map(\.externalID)), by: \.externalID)
+            for (accountID, externalID, line) in corrections {
+                for bank in found[externalID] ?? [] where bank.accountID == accountID && bank.status == .toReview {
+                    bank.date = line.date
+                    bank.amount = line.amount
+                    bank.details = line.details
+                    bank.payee = line.payee
+                    bank.memo = line.memo
+                    bank.merchantLogoURL = line.merchantLogoURL
+                    bank.merchantCategory = line.merchantCategory
+                    summary.updated += 1
+                }
             }
         }
-        for externalID in page.removed {
-            let existing = try fetch(BankTransaction.self, #Predicate {
-                $0.externalID == externalID && $0.sourceRaw == plaid && $0.statusRaw == toReview
-            })
-            for bank in existing {
+        if !page.removed.isEmpty {
+            // Un apunte del traslape no es un movimiento por revisar: lo quita `forgetOverlap`, sin contarlo aquí.
+            for bank in try bankTransactions(externalIDs: page.removed)
+            where bank.source == .plaid && bank.status == .toReview && !bank.isOverlapMark {
                 context.delete(bank)
                 summary.removed += 1
             }
         }
+        try forgetOverlap(page.removed)
 
         // Una sincronización que terminó después de desconectar el banco (aquí, en otro aparato o por el servidor) no lo
         // vuelve a dejar conectado.
@@ -251,6 +292,105 @@ extension Bookkeeper {
         try saveOrRollback()
         return summary
     }
+
+    // MARK: Traslape al reconectar (revisión 3, 9-dic) ─────────────────────────────────────────────────────────────
+    //
+    // Al volver a conectar el mismo banco, «Traer desde» sugiere el último día que la cuenta ya tenía (de otro banco o de
+    // un archivo) para no perder lo que el banco asentó ese día después de la última bajada. Plaid da otros ids al banco
+    // nuevo, así que lo de ese día (o de antes, si la persona eligió una fecha anterior) se empareja por día e importe:
+    // si otra fuente tiene k movimientos con esa clave, los primeros k de este banco no entran. Dos cafés iguales el mismo
+    // día y uno ya estaba: entra el otro. Los saltados quedan apuntados como movimientos sin cuenta, para que el
+    // historial que llega en varias vueltas no salte de más ni de menos (`BankTransaction.isOverlapMark`: las pantallas y
+    // los recuentos los quitan con `BankTransaction.visible`, y no se revisan, excluyen ni devuelven a la bandeja).
+    // Bloque aparte de la búsqueda por `externalID` de `importStatementLines`: solo mira los días del traslape.
+
+    /// `ignoreReason` de los apuntes de lo saltado por traslape (`accountID` vacío; la cuenta, en `categoryAccountID`).
+    static let overlapReason = "plaid.traslape"
+
+    private struct OverlapKey: Hashable {
+        let day: Date
+        let amount: Int64
+    }
+
+    /// Las líneas nuevas de Plaid de una cuenta, sin las que ya trajo otra fuente (emparejadas por día e importe hasta el
+    /// último día de esa otra fuente). Las que se quitan cuentan como repetidas en `summary`.
+    private func droppingOverlap(_ lines: [BankStatementLine], feed: BankFeed, account: Account, calendar: Calendar,
+                                 summary: inout PlaidSyncSummary) throws -> [BankStatementLine] {
+        guard let lastOther = try lastDayFromOtherSources(account: account, feed: feed).map(calendar.startOfDay(for:)) else {
+            return lines
+        }
+        let overlapping = lines.filter { calendar.startOfDay(for: $0.date) <= lastOther }
+        guard let first = overlapping.map({ calendar.startOfDay(for: $0.date) }).min() else { return lines }
+        guard let end = calendar.date(byAdding: .day, value: 1, to: lastOther) else { return lines }
+
+        // Lo que ya tiene la cuenta en esos días: de otra fuente (con su clave) o de este banco (por su id).
+        let accountID: UUID? = account.id
+        let plaid = BankSourceKind.plaid.rawValue
+        let ownSince = feed.createdAt
+        var others: [OverlapKey: Int] = [:]
+        var ownIDs = Set<String>()
+        for bank in try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && $0.date >= first && $0.date < end }) {
+            if bank.sourceRaw == plaid && bank.importedAt >= ownSince {
+                ownIDs.insert(bank.externalID)
+            } else {
+                others[OverlapKey(day: calendar.startOfDay(for: bank.date), amount: bank.amount), default: 0] += 1
+            }
+        }
+        // Lo que este mismo banco ya saltó en vueltas anteriores (por id, sin contar dos veces el mismo): sus apuntes son
+        // los de esta cuenta desde que existe `feed`, como sus movimientos en `ownIDs`. Los que dejó al reconectar otro
+        // banco de antes no cuentan: son líneas de ese banco que nunca entraron en los libros, y lo de la otra fuente
+        // (`others`) sigue ahí entero. Cuenta todo apunte suyo, también si la build 82 lo devolvió a la bandeja.
+        var skippedIDs = Set<String>()
+        var skipped: [OverlapKey: Int] = [:]
+        for mark in try fetch(BankTransaction.self, #Predicate {
+            $0.accountID == nil && $0.categoryAccountID == accountID && $0.importedAt >= ownSince
+        }) where skippedIDs.insert(mark.externalID).inserted {
+            skipped[OverlapKey(day: calendar.startOfDay(for: mark.date), amount: mark.amount), default: 0] += 1
+        }
+
+        // La empresa, una vez: `insert` la buscaba en cada apunte (dos o tres consultas con todo lo insertado sin
+        // guardar), y una vuelta con muchos repetidos crecía con el cuadrado.
+        let companyID = try resolvedCompanyID()
+        var kept: [BankStatementLine] = []
+        for line in lines {
+            let day = calendar.startOfDay(for: line.date)
+            guard day <= lastOther, !ownIDs.contains(line.externalID) else {
+                kept.append(line)
+                continue
+            }
+            if skippedIDs.contains(line.externalID) {
+                summary.duplicates += 1
+                continue
+            }
+            let key = OverlapKey(day: day, amount: line.amount)
+            guard skipped[key, default: 0] < others[key, default: 0] else {
+                kept.append(line)
+                continue
+            }
+            skipped[key, default: 0] += 1
+            skippedIDs.insert(line.externalID)
+            let mark = BankTransaction(accountID: nil, date: day, amount: line.amount, details: line.details,
+                                       externalID: line.externalID, source: .plaid)
+            mark.status = .ignored
+            mark.ignoreReason = Self.overlapReason
+            mark.categoryAccountID = account.id
+            mark.companyID = companyID
+            insert(mark)
+            summary.duplicates += 1
+        }
+        return kept
+    }
+
+    /// El banco quitó un movimiento que se había saltado por traslape: deja libre su sitio. Por sus ids (índice del
+    /// esquema 9), no todos los apuntes de la empresa.
+    private func forgetOverlap(_ removed: [String]) throws {
+        guard !removed.isEmpty else { return }
+        for mark in try bankTransactions(externalIDs: removed) where mark.isOverlapMark {
+            context.delete(mark)
+        }
+    }
+
+    // ── Fin del traslape al reconectar ─────────────────────────────────────────────────────────────────────────────
 
     // MARK: Saldo inicial según el banco
 
@@ -316,11 +456,29 @@ extension Bookkeeper {
 
     /// Movimientos de Plaid repetidos en la misma cuenta (dos aparatos sincronizaron a la vez y iCloud los juntó): se
     /// queda el que ya se revisó o, si ninguno, el más antiguo. Solo se borran repetidos que siguen por revisar.
+    /// `accounts`: solo en esas cuentas de los libros (las que acaba de sincronizar `BankFeedSync`); sin ellas, en todas.
+    /// Rendimiento (revisión del 9-dic): antes leía todos los movimientos de Plaid de la empresa tras cada sincronización.
+    /// Con `accounts`, solo los grupos que pueden perder alguno: los `externalID` de lo que sigue por revisar en esas
+    /// cuentas, y de esos todos los suyos (índices del esquema 9). Un grupo sin nada por revisar no cambia, así que da lo
+    /// mismo que mirarlo todo.
     @discardableResult
-    public func removeDuplicatePlaidTransactions() throws -> Int {
+    public func removeDuplicatePlaidTransactions(accounts: Set<UUID>? = nil) throws -> Int {
         let plaid = BankSourceKind.plaid.rawValue
-        let all = try fetch(BankTransaction.self, #Predicate { $0.sourceRaw == plaid },
+        var all: [BankTransaction] = []
+        if let accounts {
+            let toReview = BankTransactionStatus.toReview.rawValue
+            for accountID in accounts.sorted(by: { $0.uuidString < $1.uuidString }) {
+                let id: UUID? = accountID
+                let pending = try fetch(BankTransaction.self, #Predicate { $0.accountID == id && $0.statusRaw == toReview && $0.sourceRaw == plaid })
+                guard !pending.isEmpty else { continue }
+                all += try bankTransactions(in: accountID, externalIDs: pending.map(\.externalID)).filter { $0.source == .plaid }
+            }
+            // El orden de antes (`importedAt` y después `id`, como lo ordena SQLite: los bytes del UUID, igual que su texto).
+            all.sort { ($0.importedAt, $0.id.uuidString) < ($1.importedAt, $1.id.uuidString) }
+        } else {
+            all = try fetch(BankTransaction.self, #Predicate { $0.sourceRaw == plaid },
                             sortBy: [SortDescriptor(\.importedAt), SortDescriptor(\.id)])
+        }
         var groups: [String: [BankTransaction]] = [:]
         for bank in all { groups["\(bank.accountID?.uuidString ?? "")|\(bank.externalID)", default: []].append(bank) }
         var removed = 0
@@ -341,8 +499,13 @@ extension Bookkeeper {
         let accounts = Set(try bankFeeds(of: connection).compactMap(\.accountID))
         guard !accounts.isEmpty else { return 0 }
         let plaid = BankSourceKind.plaid.rawValue
-        return try fetch(BankTransaction.self, #Predicate { $0.sourceRaw == plaid && $0.merchantLogoURL == "" && $0.merchantCategory == "" })
-            .count { $0.accountID.map(accounts.contains) ?? false }
+        // Un recuento por cuenta (índice cuenta + fecha), sin leer los movimientos.
+        return try accounts.reduce(0) { total, accountID in
+            let id: UUID? = accountID
+            return total + (try count(BankTransaction.self, #Predicate {
+                $0.accountID == id && $0.sourceRaw == plaid && $0.merchantLogoURL == "" && $0.merchantCategory == ""
+            }))
+        }
     }
 }
 

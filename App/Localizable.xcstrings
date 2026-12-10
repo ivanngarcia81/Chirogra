@@ -620,6 +620,16 @@
         }
       }
     },
+    "%@ ya está conectado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is already connected"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "shouldTranslate" : false
     },
@@ -7287,6 +7297,16 @@
         }
       }
     },
+    "Conectaste muchos bancos en el último mes. Podrás conectar otro en unos días." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You connected many banks in the last month. You can connect another one in a few days."
+          }
+        }
+      }
+    },
     "Código de prueba" : {
       "localizations" : {
         "en" : {
@@ -11535,12 +11555,12 @@
         }
       }
     },
-    "Desde el %@: lo anterior ya lo importaste de un archivo." : {
+    "Desde el %@: lo anterior ya está en tus libros." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From %@: you already imported what came before from a file."
+            "value" : "From %@: what came before is already in your books."
           }
         }
       }
@@ -11928,6 +11948,16 @@
         }
       }
     },
+    "Durante la prueba gratis puedes conectar 2 bancos y pedir 2 extractos. Cuando empiece tu suscripción tendrás el tope de tu plan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During the free trial you can connect 2 banks and request 2 statements. Once your subscription starts, your plan’s limits apply."
+          }
+        }
+      }
+    },
     "Débito" : {
       "localizations" : {
         "en" : {
@@ -12178,6 +12208,16 @@
         }
       }
     },
+    "El importe de la línea %lld pasa del máximo de %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The amount on line %lld is over the maximum of %@."
+          }
+        }
+      }
+    },
     "El saldo y los movimientos llegan solos · con Chirogra + Bank" : {
       "localizations" : {
         "en" : {
@@ -12328,6 +12368,16 @@
         }
       }
     },
+    "Es demasiado largo para el asistente: como mucho %@ caracteres y tiene %@. Acórtalo o divídelo en varias preguntas." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That’s too long for the assistant: %@ characters at most, and it has %@. Shorten it or split it into several questions."
+          }
+        }
+      }
+    },
     "Es el tope de Chirogra + Bank. Desconecta uno que ya no uses, o pasa a Chirogra para contadores, que llega a 25." : {
       "localizations" : {
         "en" : {
@@ -12388,12 +12438,32 @@
         }
       }
     },
+    "Ese banco pide que vuelvas a entrar. Entra otra vez en el que ya tienes: se pone al día solo, sin repetir movimientos ni pagar dos conexiones." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That bank needs you to sign in again. Sign in to the one you already have: it catches up on its own, without repeating transactions or paying for two connections."
+          }
+        }
+      }
+    },
     "Ese código de prueba no vale. Revísalo o sigue sin él." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "That test code isn’t valid. Check it or continue without it."
+          }
+        }
+      }
+    },
+    "Espera unos días para conectar otro banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait a few days to connect another bank"
           }
         }
       }
@@ -17374,6 +17444,16 @@
         }
       }
     },
+    "Hasta el %@ ya hay movimientos en tus libros: los que coincidan en día e importe no se repiten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %@, your books already have transactions: the ones that match by day and amount won’t be repeated."
+          }
+        }
+      }
+    },
     "Hay facturas repetidas en el lote." : {
       "localizations" : {
         "en" : {
@@ -18532,12 +18612,32 @@
         }
       }
     },
+    "La copia tiene un asiento con un importe de más de %@. Chirogra no la puede restaurar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup has a journal entry with an amount over %@. Chirogra can’t restore it."
+          }
+        }
+      }
+    },
     "La escribes en la ventana de Plaid, el servicio que conecta con tu banco. Chirogra no la ve." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You type it in the Plaid window, the service that connects to your bank. Chirogra never sees it."
+          }
+        }
+      }
+    },
+    "La pregunta se canceló al cerrar el asistente. Puedes hacerla otra vez." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The question was canceled when you closed the assistant. You can ask it again."
           }
         }
       }
@@ -19514,12 +19614,12 @@
         }
       }
     },
-    "Llegaste a las 100 preguntas de este mes. Se renuevan el día 1. Las sugerencias de abajo siguen funcionando." : {
+    "Llegaste al máximo de preguntas de este mes. Se renuevan al empezar el mes que viene. Las sugerencias de abajo siguen funcionando." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ve reached this month’s 100 questions. They reset on the 1st. The suggestions below still work."
+            "value" : "You’ve reached this month’s maximum number of questions. They renew when next month starts. The suggestions below still work."
           }
         }
       }
@@ -19534,12 +19634,32 @@
         }
       }
     },
+    "Pediste muchos extractos en el último mes. Podrás pedir otro en unos días." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve requested a lot of statements in the last month. You can request another one in a few days."
+          }
+        }
+      }
+    },
     "Llegaste al tope de tu plan" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "You’ve reached your plan’s limit"
+          }
+        }
+      }
+    },
+    "Llegaste al uso máximo del asistente de este mes. Se renueva al empezar el mes que viene. Las sugerencias de abajo siguen funcionando." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve reached this month’s maximum assistant usage. It renews when next month starts. The suggestions below still work."
           }
         }
       }
@@ -21644,12 +21764,12 @@
         }
       }
     },
-    "Chirogra no guarda la pregunta ni las cifras, y Anthropic no las usa para entrenar sus modelos." : {
+    "Chirogra no guarda tu pregunta ni lo que se envía de tus libros, y Anthropic no lo usa para entrenar sus modelos." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chirogra doesn’t store your question or the figures, and Anthropic doesn’t use them to train its models."
+            "value" : "Chirogra doesn’t store your question or what’s sent from your books, and Anthropic doesn’t use it to train its models."
           }
         }
       }
@@ -22270,6 +22390,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I couldn’t read your numbers."
+          }
+        }
+      }
+    },
+    "No pude seguir con esta conversación. Empieza una conversación nueva (el botón de arriba) y vuelve a preguntar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I couldn’t continue this conversation. Start a new conversation (the button at the top) and ask again."
           }
         }
       }
@@ -30828,6 +30958,16 @@
         }
       }
     },
+    "Sin sesión en este Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in on this Mac"
+          }
+        }
+      }
+    },
     "Sin sesión en este Mac: aquí ves tus bancos y adónde va cada cuenta. Los cambios se hacen con sesión iniciada." : {
       "localizations" : {
         "en" : {
@@ -31408,12 +31548,12 @@
         }
       }
     },
-    "Sugerido: desde el %@. Lo anterior ya lo importaste de un archivo." : {
+    "Sugerido: desde el %@. Lo anterior ya está en tus libros." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suggested: from %@. You already imported what came before from a file."
+            "value" : "Suggested: from %@. What came before is already in your books."
           }
         }
       }
@@ -31615,6 +31755,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You have Chirogra + Bank: connected banks are included. You can change anytime."
+          }
+        }
+      }
+    },
+    "Tope de este banco" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This bank’s limit"
+          }
+        }
+      }
+    },
+    "Tope de extractos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statement limit"
+          }
+        }
+      }
+    },
+    "Tope de la prueba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trial limit"
+          }
+        }
+      }
+    },
+    "Tope de la prueba gratis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free trial limit"
+          }
+        }
+      }
+    },
+    "Ya pediste varios extractos a este banco en el último mes. Podrás pedir otro en unos días." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve requested several statements from this bank in the last month. You can request another one in a few days."
+          }
+        }
+      }
+    },
+    "Ya trae sus movimientos a tus libros. Conectarlo otra vez los repetiría. Si quieres, vuelve a entrar en el que ya tienes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It already brings its transactions into your books. Connecting it again would repeat them. If you like, sign in again to the one you already have."
+          }
+        }
+      }
+    },
+    "Ya usaste lo que incluye la prueba del asistente. Con la suscripción puedes seguir preguntando cada mes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’ve used everything the assistant trial includes. With a subscription you can keep asking every month."
           }
         }
       }
@@ -33322,12 +33532,12 @@
         }
       }
     },
-    "Tu pregunta y solo las cifras que el asistente pida para contestarla." : {
+    "Tu pregunta y lo que el asistente pida de tus libros para contestarla: cifras y, si hace falta, nombres de clientes y proveedores, números de factura, notas y citas." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your question and only the figures the assistant asks for to answer it."
+            "value" : "Your question and whatever the assistant needs from your books to answer it: figures and, when needed, customer and vendor names, invoice numbers, notes and appointments."
           }
         }
       }
@@ -35526,12 +35736,12 @@
         }
       }
     },
-    "Ya usaste las 20 preguntas de prueba. Con la suscripción tienes 100 preguntas al mes." : {
+    "Ya usaste las 20 preguntas de prueba. Con la suscripción tienes hasta 100 preguntas al mes." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You’ve used your 20 trial questions. With a subscription you get 100 questions a month."
+            "value" : "You’ve used your 20 trial questions. With a subscription you get up to 100 questions a month."
           }
         }
       }

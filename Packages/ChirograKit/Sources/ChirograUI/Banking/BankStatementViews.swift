@@ -27,6 +27,10 @@ enum BankStatementPhase: Equatable {
     case notOffered
     case offline
     case noPlan
+    /// Revisión 3: llegó a un tope de extractos (no es un fallo del banco; volver a pedirlo ahora no sirve): el de 30
+    /// días de este banco (`.statementsLimit`), el de 30 días por persona (`.monthlyLimit`) o el de la prueba gratis
+    /// (`.trialLimit`).
+    case limitReached(BankServerError)
 }
 
 struct ReconciliationStatementSection: View {
@@ -48,13 +52,19 @@ struct ReconciliationStatementSection: View {
 
     private var books: Bookkeeper { Bookkeeper(context: modelContext) }
 
+    /// Los libros de la empresa de la cuenta, fijos: bajar el extracto tarda hasta un minuto y, si entretanto se cambiaba
+    /// de empresa, se guardaba en la otra (y al pedirlo otra vez, Plaid lo cobraba de nuevo; revisión 3).
+    private func accountBooks() -> Bookkeeper {
+        BankFeedSync.pinned(books, to: account)
+    }
+
     private var document: BankStatementDocument? {
         documents.first { $0.accountID == account.id && Calendar.current.isDate($0.periodEnd, equalTo: closing, toGranularity: .month) }
     }
 
     /// El banco conectado de la cuenta (aunque este aparato no pueda pedirle nada).
     private var connected: (feed: BankFeed, connection: BankConnection)? {
-        guard let feed = feeds.first(where: { $0.accountID == account.id }),
+        guard let feed = BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections),
               let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected })
         else { return nil }
         return (feed, connection)
@@ -174,6 +184,11 @@ struct ReconciliationStatementSection: View {
             case .noPlan:
                 message(dot: Palette.gray, status: String(localized: "Sin plan con banco"), title: nil,
                         body: String(localized: "Pedir el extracto al banco va con Chirogra + Bank. Puedes adjuntar el PDF."))
+                attachRow
+            case .limitReached(let error):
+                // Sin «Intentar otra vez»: hasta dentro de unos días (o hasta que empiece la suscripción) daría lo mismo.
+                message(dot: Palette.orange, status: BankStatementLimit.status(for: error), title: nil,
+                        body: BankText.message(for: error))
                 attachRow
             }
         }
@@ -308,6 +323,8 @@ struct ReconciliationStatementSection: View {
 
     private func download(request: Bool) async {
         guard let bank, document == nil else { return }
+        let books = accountBooks()
+        let account = account
         phase = .fetching
         do {
             var reply = try await BankServer.statement(serverID: bank.connection.serverID, plaidAccountID: bank.feed.plaidAccountID,
@@ -341,6 +358,7 @@ struct ReconciliationStatementSection: View {
             switch error {
             case .offline: phase = .offline
             case .noPlan: phase = .noPlan
+            case .statementsLimit, .monthlyLimit, .trialLimit: phase = .limitReached(error)
             default: phase = .failed
             }
         } catch {
@@ -354,7 +372,7 @@ struct ReconciliationStatementSection: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         act {
             let data = try Data(contentsOf: url)
-            try books.saveBankStatement(accountID: account.id, feedID: connected?.feed.id, periodEnd: closing,
+            try accountBooks().saveBankStatement(accountID: account.id, feedID: connected?.feed.id, periodEnd: closing,
                                         filename: url.lastPathComponent, data: data)
             phase = .idle
         }
@@ -377,6 +395,17 @@ struct ReconciliationStatementSection: View {
     }
 }
 
+/// La etiqueta corta del estado del extracto cuando se llegó a un tope.
+enum BankStatementLimit {
+    static func status(for error: BankServerError) -> String {
+        switch error {
+        case .statementsLimit: String(localized: "Tope de este banco")
+        case .trialLimit: String(localized: "Tope de la prueba")
+        default: String(localized: "Tope de extractos")
+        }
+    }
+}
+
 /// La hoja con «PDF» del canvas (`ConciliarBajado`).
 private struct PDFThumbnail: View {
     var body: some View {
@@ -395,8 +424,8 @@ private struct PDFThumbnail: View {
 }
 
 #if DEBUG
-/// `-qa.extracto bajando|lento|noEsta|error|permiso|noDa|sinInternet|sinPlan`: la sección en ese caso (capturas);
-/// `-qa.extracto bajar`, lo pide al banco al abrir.
+/// `-qa.extracto bajando|lento|noEsta|error|permiso|noDa|sinInternet|sinPlan|tope|topeBanco|topePrueba`: la sección en
+/// ese caso (capturas); `-qa.extracto bajar`, lo pide al banco al abrir.
 enum QABankStatement {
     static var downloads: Bool { UserDefaults.standard.string(forKey: "qa.extracto") == "bajar" }
 
@@ -410,6 +439,9 @@ enum QABankStatement {
         case "noDa": .notOffered
         case "sinInternet": .offline
         case "sinPlan": .noPlan
+        case "tope": .limitReached(.monthlyLimit)
+        case "topeBanco": .limitReached(.statementsLimit)
+        case "topePrueba": .limitReached(.trialLimit)
         default: nil
         }
     }

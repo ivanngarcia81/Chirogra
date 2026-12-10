@@ -58,8 +58,9 @@ public struct SalesTaxSummary: Hashable, Sendable {
     public var rows: [RateRow]
 
     /// Ventas de artículos o servicios no gravables (ni gravables ni de clientes exentos).
-    public var nonTaxableSales: Int64 { totalSales - taxableSales - exemptSales }
-    public var totalTax: Int64 { rows.reduce(0) { $0 + $1.tax } }
+    // Sin desbordar, como los demás reportes (revisión del 9-dic).
+    public var nonTaxableSales: Int64 { totalSales.saturatingSubtracting(taxableSales).saturatingSubtracting(exemptSales) }
+    public var totalTax: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.tax) } }
 }
 
 extension ReportBuilder {
@@ -73,14 +74,16 @@ extension ReportBuilder {
                 order.append(key)
                 rows[key] = SalesTaxSummary.RateRow(name: tax.name, rateMillionths: tax.rateMillionths, taxableSales: 0, tax: 0, rateID: tax.rateID)
             }
-            rows[key]?.taxableSales += tax.taxableBase
-            rows[key]?.tax += tax.amount
+            guard var row = rows[key] else { continue }
+            row.taxableSales = row.taxableSales.saturatingAdding(tax.taxableBase)
+            row.tax = row.tax.saturatingAdding(tax.amount)
+            rows[key] = row
         }
         return SalesTaxSummary(
             from: from, to: to,
-            totalSales: inRange.reduce(0) { $0 + $1.netSales },
-            taxableSales: inRange.filter { !$0.isExempt }.reduce(0) { $0 + $1.taxableBase },
-            exemptSales: inRange.filter(\.isExempt).reduce(0) { $0 + $1.netSales },
+            totalSales: inRange.reduce(Int64(0)) { $0.saturatingAdding($1.netSales) },
+            taxableSales: inRange.filter { !$0.isExempt }.reduce(Int64(0)) { $0.saturatingAdding($1.taxableBase) },
+            exemptSales: inRange.filter(\.isExempt).reduce(Int64(0)) { $0.saturatingAdding($1.netSales) },
             rows: stableOrder(order.compactMap { rows[$0] })
         )
     }
@@ -104,7 +107,8 @@ public enum SalesTaxPosition: Hashable, Sendable {
     case credit(Int64)
 
     public init(liabilityBalance: Int64) {
-        self = liabilityBalance > 0 ? .owed(liabilityBalance) : liabilityBalance < 0 ? .credit(-liabilityBalance) : .settled
+        self = liabilityBalance > 0 ? .owed(liabilityBalance)
+            : liabilityBalance < 0 ? .credit(Int64(0).saturatingSubtracting(liabilityBalance)) : .settled
     }
 
     /// Importe siempre positivo para mostrar junto a «por pagar» o «a favor».

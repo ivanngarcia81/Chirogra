@@ -187,11 +187,12 @@ public struct TaxFormSummary: Hashable, Sendable {
     /// Total de una línea con lo que se suma en ella (la 4 del Schedule C con la parte III, la 20 con «20-meals»).
     public func total(of number: String, deductible: Bool = true) -> Int64 {
         rows.filter { $0.line.number == number || $0.line.rollsUpTo == number }
-            .reduce(0) { $0 + (deductible ? $1.deductibleAmount : $1.amount) }
+            .reduce(Int64(0)) { $0.saturatingAdding(deductible ? $1.deductibleAmount : $1.amount) }
     }
 
-    public var totalIncome: Int64 { rows.filter { $0.line.kind == .income }.reduce(0) { $0 + $1.amount } }
-    public var totalDeductions: Int64 { rows.filter { $0.line.kind == .deduction }.reduce(0) { $0 + $1.deductibleAmount } }
+    // Sin desbordar, como los demás reportes (revisión del 9-dic).
+    public var totalIncome: Int64 { rows.filter { $0.line.kind == .income }.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var totalDeductions: Int64 { rows.filter { $0.line.kind == .deduction }.reduce(Int64(0)) { $0.saturatingAdding($1.deductibleAmount) } }
 }
 
 extension ReportBuilder {
@@ -208,9 +209,9 @@ extension ReportBuilder {
                 excluded.append(ReportRow(account: account, amount: account.type.naturalBalance(debit: total.debit, credit: total.credit)))
                 continue
             }
-            let amount = line.kind == .income ? total.credit - total.debit : total.debit - total.credit
+            let amount = line.kind == .income ? total.credit.saturatingSubtracting(total.debit) : total.debit.saturatingSubtracting(total.credit)
             var entry = byLine[line.id] ?? (line, 0, [])
-            entry.amount += amount
+            entry.amount = entry.amount.saturatingAdding(amount)
             entry.accounts.append(ReportRow(account: account, amount: amount))
             byLine[line.id] = entry
         }

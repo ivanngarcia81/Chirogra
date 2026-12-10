@@ -36,11 +36,13 @@ public enum SchemaV4: VersionedSchema {
 }
 
 public enum ChirograMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self] }
-    public static var stages: [MigrationStage] { [migrateV1toV2, migrateV2toV3, migrateV3toV4, migrateV4toV5, migrateV5toV6, migrateV6toV7, migrateV7toV8] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self, SchemaV8.self, SchemaV9.self] }
+    public static var stages: [MigrationStage] {
+        [migrateV1toV2, migrateV2toV3, migrateV3toV4, migrateV4toV5, migrateV5toV6, migrateV6toV7, migrateV7toV8, migrateV8toV9]
+    }
 
-    // `migrateV4toV5`, `migrateV5toV6`, `migrateV6toV7` y `migrateV7toV8` (ligeras) están en `SchemaV5.swift`, `SchemaV6.swift`,
-    // `SchemaV7.swift` y `SchemaV8.swift`.
+    // `migrateV4toV5`, `migrateV5toV6`, `migrateV6toV7`, `migrateV7toV8` y `migrateV8toV9` (ligeras) están en `SchemaV5.swift`,
+    // `SchemaV6.swift`, `SchemaV7.swift`, `SchemaV8.swift` y `SchemaV9.swift`.
 
     /// Ligera: SwiftData/Core Data añade las columnas y tablas nuevas con sus valores por defecto.
     public static var migrateV1toV2: MigrationStage { .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self) }
@@ -59,12 +61,13 @@ public enum ChirograMigrationPlan: SchemaMigrationPlan {
     }
 }
 
-// Los modelos que la app usa: los del esquema 4, salvo `AuditEvent`, que es del 5 (`SchemaV5.swift`), y `BankTransaction`,
-// que es del 8 (`SchemaV8.swift`), y los que añaden el 6 (`SchemaV6.swift`) y el 7 (`SchemaV7.swift`).
+// Los modelos que la app usa: los del esquema 4, salvo `AuditEvent`, que es del 5 (`SchemaV5.swift`), y `Account`,
+// `JournalEntry`, `JournalLine` y `BankTransaction`, que son del 9 (`SchemaV9.swift`, con índices), y los que añaden el 6
+// (`SchemaV6.swift`) y el 7 (`SchemaV7.swift`).
 public typealias Company = SchemaV4.Company
-public typealias Account = SchemaV4.Account
-public typealias JournalEntry = SchemaV4.JournalEntry
-public typealias JournalLine = SchemaV4.JournalLine
+public typealias Account = SchemaV9.Account
+public typealias JournalEntry = SchemaV9.JournalEntry
+public typealias JournalLine = SchemaV9.JournalLine
 public typealias Customer = SchemaV4.Customer
 public typealias Vendor = SchemaV4.Vendor
 public typealias Item = SchemaV4.Item
@@ -94,7 +97,7 @@ public typealias Estimate = SchemaV4.Estimate
 public typealias EstimateLine = SchemaV4.EstimateLine
 public typealias PeriodClose = SchemaV4.PeriodClose
 public typealias NoticeState = SchemaV4.NoticeState
-public typealias BankTransaction = SchemaV8.BankTransaction
+public typealias BankTransaction = SchemaV9.BankTransaction
 public typealias BankRule = SchemaV4.BankRule
 public typealias BankImportProfile = SchemaV4.BankImportProfile
 public typealias Reconciliation = SchemaV4.Reconciliation
@@ -126,7 +129,7 @@ extension CompanyOwnership {
 }
 
 extension CompanyOwnership {
-    /// `ownedTypes` con las clases del esquema 4 (congeladas) en lugar de las que el 5 y el 8 sustituyen, y sin las que
+    /// `ownedTypes` con las clases del esquema 4 (congeladas) en lugar de las que el 5 y el 9 sustituyen, y sin las que
     /// el 6 y el 7 añaden: para la migración 3 → 4, que trabaja sobre un almacén del esquema 4.
     static var ownedTypesV4: [any CompanyOwned.Type] {
         ownedTypes.filter { type in
@@ -134,7 +137,10 @@ extension CompanyOwnership {
         }.map { type in
             switch ObjectIdentifier(type) {
             case ObjectIdentifier(SchemaV5.AuditEvent.self): SchemaV4.AuditEvent.self
-            case ObjectIdentifier(SchemaV8.BankTransaction.self): SchemaV4.BankTransaction.self
+            case ObjectIdentifier(SchemaV9.BankTransaction.self): SchemaV4.BankTransaction.self
+            case ObjectIdentifier(SchemaV9.Account.self): SchemaV4.Account.self
+            case ObjectIdentifier(SchemaV9.JournalEntry.self): SchemaV4.JournalEntry.self
+            case ObjectIdentifier(SchemaV9.JournalLine.self): SchemaV4.JournalLine.self
             default: type
             }
         }
@@ -156,21 +162,21 @@ extension SchemaV4.BankTransaction: CompanyOwned {
 }
 
 extension SchemaV4.Account: CompanyOwned {
-    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<Account> {
+    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<SchemaV4.Account> {
         let id: UUID? = companyID
-        return #Predicate<Account> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
+        return #Predicate<SchemaV4.Account> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
     }
 }
 extension SchemaV4.JournalEntry: CompanyOwned {
-    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<JournalEntry> {
+    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<SchemaV4.JournalEntry> {
         let id: UUID? = companyID
-        return #Predicate<JournalEntry> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
+        return #Predicate<SchemaV4.JournalEntry> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
     }
 }
 extension SchemaV4.JournalLine: CompanyOwned {
-    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<JournalLine> {
+    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<SchemaV4.JournalLine> {
         let id: UUID? = companyID
-        return #Predicate<JournalLine> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
+        return #Predicate<SchemaV4.JournalLine> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
     }
 }
 extension SchemaV4.Customer: CompanyOwned {

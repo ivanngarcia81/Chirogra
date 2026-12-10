@@ -338,10 +338,10 @@ tabla del principio. Se programa cuando la 1.3 esté en la tienda.
 
 ## Decisiones del usuario (no deshacer sin preguntar)
 
-- **Precio:** plan normal mensual con 14 días gratis, $24.99 los 3 primeros meses de lanzamiento y luego $29.99 para los
-  nuevos (los suscritos conservan su precio). **Plan para contadores: $99.99 al mes** (9-nov; QuickBooks Online
+- **Precio:** plan normal mensual con 14 días gratis, **$29.99** (decisión del 9-dic; antes se pensaba en $24.99 los 3
+  primeros meses de lanzamiento). Los suscritos conservan su precio. **Plan para contadores: $99.99 al mes** (9-nov; QuickBooks Online
   Accountant es gratis para el contador y cobra $38–$340 al mes por empresa cliente). Con el banco, plan
-  «Chirogra + Banco» a $39.99.
+  «Chirogra + Bank» a $34.99 (decidido el 5-dic).
 - **Suscripción vencida = solo lectura** (se ven los libros, copias, CSV y PDF; no se registra nada). «Canjear código»
   en Ajustes › Suscripción y en la pantalla de planes.
 - **Empresas:** plan normal, 1; **plan para contadores, sin límite** (`CompanyLimits.accountant`). Las archivadas y la de

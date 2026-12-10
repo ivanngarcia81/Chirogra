@@ -95,8 +95,10 @@ struct AssistantDraft: Identifiable {
 enum AssistantDrafts {
     static let toolNames: Set<String> = ["preparar_gasto", "preparar_factura", "preparar_cobro", "preparar_cita"]
 
-    /// El borrador que pidió Claude y lo que se le contesta (JSON). `nil` si la herramienta no es de registrar.
-    static func prepare(_ name: String, input: JSONValue, context: ModelContext, now: Date = .now) -> (AssistantDraft, String)? {
+    /// El borrador que pidió Claude y lo que se le contesta (JSON). `nil` si la herramienta no es de registrar. Sin
+    /// borrador (`nil` en la tupla) si no se puede ofrecer: el JSON dice por qué, para que Claude lo explique.
+    static func prepare(_ name: String, input: JSONValue, context: ModelContext, now: Date = .now) -> (AssistantDraft?, String)? {
+        guard toolNames.contains(name) else { return nil }
         let books = Bookkeeper(context: context)
         let draft: AssistantDraft
         var extra: [String: Any] = [:]
@@ -108,8 +110,11 @@ enum AssistantDrafts {
             case "preparar_cita": (draft, extra) = try appointment(input, books: books, now: now)
             default: return nil
             }
+        } catch NotOffered.because(let reason) {
+            return (nil, json(["error": reason, "estado": "Sin tarjeta: no se enseñó ningún borrador."]))
         } catch {
-            return nil
+            // Antes caía en `AssistantTools.run`, que contestaba «No existe la herramienta».
+            return (nil, json(["error": "No pude leer los libros."]))
         }
         var result: [String: Any] = extra
         result["borrador"] = Dictionary(draft.rows.map { ($0.label, $0.value) }, uniquingKeysWith: { a, _ in a })
@@ -119,9 +124,22 @@ enum AssistantDrafts {
             : draft.missing.isEmpty
             ? "Tarjeta en pantalla, SIN GUARDAR: el usuario la revisa y pulsa «Guardar» o «Editar»."
             : "Tarjeta en pantalla, SIN GUARDAR y sin poder guardarse todavía: falta lo de «faltan». Pregúntalo, o el usuario lo completa con «Editar»."
-        let data = (try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])) ?? Data()
-        return (draft, String(data: data, encoding: .utf8) ?? "{}")
+        return (draft, json(result))
     }
+
+    private static func json(_ object: [String: Any]) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+
+    /// Lo que Claude pidió no cabe en un borrador (una cantidad infinita, un importe por encima del tope): no sale
+    /// tarjeta y el motivo vuelve a Claude.
+    private enum NotOffered: Error { case because(String) }
+
+    /// La cantidad más grande que se acepta en una línea de factura del asistente.
+    static let maxQuantity = 1_000_000.0
+    /// La duración más larga que se acepta en una cita del asistente: una semana.
+    static let maxMinutes = 7 * 24 * 60.0
 
     // MARK: Gasto
 
@@ -208,14 +226,26 @@ enum AssistantDrafts {
 
         var said: [JSONValue] = []
         if case .array(let items)? = input["lineas"] { said = items }
-        let lines: [InvoiceDraftInput.Line] = said
-            .compactMap { line in
-                let details = text(line["descripcion"])
-                let price = cents(line["precio"])
-                guard !details.isEmpty || price > 0 else { return nil }
-                let quantity = number(line["cantidad"]).map { Decimal($0) } ?? 1
-                return .init(details: details, quantity: quantity > 0 ? quantity : 1, unitPrice: max(0, price), incomeAccountID: income?.id)
+        var lines: [InvoiceDraftInput.Line] = []
+        for line in said {
+            let details = text(line["descripcion"])
+            let price = cents(line["precio"])
+            guard !details.isEmpty || price > 0 else { continue }
+            // Solo cantidades finitas y razonables: `Decimal` de un infinito («1e400», «inf») cerraba la app (revisión
+            // del 9-dic). Sin cantidad, o con 0 o menos, 1, como antes.
+            var quantity: Decimal = 1
+            if let n = number(line["cantidad"]) {
+                guard n.isFinite, n <= maxQuantity else {
+                    throw NotOffered.because("La cantidad de «\(details)» no es válida: tiene que ser un número de 0 a 1,000,000. Pregunta la cantidad correcta.")
+                }
+                if n > 0 { quantity = Decimal(n) }
             }
+            let item = InvoiceDraftInput.Line(details: details, quantity: quantity, unitPrice: max(0, price), incomeAccountID: income?.id)
+            guard Money.isWithinLimit(item.amount) else {
+                throw NotOffered.because("«\(details)»: precio × cantidad pasa del importe máximo que acepta la app (\(Money.maximumMinorUnits.money)).")
+            }
+            lines.append(item)
+        }
         let message = text(input["mensaje"])
         let draftInput = InvoiceDraftInput(customer: customer, issueDate: date, dueDate: defaults.dueDate, taxGroupID: defaults.taxGroupID,
                                            customerMessage: message.isEmpty ? defaults.customerMessage : message, lines: lines,
@@ -230,7 +260,11 @@ enum AssistantDrafts {
             rows.append((line.details.isEmpty ? String(localized: "Línea") : line.details,
                          "\(quantity)\(line.unitPrice.money)"))
         }
+        // Cada línea cabe en el tope; la suma, también tiene que caber.
         let subtotal = lines.reduce(Int64(0)) { $0 + $1.amount }
+        guard Money.isWithinLimit(subtotal) else {
+            throw NotOffered.because("La suma de las líneas pasa del importe máximo que acepta la app (\(Money.maximumMinorUnits.money)).")
+        }
         rows.append((String(localized: "Subtotal"), subtotal.money))
         rows.append((String(localized: "Fecha"), date.shortDate))
         rows.append((String(localized: "Vence"), defaults.dueDate.shortDate))
@@ -311,7 +345,12 @@ enum AssistantDrafts {
         let customerText = text(input["cliente"])
         let customer = match(customerText, in: customers, name: \.name)
         let start = dateTime(input["inicio"])
-        let minutes = number(input["minutos"]).map { Int($0) } ?? 60
+        // `Int` de un infinito o de un número enorme también cerraba la app (como la cantidad de una factura).
+        let saidMinutes = number(input["minutos"])
+        if let n = saidMinutes, !n.isFinite || abs(n) > maxMinutes {
+            throw NotOffered.because("La duración no es válida: como mucho \(Int(maxMinutes)) minutos (una semana). Pregunta cuánto dura.")
+        }
+        let minutes = saidMinutes.map { Int($0) } ?? 60
         let title = text(input["titulo"])
         let draft = AppointmentDraft(title: title, customerID: customer?.id, start: start ?? now, durationMinutes: max(5, minutes),
                                      location: text(input["lugar"]), notes: text(input["notas"]))

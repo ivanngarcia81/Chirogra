@@ -97,7 +97,8 @@ extension Bookkeeper {
         var refunds: [UUID: Int64] = [:]
         for entry in refundEntries {
             guard let customerID = entry.sourceDocumentID else { continue }
-            refunds[customerID, default: 0] += (entry.lines ?? []).reduce(Int64(0)) { $0 + $1.debit }
+            // Sin desbordar con importes imposibles ya guardados (revisión del 9-dic).
+            refunds[customerID] = (refunds[customerID] ?? 0).saturatingAdding((entry.lines ?? []).reduce(Int64(0)) { $0.saturatingAdding($1.debit) })
         }
         let notes = try fetch(CreditNote.self).filter { $0.journalEntryID != nil }
         func appliedTotal(_ note: CreditNote) -> Int64 { (note.applications ?? []).reduce(Int64(0)) { $0 + $1.amount } }

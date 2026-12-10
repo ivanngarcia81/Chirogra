@@ -2,8 +2,8 @@
 """Genera Packages/ChirograKit/Sources/ChirograData/Backup+Generated.swift a partir de los modelos del esquema actual
 (los de SchemaV4: SchemaV4Models.swift, SchemaV4Models2.swift y SchemaV4Banking.swift, salvo los que SchemaV5.swift
 sustituye: AuditEvent y BankTransaction), más los que añaden SchemaV6.swift (Appointment, EstimatedTaxSetting y
-EstimatedTaxPayment) y SchemaV7.swift (BankConnection, BankFeed y BankStatementDocument), con el BankTransaction de
-SchemaV8.swift.
+EstimatedTaxPayment) y SchemaV7.swift (BankConnection, BankFeed y BankStatementDocument), con el Account, JournalEntry,
+JournalLine y BankTransaction de SchemaV9.swift (los mismos del 4 y del 8, con índices).
 
 La copia de seguridad (`BackupArchive`, DISEÑO §6.5) guarda cada modelo como un registro `Codable` con todas sus
 propiedades guardadas y sus relaciones a uno (por `id`); las relaciones a muchos se rehacen solas por su inversa,
@@ -22,7 +22,7 @@ SOURCES = ROOT / "Packages/ChirograKit/Sources"
 MODEL_FILES = [SOURCES / "ChirograData/SchemaV4Models.swift", SOURCES / "ChirograData/SchemaV4Models2.swift",
                SOURCES / "ChirograData/SchemaV4Banking.swift", SOURCES / "ChirograData/SchemaV5.swift",
                SOURCES / "ChirograData/SchemaV6.swift", SOURCES / "ChirograData/SchemaV7.swift",
-               SOURCES / "ChirograData/SchemaV8.swift"]
+               SOURCES / "ChirograData/SchemaV8.swift", SOURCES / "ChirograData/SchemaV9.swift"]
 # Clave en la copia de una propiedad que cambió de nombre en el esquema: así el formato de la copia no cambia y las
 # copias de antes se siguen restaurando (y las nuevas, en una versión anterior de la app).
 BACKUP_KEYS = {("AuditEvent", "subjectEntity"): "entityName"}
@@ -201,7 +201,7 @@ def record_type(prop):
 
 out = []
 w = out.append
-w("// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV8). No editar a mano: cambia el modelo y vuelve a")
+w("// Generado por scripts/gen-backup.py a partir del esquema actual (SchemaV9). No editar a mano: cambia el modelo y vuelve a")
 w("// ejecutar el script (BackupTests comprueba que cubre todas las propiedades del esquema).")
 w("")
 w("import ChirograCore")

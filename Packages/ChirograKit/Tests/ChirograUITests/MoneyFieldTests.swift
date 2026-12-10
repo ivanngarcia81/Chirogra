@@ -52,4 +52,12 @@ struct MoneyFieldTests {
             #expect(MoneyField.minorUnits(from: text, locale: locale) == minorUnits)
         }
     }
+
+    @Test("Más de $100 mil millones no cambia el importe (unos ceros de más no se guardan)")
+    func rejectsHugeAmounts() {
+        #expect(MoneyField.minorUnits(from: "50000000000000000", locale: us) == nil)
+        #expect(MoneyField.minorUnits(from: "100000000001", locale: us) == nil)
+        #expect(MoneyField.minorUnits(from: "100000000000", locale: us) == 10_000_000_000_000)
+        #expect(MoneyField.minorUnits(from: "-100000000000", locale: us) == -10_000_000_000_000)
+    }
 }

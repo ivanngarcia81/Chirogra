@@ -204,8 +204,8 @@ extension SchemaV4 {
         public var source: EntrySource { EntrySource(rawValue: sourceRaw) ?? .manual }
         public var isReversed: Bool { reversedByEntryID != nil }
         public var sortedLines: [JournalLine] { (lines ?? []).sorted { $0.order < $1.order } }
-        public var totalDebits: Int64 { (lines ?? []).reduce(0) { $0 + $1.debit } }
-        public var totalCredits: Int64 { (lines ?? []).reduce(0) { $0 + $1.credit } }
+        public var totalDebits: Int64 { (lines ?? []).reduce(0) { $0.saturatingAdding($1.debit) } }
+        public var totalCredits: Int64 { (lines ?? []).reduce(0) { $0.saturatingAdding($1.credit) } }
 
         public var draft: JournalEntryDraft {
             JournalEntryDraft(date: date, memo: memo, source: source, lines: sortedLines.compactMap { line in

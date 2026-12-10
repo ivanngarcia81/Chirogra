@@ -14,13 +14,13 @@
 </header>
 <main>
   <h1>Política de privacidad</h1>
-  <p class="fecha">Actualizada el 6 de diciembre de 2026 (versión 1.5: conectar el banco)</p>
+  <p class="fecha">Actualizada el 9 de diciembre de 2026 (versión 1.5: conectar el banco)</p>
 
   <div class="tarjeta">
     <strong>En resumen:</strong> tus libros viven en tus aparatos y, si activas la sincronización, en tu cuenta
-    privada de iCloud. Nadie de Chirogra puede verlos. Solo si usas el <strong>asistente</strong>, tu pregunta y las
-    cifras que haga falta para contestarla pasan por nuestro servidor hacia Anthropic, que hace el modelo de IA; no
-    las guardamos. Solo si <strong>conectas tu banco</strong>, inicias sesión con Apple y Plaid trae tus movimientos,
+    privada de iCloud. Nadie de Chirogra puede verlos. Solo si usas el <strong>asistente</strong>, tu pregunta y lo
+    que haga falta de tus libros para contestarla pasan por nuestro servidor hacia Anthropic, que hace el modelo de IA;
+    no los guardamos. Solo si <strong>conectas tu banco</strong>, inicias sesión con Apple y Plaid trae tus movimientos,
     que pasan por nuestro servidor hasta tus libros sin quedarse en él. No usamos analíticas ni publicidad y no te
     rastreamos.
   </div>
@@ -46,17 +46,26 @@
   para preparar borradores (un gasto, una factura, un cobro, una cita) que tú revisas y guardas. Antes de usarlo por
   primera vez, la app te pide permiso. Si no lo usas, no se envía nada.</p>
   <ul>
-    <li><strong>Qué se envía:</strong> lo que escribes y, cuando hace falta para contestarte, cifras ya sumadas que
-    calcula tu aparato (por ejemplo, los gastos del mes por categoría, las facturas por cobrar o los nombres de un
-    cliente o proveedor). También el nombre de tu empresa, la fecha, el idioma y si usas iPhone, iPad o Mac. Tus libros
-    completos nunca salen de tu aparato.</li>
+    <li><strong>Qué se envía:</strong> lo que escribes y, cuando hace falta para contestarte, lo que el asistente pide
+    de tus libros, que busca y calcula tu aparato: cifras ya sumadas (por ejemplo, los ingresos y gastos del mes por
+    categoría, el sales tax o los saldos de tus cuentas, con su nombre) y, según la pregunta, los nombres de clientes y
+    proveedores, el número, el vencimiento y el saldo de las facturas, la fecha, el importe, el número de referencia y
+    la nota de los movimientos que buscas, y la fecha y hora, el cliente, el título y el lugar de las citas. Al
+    registrar con una frase, también lo que sale en la tarjeta y, si falta algo, la lista de categorías, cuentas,
+    clientes o facturas para elegir. Y siempre el nombre de tu empresa, la fecha, el idioma, si llevas los libros en
+    base de caja o de devengado y si usas iPhone, iPad o Mac. Tus libros completos nunca salen de tu aparato.</li>
     <li><strong>Por dónde pasa:</strong> por el servidor de Chirogra (en Supabase, en Estados Unidos) hacia
     <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>, la empresa que hace el modelo Claude. Viaja
     cifrado.</li>
-    <li><strong>Qué se guarda:</strong> nuestro servidor no guarda la conversación. Solo cuenta cuántas preguntas
-    haces al mes, para el límite de la suscripción, con el número de compra que da la App Store (o, en el uso libre,
-    el de la app), sin tu nombre ni tu correo. Anthropic no usa lo que se le envía para entrenar sus modelos y solo lo
-    conserva un tiempo limitado para seguridad y prevención de abusos, según sus condiciones para empresas.</li>
+    <li><strong>Qué se guarda:</strong> nuestro servidor no guarda la conversación ni nada de tus libros. Solo cuenta
+    cada mes cuántas preguntas haces, cuántas veces se llama al modelo y cuánto texto procesa (los «tokens»), para el
+    límite de preguntas y el tope de gasto. Lo cuenta por el número de compra que da la App Store; en el uso libre, por
+    el identificador de la app que da la App Store y en total, no por mes. Se guarda aparte de tu cuenta, sin tu nombre
+    ni tu correo (si conectas tu banco, el servidor guarda también ese número de compra con tu cuenta, como se explica
+    abajo). Anthropic no usa lo que se le envía para entrenar sus modelos y solo lo conserva un tiempo limitado para
+    seguridad y prevención de abusos, según sus condiciones para empresas.</li>
+    <li><strong>Cuánto tiempo:</strong> los recuentos de cada mes de la suscripción se borran a los 13 meses. El del
+    uso libre se queda, porque el uso libre es una sola vez.</li>
     <li><strong>Lo que guardas tú:</strong> un borrador del asistente solo entra en tus libros cuando pulsas
     «Guardar».</li>
   </ul>
@@ -79,17 +88,24 @@
     guarda.</li>
     <li><strong>Qué guarda el servidor:</strong> la llave de acceso a tu banco que da Plaid (cifrada), el nombre del
     banco, el estado de la conexión, hasta dónde se han traído los movimientos y un identificador de la empresa de tus
-    libros a la que van (no su nombre); la compra de la App Store que da el plan (su número y cuándo vence); y, si
-    permites las notificaciones, el identificador de notificaciones de cada aparato, con su tipo y su idioma.</li>
+    libros a la que van (no su nombre); la compra de la App Store que da el plan (su número y cuándo vence); cuántas
+    veces conectas un banco o pides extractos cada día, con tu cuenta y con el número de compra del plan, para los topes
+    de lo que cobra Plaid; si tu cuenta pasa a los bancos de prueba de Plaid (por ejemplo, con una compra de prueba como
+    las de TestFlight), una marca que lo dice; y, si permites las notificaciones, el identificador de notificaciones de
+    cada aparato, con su tipo y su idioma.</li>
     <li><strong>Iniciar sesión con Apple:</strong> para saber de quién es cada banco, la primera vez se te pide iniciar
     sesión con Apple. Apple nos da un identificador y un correo, que puede ser el correo oculto de Apple. No lo usamos
     para enviarte publicidad.</li>
     <li><strong>Notificaciones del banco:</strong> si las permites, el servidor te avisa por el servicio de
     notificaciones de Apple cuando el banco pide que vuelvas a entrar (con el nombre del banco) y cuando hay
     movimientos nuevos (un aviso sin texto que despierta la app para traerlos).</li>
-    <li><strong>Cuánto tiempo:</strong> lo del servidor se guarda mientras el banco siga conectado. Al desconectar un
-    banco se borra su llave y Plaid deja de tener acceso. Si pasan 30 días sin un plan con banco, el servidor
-    desconecta tus bancos (la app te avisa antes). Lo ya traído se queda en tus libros.</li>
+    <li><strong>Cuánto tiempo:</strong> la llave de cada banco y su conexión se guardan hasta que lo desconectas: al
+    desconectarlo se borran y Plaid deja de tener acceso. Si pasan 30 días sin un plan con banco, el servidor desconecta
+    tus bancos (la app te avisa antes): Plaid deja de tener acceso, se borra la llave y la conexión se recuerda 120
+    días, ya sin llave, para que la app te diga cuándo se desconectó. Los recuentos de conexiones y extractos se guardan
+    40 días. La compra, la marca de bancos de prueba y tu usuario (el identificador y el correo que da Apple), hasta que
+    borras la cuenta; cada aparato, hasta que cierras sesión en él o borras la cuenta. Lo ya traído se queda en tus
+    libros.</li>
   </ul>
 
   <h2>Lo que no hacemos</h2>
@@ -121,8 +137,9 @@
 
   <h2>Suscripción y pagos</h2>
   <p>La suscripción se compra y administra a través de la App Store. Apple procesa el pago; nosotros no recibimos tu
-  tarjeta ni tus datos de pago. Apple nos da informes de ventas que no te identifican. Con el banco, la app manda al
-  servidor la compra firmada por la App Store para comprobar que el plan está vigente.</p>
+  tarjeta ni tus datos de pago. Apple nos da informes de ventas que no te identifican. Con el asistente y con el banco,
+  la app manda al servidor la compra firmada por la App Store (en el uso libre del asistente, la de la app) para
+  comprobar que el plan está vigente.</p>
 
   <h2>Informes de fallos</h2>
   <p>Si en los ajustes de tu aparato aceptas compartir análisis con los desarrolladores, Apple puede enviarnos
@@ -135,9 +152,14 @@
     <li>Los datos en iCloud los puedes borrar en Ajustes › tu nombre › iCloud › Administrar almacenamiento ›
     Chirogra (en el Mac, Configuración del Sistema › tu nombre › iCloud).</li>
     <li>Si conectaste un banco, tu cuenta de Chirogra se borra en Ajustes › Cuenta de Chirogra › «Borrar la cuenta»:
-    se desconectan todos tus bancos en Plaid, se borra todo lo que el servidor tiene de ti y se revoca Iniciar sesión
-    con Apple. Tus libros no se tocan. También puedes pedírnoslo por correo. Lo que guarda Plaid lo puedes ver y borrar
-    en <a href="https://my.plaid.com">my.plaid.com</a>.</li>
+    se desconectan todos tus bancos en Plaid, se borra todo lo que el servidor tiene de tu cuenta y de tus bancos (las
+    conexiones con sus llaves, la compra, los aparatos, los recuentos de tu cuenta, la marca de bancos de prueba y tu
+    usuario) y se revoca Iniciar sesión con Apple. Los recuentos de conexiones y extractos que van por el número de
+    compra del plan, y no por tu cuenta, se borran solos a los 40 días. Tus libros no se tocan. También puedes pedírnoslo
+    por correo. Lo que guarda Plaid lo puedes ver y borrar en <a href="https://my.plaid.com">my.plaid.com</a>.</li>
+    <li>Los recuentos del asistente no se guardan con tu cuenta, así que no se borran con ella (la compra que el
+    servidor guarda con tu cuenta, sí): los de cada mes de la suscripción se borran solos a los 13 meses, y el del uso
+    libre se queda.</li>
   </ul>
 
   <h2>Menores</h2>

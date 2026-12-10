@@ -672,14 +672,14 @@ struct BankBalanceSections: View {
     var todayOnly = false
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
     @CompanyQuery(filter: #Predicate<JournalEntry> { $0.sourceRaw == "opening" }) private var openings: [JournalEntry]
     @State private var sync = BankFeedSync.shared
 
     private typealias Gap = BankBalanceGap
 
     var body: some View {
-        let feed = feeds.first { $0.accountID == account.id }
+        let feed = BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections)
         if todayOnly {
             if let feed, let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }),
                let bank = feed.currentBalance {
@@ -813,11 +813,11 @@ struct BankTodayInspectorSection: View {
     let booksBalance: Int64
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
     @State private var sync = BankFeedSync.shared
 
     var body: some View {
-        if let feed = feeds.first(where: { $0.accountID == account.id }),
+        if let feed = BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections),
            let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }),
            let bank = feed.currentBalance {
             let gap = BankBalanceGap(account: account, booksBalance: booksBalance, bank: bank, pending: pending)

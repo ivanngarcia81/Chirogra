@@ -66,9 +66,14 @@ enum AssistantSuggestion: CaseIterable, Identifiable {
 @MainActor @Observable
 final class AssistantState {
     static let shared = AssistantState()
-    static let consentKey = "assistant.consent"
+    /// El permiso que se dio con el texto de ahora (1.5: qué se envía de verdad, no solo cifras). Es otra clave que la de
+    /// la 1.4 (`assistant.consent`) para que quien aceptó aquel texto vea este una vez antes de seguir.
+    static let consentKey = "assistant.consent.2"
 
-    var isOpen = false
+    var isOpen = false {
+        // Cerrar el asistente deja la pregunta en curso: seguía trabajando (y gastando vueltas) con él cerrado.
+        didSet { if !isOpen, work != nil { cancelWork(note: String(localized: "La pregunta se canceló al cerrar el asistente. Puedes hacerla otra vez.")) } }
+    }
     /// iPhone: la burbuja se esconde mientras se baja por una lista y vuelve al subir o al llegar arriba (tapaba el
     /// importe de la derecha de las filas; decisión del usuario del 5-dic). Lo pone `AssistantScrollWatcher`.
     var bubbleScrolledAway = false
@@ -76,7 +81,21 @@ final class AssistantState {
     /// La conversación con el servidor, en el formato de la API (las sugerencias no entran: se contestan aquí).
     private var conversation: [JSONValue] = []
     /// Esperando al servidor.
-    private(set) var isWorking = false
+    var isWorking: Bool { work != nil }
+    /// La pregunta escrita en curso. Se deja (se cancela) al cerrar el asistente, con «Conversación nueva» y al cambiar
+    /// de libros (`useBooks`); su tarea solo toca el estado mientras siga siendo la de `work` (por `id`).
+    private var work: Work?
+    private struct Work {
+        let id: UUID
+        let task: Task<Void, Never>
+        /// Para deshacerla: la conversación y las notas de antes de la pregunta.
+        let conversation: [JSONValue]
+        let notes: [String]
+    }
+    /// Los libros de esta conversación (`useBooks`).
+    private var booksKey: String?
+    /// El servidor (las pruebas ponen uno falso).
+    var transport = AssistantTransport.live
     /// Abre el editor de gasto (sugerencia «Anota un gasto»).
     var registeringExpense = false
     /// Los borradores de «registrar con una frase», por id de su tarjeta.
@@ -126,12 +145,34 @@ final class AssistantState {
         }
     }
 
+    /// «Conversación nueva», también con una pregunta en curso (la deja), y al cambiar de libros.
     func reset() {
-        guard !isWorking else { return }
+        work?.task.cancel()
+        work = nil
         messages = []
         conversation = []
         drafts = [:]
         notes = []
+        editingDraft = nil
+        openingInvoice = nil
+    }
+
+    /// Los libros con que trabaja la app (`AppShell`: la empresa activa y la copia restaurada). Si cambian, la
+    /// conversación empieza de nuevo: sus cifras eran de los otros libros y un borrador de la empresa A se guardaría en
+    /// la B (revisión del 9-dic).
+    func useBooks(_ key: String) {
+        defer { booksKey = key }
+        if let booksKey, booksKey != key { reset() }
+    }
+
+    /// Deja la pregunta en curso: la conversación vuelve a como estaba antes de ella, como al fallar, y se dice por qué.
+    private func cancelWork(note: String) {
+        guard let current = work else { return }
+        current.task.cancel()
+        work = nil
+        conversation = current.conversation
+        notes = current.notes + notes
+        messages.append(AssistantMessage(role: .assistant, content: .text(note)))
     }
 
     // MARK: Tarjetas de borrador
@@ -173,68 +214,112 @@ final class AssistantState {
     /// Las vueltas como mucho por pregunta (cada herramienta que pide Claude es una vuelta más).
     static let maxRounds = 8
 
+    /// Lo más largo que acepta el servidor en un texto escrito por el usuario (`MAX_TEXTO` en
+    /// `servidor/supabase/functions/asistente/index.ts`), contado como allí: en unidades UTF-16. Las notas de la app van
+    /// cada una en su bloque (`noteText`) y no cuentan para la pregunta.
+    static let maxQuestionLength = 8_000
+
+    /// El aviso para una pregunta que el servidor rechazaría por larga (y reintentar no serviría); `nil` si cabe.
+    static func tooLongWarning(_ text: String) -> String? {
+        let length = text.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+        guard length > maxQuestionLength else { return nil }
+        return String(localized: "Es demasiado largo para el asistente: como mucho \(maxQuestionLength.formatted()) caracteres y tiene \(length.formatted()). Acórtalo o divídelo en varias preguntas.")
+    }
+
+    /// Una nota de la app tal como va delante de la pregunta, recortada: el servidor rechaza un bloque de más de
+    /// `maxQuestionLength` y, como las notas vuelven a la cola si la pregunta falla, una muy larga atascaría las siguientes.
+    static func noteText(_ note: String, limit: Int = 2_000) -> String {
+        let text = "[Nota de la app] \(note)"
+        guard text.utf16.count > limit else { return text }
+        var clipped = "", length = 1 // el «…»
+        for character in text {
+            length += character.utf16.count
+            if length > limit { break }
+            clipped.append(character)
+        }
+        return clipped + "…"
+    }
+
     /// Una pregunta escrita: va al servidor; las herramientas que pida Claude se ejecutan aquí con los libros.
     func ask(_ text: String, context: ModelContext, basis: AccountingBasis) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isWorking else { return }
+        // El campo ya no deja enviarla; por si llega de otro sitio, no se manda: el servidor la rechazaría.
+        if let warning = Self.tooLongWarning(trimmed) {
+            messages.append(AssistantMessage(role: .assistant, content: .text(warning)))
+            return
+        }
         messages.append(AssistantMessage(role: .user, content: .text(trimmed)))
         let before = conversation
         let pendingNotes = notes
         // Lo hecho con las tarjetas va delante de la pregunta, como nota de la app (no lo escribió el usuario).
         let content: JSONValue = pendingNotes.isEmpty ? .string(trimmed) : .array(
-            pendingNotes.map { .object(["type": .string("text"), "text": .string("[Nota de la app] \($0)")]) }
+            pendingNotes.map { .object(["type": .string("text"), "text": .string(Self.noteText($0))]) }
             + [.object(["type": .string("text"), "text": .string(trimmed)])])
         notes = []
         conversation.append(.object(["role": .string("user"), "content": content]))
-        isWorking = true
-        Task {
-            defer { isWorking = false }
+        let id = UUID()
+        let task = Task {
             do {
-                try await converse(context: context, basis: basis)
+                try await converse(context: context, basis: basis, work: id)
             } catch {
+                // Ya no es la pregunta en curso: quien la dejó (`cancelWork`, `reset`) ya puso todo como tocaba.
+                guard work?.id == id else { return }
                 // La conversación vuelve a como estaba: sin la pregunta que no se contestó.
                 conversation = before
                 notes = pendingNotes + notes
                 messages.append(AssistantMessage(role: .assistant, content: .text(Self.explain(error))))
             }
+            if work?.id == id { work = nil }
         }
+        work = Work(id: id, task: task, conversation: before, notes: pendingNotes)
     }
 
-    private func converse(context: ModelContext, basis: AccountingBasis) async throws {
+    private func converse(context: ModelContext, basis: AccountingBasis, work id: UUID) async throws {
+        // Después de cada espera: si la pregunta se dejó mientras tanto, no se sigue ni se toca nada.
+        func stillAsked() throws { if work?.id != id { throw CancellationError() } }
         // Los botones «Ir a…» van debajo de la respuesta final, no entre las vueltas.
         var screens: [SidebarItem] = []
         // Tarjetas incompletas de esta pregunta, por tipo (se quitan si llega la corregida).
         var incomplete: [String: (message: UUID, draft: UUID)] = [:]
         defer {
-            for item in screens { messages.append(AssistantMessage(role: .assistant, content: .screen(item))) }
+            if work?.id == id {
+                for item in screens { messages.append(AssistantMessage(role: .assistant, content: .screen(item))) }
+            }
         }
         let books = Bookkeeper(context: context)
         let company = (try? books.company())?.displayName ?? ""
-        let purchase = await AssistantServer.purchaseProof()
-        let app = purchase == nil ? await AssistantServer.appProof() : nil
+        let proofs = await transport.proofs()
+        try stillAsked()
         for _ in 0..<Self.maxRounds {
-            let reply = try await AssistantServer.send(.init(
+            let reply = try await transport.send(.init(
                 idioma: AssistantServer.languageCode, hoy: AssistantTools.day(.now),
                 aparato: AssistantServer.deviceName, empresa: company, base: basis.rawValue,
-                compra: purchase, app: app, mensajes: conversation))
+                compra: proofs.purchase, app: proofs.app, mensajes: conversation))
+            try stillAsked()
+            // Un rechazo (también del modelo de respaldo del servidor) no se guarda, ni lo que alcanzó a escribir: se
+            // quita la pregunta, como al fallar. Antes quedaba un turno vacío que la API no acepta, y fallaban todas
+            // las preguntas siguientes (revisión del 9-dic).
+            if reply.parada == "refusal" { throw AssistantServerError.refused }
             let blocks = reply.contenido ?? []
-            conversation.append(.object(["role": .string("assistant"), "content": .array(blocks)]))
-            let text = blocks.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }
-                .joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty { messages.append(AssistantMessage(role: .assistant, content: .text(text))) }
-
             let calls = blocks.filter { $0["type"]?.string == "tool_use" }
-            guard reply.parada == "tool_use", !calls.isEmpty else {
-                if reply.parada == "refusal" && text.isEmpty {
-                    messages.append(AssistantMessage(role: .assistant, content: .text(String(localized: "No puedo ayudarte con esa pregunta. Prueba a preguntarlo de otra forma."))))
-                }
-                return
-            }
+            let wantsTools = reply.parada == "tool_use" && !calls.isEmpty
+            // Respuesta final (`end_turn` o una parada sin herramientas, como `max_tokens`): un `tool_use` sin su
+            // resultado haría rechazar la conversación siguiente, así que no se guarda.
+            let kept = wantsTools ? blocks : blocks.filter { $0["type"]?.string != "tool_use" }
+            let text = kept.filter { $0["type"]?.string == "text" }.compactMap { $0["text"]?.string }
+                .joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            // Una respuesta final sin texto no se guarda (la API rechaza un turno vacío): se trata como un fallo.
+            guard wantsTools || !text.isEmpty else { throw AssistantServerError.server }
+            conversation.append(.object(["role": .string("assistant"), "content": .array(kept)]))
+            if !text.isEmpty { messages.append(AssistantMessage(role: .assistant, content: .text(text))) }
+            guard wantsTools else { return }
+
             let results: [JSONValue] = calls.map { call in
                 let name = call["name"]?.string ?? ""
                 let output: String
-                if let (draft, json) = AssistantDrafts.prepare(name, input: call["input"] ?? .null, context: context) {
-                    if draft.isShown {
+                if let (prepared, json) = AssistantDrafts.prepare(name, input: call["input"] ?? .null, context: context) {
+                    if let draft = prepared, draft.isShown {
                         // Claude lo vuelve a preparar corregido (otra categoría, otro cliente): la tarjeta incompleta
                         // de antes, del mismo tipo y en esta misma pregunta, se quita.
                         if let previous = incomplete.removeValue(forKey: draft.kind) {
@@ -270,9 +355,20 @@ final class AssistantState {
             String(localized: "No hay conexión. El asistente necesita internet para contestar; las sugerencias de abajo funcionan sin ella.")
         case .noSubscription?:
             String(localized: "No pude comprobar tu suscripción con la App Store. Si acabas de suscribirte, espera un momento y prueba otra vez.")
+        // Las preguntas: «hasta 100», porque el servidor también corta por gasto y por vueltas; y sin «el día 1», porque
+        // el mes del servidor va en hora UTC (revisión del 9-dic).
         case .limit(let freeUse)?:
-            freeUse ? String(localized: "Ya usaste las 20 preguntas de prueba. Con la suscripción tienes 100 preguntas al mes.")
-                    : String(localized: "Llegaste a las 100 preguntas de este mes. Se renuevan el día 1. Las sugerencias de abajo siguen funcionando.")
+            freeUse ? String(localized: "Ya usaste las 20 preguntas de prueba. Con la suscripción tienes hasta 100 preguntas al mes.")
+                    : String(localized: "Llegaste al máximo de preguntas de este mes. Se renuevan al empezar el mes que viene. Las sugerencias de abajo siguen funcionando.")
+        // El tope de gasto o de vueltas (revisión del 9-dic): no son las preguntas. El mes del servidor va en hora UTC, así
+        // que no se promete un día ni una hora.
+        case .spendingLimit(let freeUse)?:
+            freeUse ? String(localized: "Ya usaste lo que incluye la prueba del asistente. Con la suscripción puedes seguir preguntando cada mes.")
+                    : String(localized: "Llegaste al uso máximo del asistente de este mes. Se renueva al empezar el mes que viene. Las sugerencias de abajo siguen funcionando.")
+        case .refused?:
+            String(localized: "No puedo ayudarte con esa pregunta. Prueba a preguntarlo de otra forma.")
+        case .rejected?:
+            String(localized: "No pude seguir con esta conversación. Empieza una conversación nueva (el botón de arriba) y vuelve a preguntar.")
         case .busy?:
             String(localized: "El asistente está muy ocupado ahora mismo. Prueba otra vez en un momento.")
         default:

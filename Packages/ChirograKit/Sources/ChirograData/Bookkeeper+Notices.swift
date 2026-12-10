@@ -52,6 +52,32 @@ public struct Notice: Identifiable, Hashable, Sendable {
     public var documentKind: DocumentKind?
 }
 
+/// Avisos a varias fechas seguidas: el resumen diario pide los de 14 momentos (cada día de la semana y el día antes).
+/// Todas las fechas comparten una sola lectura del diario para los presupuestos y los impuestos estimados, y una fecha ya
+/// pedida no se vuelve a calcular: antes cada una leía el diario entero (con 10.000 asientos, unos 21 s tras cada
+/// cambio). Da lo mismo que `Bookkeeper.notices(asOf:calendar:basis:)` en cada fecha. Vive lo que dura una llamada,
+/// como `LedgerReading`: no guarda nada entre una y otra, así que no puede quedar vieja.
+@MainActor
+public final class NoticeReading {
+    private let books: Bookkeeper
+    private let calendar: Calendar
+    private let reading: LedgerReading
+    private var computed: [Date: [Notice]] = [:]
+
+    init(_ books: Bookkeeper, calendar: Calendar, basis: AccountingBasis) {
+        self.books = books
+        self.calendar = calendar
+        reading = LedgerReading(books, basis: basis)
+    }
+
+    public func notices(asOf date: Date) throws -> [Notice] {
+        if let done = computed[date] { return done }
+        let notices = try books.notices(asOf: date, calendar: calendar, reading: reading)
+        computed[date] = notices
+        return notices
+    }
+}
+
 /// Periodo de declaración de sales tax de una agencia y su fecha límite.
 public struct SalesTaxFilingPeriod: Sendable, Equatable {
     public var start: Date
@@ -75,6 +101,16 @@ extension Bookkeeper {
     /// Avisos actuales, de los más urgentes a los menos. No incluye los descartados. `basis`: la de los reportes, para
     /// el presupuesto y la ganancia de los impuestos estimados (como en sus pantallas).
     public func notices(asOf date: Date = Date(), calendar: Calendar = .current, basis: AccountingBasis = .accrual) throws -> [Notice] {
+        try notices(asOf: date, calendar: calendar, reading: LedgerReading(self, basis: basis))
+    }
+
+    /// Para avisos a varias fechas seguidas (el resumen diario): `NoticeReading`.
+    public func noticeReading(calendar: Calendar = .current, basis: AccountingBasis = .accrual) -> NoticeReading {
+        NoticeReading(self, calendar: calendar, basis: basis)
+    }
+
+    /// Con `reading`, varias fechas comparten una sola lectura del diario (`NoticeReading`).
+    func notices(asOf date: Date, calendar: Calendar, reading: LedgerReading) throws -> [Notice] {
         let today = calendar.startOfDay(for: date)
         func days(to day: Date) -> Int { calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: day)).day ?? 0 }
         var notices: [Notice] = []
@@ -131,7 +167,6 @@ extension Bookkeeper {
         }
 
         // Una sola lectura del diario para los dos (y solo si alguno la pide).
-        let reading = LedgerReading(self, basis: basis)
         notices += try budgetNotices(asOf: date, calendar: calendar, reading: reading)
         notices += try estimatedTaxNotices(asOf: date, calendar: calendar, reading: reading)
 

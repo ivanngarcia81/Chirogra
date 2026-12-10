@@ -156,7 +156,9 @@ where Value: Identifiable, Value.ID == UUID,
             filter
             if !kpis.isEmpty { KPIGrid(items: kpis) }
             table(sorted)
-            Text(footer).font(.subheadline).foregroundStyle(Palette.ink2).padding(.horizontal, 2)
+            // A la derecha, el sitio de la burbuja del asistente (48 + 20 desde el borde): una nota de dos líneas
+            // quedaba debajo (Bancos conectados vacío, QA del 8-dic).
+            Text(footer).font(.subheadline).foregroundStyle(Palette.ink2).padding(.leading, 2).padding(.trailing, 56)
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 10)

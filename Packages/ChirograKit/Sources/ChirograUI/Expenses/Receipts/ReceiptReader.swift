@@ -174,10 +174,16 @@ extension ReceiptModelFields {
         var reading = base
         let name = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         if !name.isEmpty, name.count <= 60 { reading.merchant = ReceiptRules.cleanMerchant(name) }
-        let cents = { (dollars: Double) -> Int64 in Int64((dollars * 100).rounded()) }
-        if total > 0, rules.amounts.contains(cents(total)) { reading.total = cents(total) }
-        if salesTax > 0, rules.amounts.contains(cents(salesTax)), let total = reading.total, cents(salesTax) < total {
-            reading.salesTax = cents(salesTax)
+        // A centavos solo si es un número finito dentro del tope: `Int64(1e22)` (un total de 1e20 dólares que proponga el
+        // modelo) cerraba la app (revisión del 9-dic).
+        let cents = { (dollars: Double) -> Int64? in
+            let value = (dollars * 100).rounded()
+            guard value.isFinite, value.magnitude <= Double(Money.maximumMinorUnits) else { return nil }
+            return Int64(value)
+        }
+        if total > 0, let amount = cents(total), rules.amounts.contains(amount) { reading.total = amount }
+        if salesTax > 0, let tax = cents(salesTax), rules.amounts.contains(tax), let total = reading.total, tax < total {
+            reading.salesTax = tax
         }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

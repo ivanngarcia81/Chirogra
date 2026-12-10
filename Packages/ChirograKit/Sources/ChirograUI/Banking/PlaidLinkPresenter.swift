@@ -13,10 +13,21 @@ struct PlaidLinkRequest: Identifiable, Equatable {
     let linkToken: String
 }
 
+/// Lo que devuelve Plaid al terminar (LinkKit; en el Mac, `terminar-navegador` con `canjear: false`): el
+/// `public_token` y, antes de canjearlo, qué banco y qué cuentas se eligieron (revisión 3: para no conectar otra vez un
+/// banco que ya está).
+struct PlaidLinkSuccess: Equatable {
+    let publicToken: String
+    let institution: String
+    /// Los últimos dígitos de las cuentas compartidas (los que el banco da).
+    let masks: [String]
+}
+
 extension View {
-    /// Abre la ventana de Plaid cuando `request` tiene valor. `onSuccess` recibe el `public_token`; `onExit`, el
-    /// mensaje de error de Plaid si lo hubo (sin error = la persona la cerró) y el nombre del banco si llegó a elegirlo.
-    func plaidLink(_ request: Binding<PlaidLinkRequest?>, onSuccess: @escaping (String) -> Void,
+    /// Abre la ventana de Plaid cuando `request` tiene valor. `onSuccess` recibe el `public_token` con el banco y las
+    /// cuentas elegidas; `onExit`, el mensaje de error de Plaid si lo hubo (sin error = la persona la cerró) y el nombre
+    /// del banco si llegó a elegirlo.
+    func plaidLink(_ request: Binding<PlaidLinkRequest?>, onSuccess: @escaping (PlaidLinkSuccess) -> Void,
                    onExit: @escaping (_ message: String?, _ institution: String?) -> Void) -> some View {
         modifier(PlaidLinkModifier(request: request, onSuccess: onSuccess, onExit: onExit))
     }
@@ -24,7 +35,7 @@ extension View {
 
 private struct PlaidLinkModifier: ViewModifier {
     @Binding var request: PlaidLinkRequest?
-    let onSuccess: (String) -> Void
+    let onSuccess: (PlaidLinkSuccess) -> Void
     let onExit: (String?, String?) -> Void
     #if canImport(LinkKit)
     @SwiftUI.State private var session: PlaidLinkSession?
@@ -50,7 +61,8 @@ private struct PlaidLinkModifier: ViewModifier {
             onSuccess: { success in
                 session = nil
                 self.request = nil
-                onSuccess(success.publicToken)
+                onSuccess(PlaidLinkSuccess(publicToken: success.publicToken, institution: success.metadata.institution.name,
+                                           masks: success.metadata.accounts.compactMap(\.mask)))
             },
             onExit: { exit in
                 session = nil

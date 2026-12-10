@@ -345,7 +345,7 @@ struct BudgetsView: View {
         let budget: Int64
         let actual: Int64
         let isExpense: Bool
-        var variance: Int64 { actual - budget }
+        var variance: Int64 { actual.saturatingSubtracting(budget) }
         var isFavorable: Bool { isExpense ? variance <= 0 : variance >= 0 }
         var percent: Double? { budget == 0 ? nil : Double(actual) / Double(budget) }
     }
@@ -356,8 +356,8 @@ struct BudgetsView: View {
     }
 
     private func total(_ rows: [BudgetReport.Row], at index: Int, isExpense: Bool) -> Figures {
-        Figures(budget: rows.reduce(0) { $0 + ($1.budget.indices.contains(index) ? $1.budget[index] : 0) },
-                actual: rows.reduce(0) { $0 + ($1.actual.indices.contains(index) ? $1.actual[index] : 0) }, isExpense: isExpense)
+        Figures(budget: rows.reduce(0) { $0.saturatingAdding($1.budget.indices.contains(index) ? $1.budget[index] : 0) },
+                actual: rows.reduce(0) { $0.saturatingAdding($1.actual.indices.contains(index) ? $1.actual[index] : 0) }, isExpense: isExpense)
     }
 
     private func net(_ report: BudgetReport, at index: Int) -> Figures {

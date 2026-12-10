@@ -11,8 +11,7 @@ struct BankingView: View {
     private var isAX: Bool { dynamicTypeSize.isAccessibilitySize }
     @Environment(\.modelContext) private var modelContext
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
-    @CompanyQuery private var journalLines: [JournalLine]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" },
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" }),
                   sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
     private var pending: [BankTransaction]
     @CompanyQuery(sort: \Reconciliation.statementDate, order: .reverse) private var reconciliations: [Reconciliation]
@@ -38,7 +37,8 @@ struct BankingView: View {
     @State private var qaRules = false
 
     var body: some View {
-        let ledger = Ledger(accounts: accounts, lines: journalLines)
+        // Solo las líneas de las cuentas de dinero, no todo el diario (revisión del 9-dic).
+        let ledger = MoneyBalances(accounts: accounts, books: Bookkeeper(context: modelContext))
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
         let context = BankInboxContext(books: Bookkeeper(context: modelContext), accounts: accounts, invoices: invoices, bills: bills)
         // En la fila del iPhone, la cuenta corta («••4821»): el nombre completo no cabía junto a la propuesta.
@@ -196,10 +196,11 @@ struct BankingView: View {
     /// con el banco a la derecha; importada de archivos, «● Por archivo · hasta el 14 nov»; si no, «N por revisar»,
     /// «Conciliada al…» o el código. El saldo en libros a la derecha.
     private func accountRow(_ account: Account, balance: Int64, connections: [BankConnection]) -> some View {
-        let connection = feeds.first { $0.accountID == account.id }
-            .flatMap { feed in connections.first { $0.id == feed.connectionID } }
+        // La cuenta del banco con la conexión viva (tras reconectar, la cuenta tiene también la del banco viejo).
+        let feed = BankFeedRules.feed(for: account.id, feeds: feeds, connections: allConnections)
+        let connection = feed.flatMap { feed in connections.first { $0.id == feed.connectionID } }
         // 1.5 (canvas `BancaDesconectados`): desconectado por pasar 30 días sin plan con banco.
-        let gone = connection == nil ? feeds.first { $0.accountID == account.id }
+        let gone = connection == nil ? feed
             .flatMap { feed in allConnections.first { $0.id == feed.connectionID && sync.isPlanDisconnected($0) } } : nil
         let lastImport = connection == nil ? lastImportedDate(of: account) : nil
         let count = pending.filter { $0.accountID == account.id }.count
@@ -327,8 +328,7 @@ extension Account {
 struct AccountMovementsView: View {
     let account: Account
     @State private var monthOffset = 0
-    @CompanyQuery private var journalLines: [JournalLine]
-    @CompanyQuery(sort: \Account.code) private var accounts: [Account]
+    @Environment(\.modelContext) private var modelContext
     @ScaledMetric(relativeTo: .subheadline) private var amountWidth: CGFloat = 104
     @ScaledMetric(relativeTo: .subheadline) private var dateWidth: CGFloat = 58
 
@@ -339,7 +339,9 @@ struct AccountMovementsView: View {
         let ledger = LedgerView.ledger(for: account, from: month.start, to: end)
         let sign: Int64 = account.subtype == .creditCard ? -1 : 1
         let lines = Dictionary((account.lines ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let balance = Ledger(accounts: accounts, lines: journalLines).cashBalance(of: account)
+        // Las líneas de la cuenta, no todo el diario (revisión del 9-dic); como `Ledger.cashBalance(of:)`.
+        let posted = Bookkeeper(context: modelContext).postedBalance(of: account)
+        let balance = account.subtype == .creditCard ? -posted : posted
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.maskedName).font(.subheadline).foregroundStyle(Palette.ink2)

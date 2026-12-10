@@ -59,7 +59,8 @@ public enum EstimatedTaxCalendar {
     /// Cuánto apartar: `percent` % de la ganancia, redondeado al centavo; nada si no hubo ganancia.
     public static func setAside(profit: Int64, percent: Int) -> Int64 {
         guard profit > 0, percent > 0 else { return 0 }
-        return profit.multiplied(by: Int64(percent), dividedRoundingHalfAwayFromZeroBy: 100)
+        // Sin cerrar la app si la ganancia es imposible (importes ya guardados por encima del tope, revisión del 9-dic).
+        return profit.multiplied(by: Int64(percent), dividedRoundingHalfAwayFromZeroBy: 100, clampingTo: .max)
     }
 
     private static func nextWeekday(_ date: Date, calendar: Calendar) -> Date {

@@ -166,7 +166,8 @@ public struct PlaidTransaction: Decodable, Sendable, Equatable {
     /// logo y la categoría del comercio, y el id de Plaid como `externalID` (con él no se importa dos veces). Del logo
     /// solo vale una dirección `https`.
     public func statementLine(calendar: Calendar) -> BankStatementLine? {
-        guard let day = day(in: calendar) else { return nil }
+        // Un importe imposible (más de $100 mil millones) no entra en los libros: se salta como uno sin fecha.
+        guard let day = day(in: calendar), Money.isWithinLimit(amount) else { return nil }
         let details = name.isEmpty ? originalDescription : name
         let memo = originalDescription == details ? "" : originalDescription
         let logo = logoURL.flatMap { URL(string: $0) }.flatMap { $0.scheme == "https" && $0.host != nil ? $0.absoluteString : nil }

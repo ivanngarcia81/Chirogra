@@ -193,19 +193,37 @@ extension BankImportProfile {
     }
 }
 
+// MARK: - Apuntes del traslape
+
+extension BankTransaction {
+    /// Apunte de lo que se saltó por repetido al volver a conectar un banco (`Bookkeeper.overlapReason`): sin cuenta de
+    /// los libros, solo para no traerlo dos veces. Son los únicos movimientos sin cuenta (los de un archivo o de Plaid
+    /// siempre entran en una), así que también lo es uno que una versión anterior devolvió a la bandeja o excluyó con
+    /// otro motivo. No sale en ninguna pantalla ni cuenta en ningún recuento (`visible(_:)`), y no se revisa, excluye ni
+    /// devuelve a la bandeja.
+    public var isOverlapMark: Bool { accountID == nil }
+
+    /// `filter` sin los apuntes del traslape (`isOverlapMark`): lo que piden las pantallas, las insignias y los recuentos.
+    public static func visible(_ filter: Predicate<BankTransaction>? = nil) -> Predicate<BankTransaction> {
+        guard let filter else { return #Predicate { $0.accountID != nil } }
+        return #Predicate { $0.accountID != nil && filter.evaluate($0) }
+    }
+}
+
 extension Bookkeeper {
 
     // MARK: Movimientos
 
     /// Movimientos del banco de la empresa, del más reciente al más antiguo; de una cuenta y un estado, si se piden.
+    /// Sin los apuntes del traslape (`BankTransaction.isOverlapMark`).
     public func bankTransactions(account: Account? = nil, status: BankTransactionStatus? = nil) throws -> [BankTransaction] {
         let accountID: UUID? = account?.id
         let filterAccount = account != nil
         let statusRaw = status?.rawValue ?? ""
         let filterStatus = status != nil
-        return try fetch(BankTransaction.self, #Predicate {
+        return try fetch(BankTransaction.self, BankTransaction.visible(#Predicate {
             (!filterAccount || $0.accountID == accountID) && (!filterStatus || $0.statusRaw == statusRaw)
-        }, sortBy: [SortDescriptor(\.date, order: .reverse), SortDescriptor(\.importedAt)])
+        }), sortBy: [SortDescriptor(\.date, order: .reverse), SortDescriptor(\.importedAt)])
     }
 
     /// Bandeja «Por revisar».
@@ -216,6 +234,23 @@ extension Bookkeeper {
     public func bankTransaction(id: UUID?) throws -> BankTransaction? {
         guard let id else { return nil }
         return try fetch(BankTransaction.self, #Predicate { $0.id == id }, limit: 1).first
+    }
+
+    /// Los movimientos con alguno de estos `externalID`, de la cuenta `accountID` o, sin ella, de cualquier cuenta de la
+    /// empresa. Usa el índice `externalID` + cuenta del esquema 9: cuesta lo que la página, no lo que la cuenta. En tandas
+    /// (el `IN` de SQLite tiene un límite de variables).
+    func bankTransactions(in accountID: UUID? = nil, externalIDs: some Sequence<String>) throws -> [BankTransaction] {
+        let ids = Array(Set(externalIDs))
+        let account: UUID? = accountID
+        let anyAccount = accountID == nil
+        var found: [BankTransaction] = []
+        for start in stride(from: 0, to: ids.count, by: 500) {
+            let chunk = Array(ids[start..<min(start + 500, ids.count)])
+            found += try anyAccount
+                ? fetch(BankTransaction.self, #Predicate { chunk.contains($0.externalID) })
+                : fetch(BankTransaction.self, #Predicate { $0.accountID == account && chunk.contains($0.externalID) })
+        }
+        return found
     }
 
     // MARK: Importar
@@ -233,13 +268,25 @@ extension Bookkeeper {
     /// repetidos. La vista previa lo dice antes de importar (QA Hudson, H12).
     public func alreadyImportedCount(_ lines: [BankStatementLine], in account: Account) throws -> Int {
         let accountID: UUID? = account.id
-        var seen = Set(try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID }).map(\.externalID))
+        let fileLines = BankStatementLine.assigningStableIDs(lines)
+        // Solo los ids del archivo, por tandas (no la cuenta entera: con 10.000 movimientos, un cuarto de segundo por
+        // cuenta). Por id y no por fechas: un movimiento con la misma referencia del banco puede traer otra fecha.
+        let ids = Array(Set(fileLines.map(\.externalID)))
+        var seen = Set<String>()
+        for start in stride(from: 0, to: ids.count, by: Self.idBatchSize) {
+            let batch = Array(ids[start..<min(start + Self.idBatchSize, ids.count)])
+            seen.formUnion(try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && batch.contains($0.externalID) })
+                .map(\.externalID))
+        }
         var repeated = 0
-        for line in BankStatementLine.assigningStableIDs(lines) {
+        for line in fileLines {
             if seen.contains(line.externalID) { repeated += 1 } else { seen.insert(line.externalID) }
         }
         return repeated
     }
+
+    /// Ids por búsqueda en `alreadyImportedCount` (muy por debajo del límite de variables de SQLite).
+    static let idBatchSize = 500
 
     /// Guarda como «por revisar» los movimientos que aún no estaban (mismo `externalID` en la misma cuenta = el mismo,
     /// también si se ignoró) y, si `applyRules`, les aplica las reglas (las automáticas los registran).
@@ -251,12 +298,17 @@ extension Bookkeeper {
         guard account.subtype.isMoneyAccount, !account.isArchived else {
             throw BookkeepingError.invalidState(String(localized: "Elige una cuenta de banco, caja o tarjeta para el pago."))
         }
-        let accountID: UUID? = account.id
-        let existing = Dictionary(grouping: try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID }), by: \.externalID)
+        let incoming = BankStatementLine.assigningStableIDs(lines)
+        // Solo los que ya están con los `externalID` que llegan (índice del esquema 9), no la cuenta entera: con miles de
+        // movimientos, cada página de Plaid congelaba la app (revisión del 9-dic).
+        let existing = Dictionary(grouping: try bankTransactions(in: account.id, externalIDs: incoming.map(\.externalID)), by: \.externalID)
         var seen = Set(existing.keys)
         var result = BankImportResult(batchID: UUID())
         let now = Date()
-        for line in BankStatementLine.assigningStableIDs(lines) {
+        // La empresa, una vez: `insert` la buscaba en cada fila (dos o tres consultas, que miran también todo lo
+        // insertado sin guardar), y un archivo de 3.000 filas tardaba con el cuadrado.
+        let companyID = try resolvedCompanyID()
+        for line in incoming {
             guard !seen.contains(line.externalID) else {
                 result.duplicates += 1
                 if source == .plaid, !line.merchantLogoURL.isEmpty || !line.merchantCategory.isEmpty {
@@ -278,6 +330,7 @@ extension Bookkeeper {
             transaction.merchantCategory = line.merchantCategory
             transaction.importBatchID = result.batchID
             transaction.importedAt = now
+            transaction.companyID = companyID
             insert(transaction)
             result.imported.append(transaction)
         }
@@ -379,8 +432,8 @@ extension Bookkeeper {
         let rules = try bankRules(includeInactive: false)
         var run = BankRuleRun()
         guard !rules.isEmpty else { return run }
-        var automatic: [(BankTransaction, BankRule)] = []
-        for transaction in try transactions ?? bankInbox() where transaction.status == .toReview {
+        var automatic: [BankTransaction] = []
+        for transaction in try transactions ?? bankInbox() where transaction.status == .toReview && !transaction.isOverlapMark {
             guard transaction.categoryAccountID == nil || transaction.ruleID != nil,
                   let rule = try rule(matching: transaction, among: rules) else { continue }
             transaction.categoryAccountID = rule.targetAccountID
@@ -388,18 +441,13 @@ extension Bookkeeper {
             transaction.ruleID = rule.id
             if !rule.payee.isEmpty { transaction.payee = rule.payee }
             run.categorized.append(transaction)
-            if rule.autoApply { automatic.append((transaction, rule)) }
+            if rule.autoApply { automatic.append(transaction) }
         }
         try saveOrRollback()
-        for (transaction, _) in automatic {
-            do {
-                try categorize(transaction)
-                run.applied.append(transaction)
-            } catch {
-                context.rollback()
-                run.failures.append((transaction, error))
-            }
-        }
+        // Las automáticas, guardando por tandas: una primera vuelta de Plaid con una regla amplia registra cientos.
+        let registered = inSaveBatches(automatic) { books, transaction in try books.categorize(transaction) }
+        run.applied = registered.done
+        run.failures = registered.failures.map { (transaction: $0.0, error: $0.1) }
         return run
     }
 
@@ -457,8 +505,10 @@ extension Bookkeeper {
     }
 
     /// Lo devuelve a la bandeja: quita el emparejamiento o el «ignorado». Si se creó un documento desde él, el documento
-    /// **se queda** (si sobra, anúlalo aparte); su línea vuelve a salir como candidata.
+    /// **se queda** (si sobra, anúlalo aparte); su línea vuelve a salir como candidata. Un apunte del traslape no cambia:
+    /// sin cuenta de los libros, en la bandeja se quedaría sin poder registrarse.
     public func returnToInbox(_ transaction: BankTransaction) throws {
+        guard !transaction.isOverlapMark else { return }
         var changes = Self.bankDetails(transaction)
         changes.value(String(localized: "Estado anterior"), transaction.status.auditTitle)
         changes.value(String(localized: "Motivo de exclusión"), transaction.ignoreReason)
@@ -660,8 +710,9 @@ extension Bookkeeper {
         transaction.reviewedAt = Date()
     }
 
+    /// Por revisar y con su cuenta de los libros (un apunte del traslape no se revisa ni se excluye).
     private func ensurePending(_ transaction: BankTransaction) throws {
-        guard transaction.status == .toReview else {
+        guard transaction.status == .toReview, !transaction.isOverlapMark else {
             throw BookkeepingError.invalidState(String(localized: "Este movimiento ya está revisado."))
         }
     }

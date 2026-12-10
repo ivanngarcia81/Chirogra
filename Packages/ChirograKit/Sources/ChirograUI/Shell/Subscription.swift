@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Suscripción de Chirogra (App Store, StoreKit 2), dos planes mensuales en el grupo «Chirogra», con 14 días de prueba
 /// gratis (oferta de introducción):
-/// - **Chirogra** (`com.chirogra.app.mensual`): una empresa. Lanzamiento a $24.99 los 3 primeros meses y luego $29.99
-///   para los nuevos, conservando el precio a los ya suscritos.
+/// - **Chirogra** (`com.chirogra.app.mensual`): una empresa. $29.99 al mes (decisión del usuario del 9-dic; antes se
+///   pensaba en $24.99 de lanzamiento los 3 primeros meses). Los ya suscritos conservan su precio.
 /// - **Chirogra para contadores** (`com.chirogra.app.contador.mensual`, nivel superior del grupo): empresas sin límite
 ///   (`CompanyLimits.accountant`; hasta el 8-nov eran 5). Precio por decidir (en `App/Chirogra.storekit`, $99.99 solo para probar).
 /// Los precios los pone App Store Connect, no el código. La misma suscripción vale en iPhone, iPad y Mac (mismo

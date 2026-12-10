@@ -145,8 +145,9 @@ struct DeductionsView: View {
     /// Lo que no se deduce: las cuentas excluidas y la parte no deducible (comidas al 50 %).
     private var notDeductible: Int64 {
         guard let summary else { return 0 }
-        let excludedExpenses = summary.excluded.filter { $0.account.type == .expense }.reduce(0) { $0 + $1.amount }
-        return excludedExpenses + deductionRows.reduce(0) { $0 + $1.amount - $1.deductibleAmount }
+        // Sin desbordar con importes imposibles ya guardados (revisión del 9-dic).
+        let excludedExpenses = summary.excluded.filter { $0.account.type == .expense }.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }
+        return deductionRows.reduce(excludedExpenses) { $0.saturatingAdding($1.amount.saturatingSubtracting($1.deductibleAmount)) }
     }
 
     var body: some View {
@@ -463,7 +464,7 @@ struct DeductionsView: View {
                             foot: String(localized: "\(deductionRows.count) líneas")),
                     KPIItem(title: String(localized: "No deducible"), value: notDeductible.money,
                             foot: String(localized: "Excluidas y comidas al 50 %")),
-                    KPIItem(title: String(localized: "Ingresos menos deducciones"), value: (summary.totalIncome - summary.totalDeductions).money,
+                    KPIItem(title: String(localized: "Ingresos menos deducciones"), value: summary.totalIncome.saturatingSubtracting(summary.totalDeductions).money,
                             foot: String(localized: "Aproximado, antes de ajustes")),
                 ], large: true)
                 disclaimer

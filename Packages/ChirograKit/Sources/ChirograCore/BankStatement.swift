@@ -112,7 +112,9 @@ public enum BankAmountParser {
         if text.hasPrefix("-") { negative.toggle(); text = String(text.dropFirst()) }
         guard !text.isEmpty, text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }), text.filter({ $0 == "." }).count <= 1,
               let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        // Uno de más de $100 mil millones no es un importe (p. ej. se eligió la columna de la cuenta): no se lee.
         let cents = Money(decimal: value).minorUnits
+        guard Money.isWithinLimit(cents) else { return nil }
         return negative ? -cents : cents
     }
 }
@@ -230,7 +232,8 @@ public struct CSVImportSettings: Codable, Hashable, Sendable {
         let samples = rows.dropFirst().prefix(20).compactMap { $0.indices.contains(date) ? $0[date] : nil }.filter { !$0.isEmpty }
         let formats = ["MM/dd/yyyy", "M/d/yyyy", "MM/dd/yy", "M/d/yy", "yyyy-MM-dd", "dd/MM/yyyy", "yyyyMMdd", "MM-dd-yyyy", "dd-MM-yyyy"]
         let dateFormat = formats.first { format in
-            !samples.isEmpty && samples.allSatisfy { CSVBankSource.parseDate($0, format: format) != nil }
+            let formatter = CSVBankSource.dateFormatter(format)
+            return !samples.isEmpty && samples.allSatisfy { CSVBankSource.parseDate($0, using: formatter) != nil }
         } ?? "MM/dd/yyyy"
         return CSVImportSettings(mapping: mapping, dateFormat: dateFormat, amountSign: .signed, delimiter: delimiter, hasHeaderRow: true)
     }
@@ -259,37 +262,65 @@ public struct CSVBankSource: BankTransactionSource {
 
     /// Lee el archivo. Las filas vacías se saltan; una fila con fecha o importe ilegible es un error (con su número).
     public func parse() throws -> [BankStatementLine] {
+        try parse(skippingUnreadable: false).lines
+    }
+
+    /// Lee el archivo en una sola pasada. Con `skippingUnreadable`, las filas con fecha o importe ilegible se dejan fuera
+    /// y se devuelven sus números (1 = la primera fila del archivo, como en el error); sin él, la primera es un error.
+    /// Antes, para saltarlas, la pantalla volvía a escribir y a leer el archivo entero por cada fila mala (con 500 malas
+    /// en 5.000 filas, minutos).
+    public func parse(skippingUnreadable: Bool) throws -> (lines: [BankStatementLine], skipped: [Int]) {
         let mapping = settings.mapping
         guard mapping.amount != nil || (mapping.debit != nil || mapping.credit != nil) else { throw BankStatementError.missingColumn("amount") }
+        // Uno para todo el archivo: crear un `DateFormatter` por fila era lo que más costaba al leer. Y cada fecha
+        // escrita se lee una vez (un extracto repite las mismas pocas fechas).
+        let formatter = Self.dateFormatter(settings.dateFormat, calendar: calendar)
+        var read: [String: Date?] = [:]
+        let dates = { (raw: String) -> Date? in
+            if let known = read[raw] { return known }
+            let date = Self.parseDate(raw, using: formatter, calendar: calendar)
+            read[raw] = .some(date)
+            return date
+        }
         var lines: [BankStatementLine] = []
+        var skipped: [Int] = []
         for (index, row) in Self.rows(text, delimiter: settings.delimiter).enumerated() {
             if index == 0, settings.hasHeaderRow { continue }
             if row.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) { continue }
-            func cell(_ column: Int?) -> String {
-                guard let column, row.indices.contains(column) else { return "" }
-                return row[column].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let line = Self.line(row, mapping: mapping, amountSign: settings.amountSign, dates: dates) else {
+                guard skippingUnreadable else { throw BankStatementError.unreadableRow(index + 1) }
+                skipped.append(index + 1)
+                continue
             }
-            guard let day = Self.parseDate(cell(mapping.date), format: settings.dateFormat, calendar: calendar) else {
-                throw BankStatementError.unreadableRow(index + 1)
-            }
-            var amount: Int64
-            if mapping.amount != nil {
-                guard let value = BankAmountParser.minorUnits(cell(mapping.amount)) else { throw BankStatementError.unreadableRow(index + 1) }
-                amount = value
-            } else {
-                let out = cell(mapping.debit).isEmpty ? 0 : BankAmountParser.minorUnits(cell(mapping.debit))
-                let into = cell(mapping.credit).isEmpty ? 0 : BankAmountParser.minorUnits(cell(mapping.credit))
-                guard let out, let into else { throw BankStatementError.unreadableRow(index + 1) }
-                // Las columnas de cargos a veces traen el signo negativo: cuenta su magnitud.
-                amount = into.magnitude == 0 ? -Int64(out.magnitude) : Int64(into.magnitude) - Int64(out.magnitude)
-            }
-            if settings.amountSign == .inverted, mapping.amount != nil { amount = -amount }
-            lines.append(BankStatementLine(date: day, amount: amount, details: cell(mapping.details), payee: cell(mapping.payee),
-                                           memo: cell(mapping.memo), checkNumber: cell(mapping.checkNumber),
-                                           externalID: cell(mapping.reference).isEmpty ? "" : "ref:" + cell(mapping.reference)))
+            lines.append(line)
         }
         guard !lines.isEmpty else { throw BankStatementError.empty }
-        return BankStatementLine.assigningStableIDs(lines, calendar: calendar)
+        return (BankStatementLine.assigningStableIDs(lines, calendar: calendar), skipped)
+    }
+
+    /// Una fila ya separada en celdas; `nil` si la fecha o el importe no se leen.
+    private static func line(_ row: [String], mapping: CSVColumnMapping, amountSign: CSVAmountSign,
+                             dates: (String) -> Date?) -> BankStatementLine? {
+        func cell(_ column: Int?) -> String {
+            guard let column, row.indices.contains(column) else { return "" }
+            return row[column].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let day = dates(cell(mapping.date)) else { return nil }
+        var amount: Int64
+        if mapping.amount != nil {
+            guard let value = BankAmountParser.minorUnits(cell(mapping.amount)) else { return nil }
+            amount = value
+        } else {
+            let out = cell(mapping.debit).isEmpty ? 0 : BankAmountParser.minorUnits(cell(mapping.debit))
+            let into = cell(mapping.credit).isEmpty ? 0 : BankAmountParser.minorUnits(cell(mapping.credit))
+            guard let out, let into else { return nil }
+            // Las columnas de cargos a veces traen el signo negativo: cuenta su magnitud.
+            amount = into.magnitude == 0 ? -Int64(out.magnitude) : Int64(into.magnitude) - Int64(out.magnitude)
+        }
+        if amountSign == .inverted, mapping.amount != nil { amount = -amount }
+        return BankStatementLine(date: day, amount: amount, details: cell(mapping.details), payee: cell(mapping.payee),
+                                 memo: cell(mapping.memo), checkNumber: cell(mapping.checkNumber),
+                                 externalID: cell(mapping.reference).isEmpty ? "" : "ref:" + cell(mapping.reference))
     }
 
     /// Filas y celdas de un CSV (RFC 4180: comillas dobles, comillas escapadas, saltos de línea dentro de comillas).
@@ -332,12 +363,22 @@ public struct CSVBankSource: BankTransactionSource {
     }
 
     static func parseDate(_ raw: String, format: String, calendar: Calendar = .current) -> Date? {
+        parseDate(raw, using: dateFormatter(format, calendar: calendar), calendar: calendar)
+    }
+
+    /// El `DateFormatter` de `parseDate` para un formato: se crea uno por lectura y se usa en todas las filas.
+    static func dateFormatter(_ format: String, calendar: Calendar = .current) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = format
         formatter.isLenient = false
+        return formatter
+    }
+
+    /// `formatter`, de `dateFormatter(_:calendar:)` con el mismo `calendar`.
+    static func parseDate(_ raw: String, using formatter: DateFormatter, calendar: Calendar = .current) -> Date? {
         let text = raw.trimmingCharacters(in: .whitespaces)
         guard let date = formatter.date(from: text) else { return nil }
         // Años de dos cifras: DateFormatter ya los lleva al siglo cercano; se descartan años absurdos.

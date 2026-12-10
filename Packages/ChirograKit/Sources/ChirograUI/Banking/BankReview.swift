@@ -157,23 +157,25 @@ enum BankReview {
     }
 
     /// «Aceptar sugeridas» (canvas `Banca`): todas las que tienen propuesta. Devuelve cuántas se registraron y el
-    /// primer error (las demás siguen).
+    /// primer error (las demás siguen). Guarda por tandas (`Bookkeeper.inSaveBatches`): con cientos por revisar,
+    /// guardar una a una tardaba más con cada una ya registrada.
     static func acceptAll(_ transactions: [BankTransaction], context: BankInboxContext) -> (accepted: Int, error: Error?) {
-        var accepted = 0
-        var firstError: Error?
-        for transaction in transactions where transaction.isPending {
-            let suggestion = context.suggestion(for: transaction)
-            guard suggestion.isActionable else { continue }
-            do {
-                try accept(suggestion, for: transaction, books: context.books)
-                // Que la línea emparejada no se proponga al siguiente del mismo importe.
-                if case .match(let candidate) = suggestion { context.matches.take(candidate.line) }
-                accepted += 1
-            } catch {
-                if firstError == nil { firstError = error }
+        // La propuesta de cada uno, la primera vez que se mira: si su tanda se repite uno a uno, se acepta la misma.
+        var suggestions: [UUID: BankSuggestion] = [:]
+        var taken = Set<UUID>()
+        let pending = transactions.filter(\.isPending)
+        let result = context.books.inSaveBatches(pending) { books, transaction in
+            let suggestion = suggestions[transaction.id] ?? context.suggestion(for: transaction)
+            suggestions[transaction.id] = suggestion
+            guard suggestion.isActionable else { return }
+            try accept(suggestion, for: transaction, books: books)
+            // Que la línea emparejada no se proponga al siguiente del mismo importe.
+            if case .match(let candidate) = suggestion, taken.insert(transaction.id).inserted {
+                context.matches.take(candidate.line)
             }
         }
-        return (accepted, firstError)
+        let accepted = result.done.count { suggestions[$0.id]?.isActionable == true }
+        return (accepted, result.failures.first?.1)
     }
 
     /// El proveedor que se llama así (sin mayúsculas ni acentos), para pasarlo a `categorize`.

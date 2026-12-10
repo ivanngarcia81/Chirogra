@@ -805,7 +805,7 @@ en verde.
    iPhone la herramienta nueva. QA: `-qa.seccion estimatedTax`. La sección del iPad en Inicio
    («Apartado para impuestos» en la columna) hecha después (commiteada); falta el inspector del Mac. **Asistente sin servidor** (commiteado): burbuja flotante (`Assistant/`, encima de la barra de pestañas
    en el iPhone, abajo a la derecha del detalle en iPad y Mac), hoja en el iPhone y panel (inspector) en iPad y Mac,
-   permiso la primera vez (`assistant.consent`, por aparato), sin conexión y solo lectura. Las sugerencias de cifras
+   permiso la primera vez (`assistant.consent`, por aparato; desde la 1.5, `assistant.consent.2`, para que se vuelva a ver con el texto nuevo), sin conexión y solo lectura. Las sugerencias de cifras
    (ganancia del mes, quién me debe, cuánto apartar) se contestan ya en el aparato (`AssistantTools`, lo que el servidor
    usará como herramientas) con tarjetas e «Ir a…»; «Anota un gasto» abre el editor; una pregunta escrita dice que falta
    el servidor. Siguiente del asistente: servidor (función `asistente` en Supabase «chirogra») cuando el usuario ponga

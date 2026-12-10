@@ -193,7 +193,7 @@ struct PlaidSyncTests {
         #expect(try books.bankFeeds().count == 2)
     }
 
-    @Test("Sugiere la cuenta de los libros por los últimos dígitos y trae desde el día siguiente al último importado a mano")
+    @Test("Sugiere la cuenta de los libros por los últimos dígitos y trae desde el día del último importado a mano")
     func suggestions() throws {
         _ = try connect()
         let checking = try account("1010")
@@ -203,7 +203,8 @@ struct PlaidSyncTests {
 
         try books.importStatementLines([BankStatementLine(date: day(-10), amount: -100, details: "CSV", externalID: "csv1")],
                                        source: .csv, into: checking)
-        #expect(try books.suggestedImportStart(for: checking, today: today) == day(-9))
+        // Revisión 3: ese mismo día (lo que ya estaba se empareja por día e importe), no el siguiente.
+        #expect(try books.suggestedImportStart(for: checking, today: today) == day(-10))
         #expect(try books.suggestedImportStart(for: account("1020"), today: today) == calendar.dateInterval(of: .year, for: today)?.start)
     }
 
@@ -351,5 +352,93 @@ struct PlaidSyncTests {
 
         // Otra vez (otra sincronización): esas cuentas ya tienen saldo de apertura.
         #expect(try books.recordOpeningBalancesFromBank(connection).isEmpty)
+    }
+
+    // MARK: Revisión del 9-dic
+
+    @Test("Reconectar el mismo banco: va a la cuenta de antes y trae desde el día de lo último que llegó")
+    func reconnectSameBank() throws {
+        let checking = try account("1010")
+        try books.updateAccount(checking, with: AccountInput(code: "1010", name: checking.name, subtype: .bank, last4: "0000"))
+        let old = try connect()
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-60))
+        try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [transaction("p-old", -20, -2_500)]), to: old, now: today)
+        try books.disconnectBankConnection(old)
+
+        // Plaid da otro Item y otros ids al volver a conectar.
+        let new = try books.addBankConnection(PlaidConnectResult(
+            connection: PlaidConnectionInfo(id: "c-2", institution: "First Platypus Bank"),
+            accounts: [PlaidAccount(id: "b-che", name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking", current: 11_000)]),
+            now: today)
+        let newFeed = try #require(try books.bankFeeds(of: new).first)
+        #expect(try books.suggestedLedgerAccount(for: newFeed)?.id == checking.id)
+        #expect(try books.suggestedImportStart(for: checking, today: today) == day(-20))
+        try books.setBankFeed(newFeed, account: checking, importFrom: day(-20))
+        #expect(try books.bankFeed(for: checking)?.id == newFeed.id)
+
+        // Lo de antes no se repite: solo entra lo posterior.
+        let summary = try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [
+            PlaidTransaction(id: "q-old", accountID: "b-che", date: plaidDate(-20), amount: -2_500, name: "Pago"),
+            PlaidTransaction(id: "q-new", accountID: "b-che", date: plaidDate(-2), amount: -900, name: "Pago"),
+        ]), to: new, now: today)
+        #expect(summary.added == 1)
+        #expect(try books.bankTransactions(account: checking).count == 2)
+    }
+
+    @Test("Mientras un banco sigue conectado, su cuenta no se sugiere ni se acepta para otro")
+    func liveFeedStillTakesAccount() throws {
+        let checking = try account("1010")
+        try books.updateAccount(checking, with: AccountInput(code: "1010", name: checking.name, subtype: .bank, last4: "0000"))
+        _ = try connect()
+        try books.setBankFeed(feed("a-che"), account: checking, importFrom: day(-60))
+        let other = try books.addBankConnection(PlaidConnectResult(
+            connection: PlaidConnectionInfo(id: "c-2", institution: "Otro banco"),
+            accounts: [PlaidAccount(id: "b-che", name: "Checking", mask: "0000", type: "depository", subtype: "checking", current: 0)]),
+            now: today)
+        let otherFeed = try #require(try books.bankFeeds(of: other).first)
+        #expect(try books.suggestedLedgerAccount(for: otherFeed)?.id != checking.id)
+        #expect(throws: BookkeepingError.self) { try books.setBankFeed(otherFeed, account: checking, importFrom: day(-30)) }
+    }
+
+    @Test("Con otra empresa abierta, lo de un banco entra en la suya y no se pierde")
+    func syncWithOtherActiveCompany() throws {
+        let savedDefaults = ActiveCompany.defaults
+        ActiveCompany.defaults = UserDefaults(suiteName: "plaid-otra-empresa-\(UUID())")!
+        let savedLimit = Bookkeeper.companyLimit
+        Bookkeeper.companyLimit = CompanyLimits.accountant
+        defer { ActiveCompany.defaults = savedDefaults; Bookkeeper.companyLimit = savedLimit }
+
+        let container = try ChirograStore.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let base = Bookkeeper(context: context, actor: "A")
+        let aID = try base.setUpCompany(legalName: "Empresa A", entityType: .llc, state: "TX", locale: Locale(identifier: "es_US")).id
+        let booksA = base.forCompany(aID)
+        let connection = try booksA.addBankConnection(PlaidConnectResult(
+            connection: PlaidConnectionInfo(id: "c-a", institution: "Banco"),
+            accounts: [PlaidAccount(id: "a-che", name: "Checking", mask: "0000", type: "depository", subtype: "checking", current: 1_000)]),
+            now: today)
+        let checkingA = try #require(try booksA.accounts().first { $0.code == "1010" })
+        try booksA.setBankFeed(try #require(try booksA.bankFeeds().first), account: checkingA, importFrom: day(-30))
+
+        // Se abre otra empresa (como en el selector) y llega la sincronización con los libros «de la abierta».
+        let b = try booksA.forNewCompany()
+        try b.setUpCompany(legalName: "Empresa B", entityType: .llc, state: "TX", locale: Locale(identifier: "es_US"))
+        #expect(ActiveCompany.id != aID)
+        let summary = try Bookkeeper(context: context).applyPlaidSync(
+            PlaidSyncPage(turn: "t", added: [PlaidTransaction(id: "p1", accountID: "a-che", date: plaidDate(-1), amount: -5_000, name: "Starbucks")]),
+            to: connection, now: today)
+        #expect(summary.added == 1)
+        #expect(try booksA.bankTransactions(account: checkingA).count == 1)
+        #expect(try context.fetch(FetchDescriptor<BankFeed>()).count == 1)
+    }
+
+    @Test("Un movimiento de Plaid con un importe imposible se salta")
+    func hugePlaidAmountSkipped() throws {
+        let connection = try connect()
+        try books.setBankFeed(feed("a-che"), account: account("1010"), importFrom: day(-30))
+        let summary = try books.applyPlaidSync(PlaidSyncPage(turn: "t", added: [transaction("p1", -3, 5_000_000_000_000_000)]),
+                                               to: connection, now: today)
+        #expect(summary.added == 0)
+        #expect(summary.skipped == 1)
     }
 }

@@ -78,6 +78,8 @@ struct ClientsView: View {
     @State private var backupRequest: BackupRequest?
     @State private var errorMessage: String?
     @State private var reloadTask: Task<Void, Never>?
+    /// Las empresas que cambiaron desde la última recarga (se crea al aparecer).
+    @State private var touched: ClientsTouched?
     @State private var monitor = SyncMonitor.shared
     private let router = ClientsRouter.shared
     private let store = SubscriptionStore.shared
@@ -150,6 +152,7 @@ struct ClientsView: View {
         // Lo elegido que el filtro o la búsqueda esconden deja de estar elegido (el inspector lo seguía mostrando).
         .onChange(of: filter) { dropHiddenSelection() }
         .onChange(of: query) { dropHiddenSelection() }
+        .onAppear { if touched == nil { touched = ClientsTouched() } }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in scheduleReload() }
         .alert(deleting.map { String(localized: "¿Borrar «\($0.name)» y todos sus libros?") } ?? "",
                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -780,19 +783,32 @@ struct ClientsView: View {
     // MARK: Datos
 
     private func reload() {
-        clients = (try? Bookkeeper(context: context).clientSummaries()) ?? []
+        _ = touched?.take()
+        show((try? Bookkeeper(context: context).clientSummaries()) ?? [])
+    }
+
+    private func show(_ list: [ClientSummary]) {
+        clients = list
         loaded = true
         router.attentionCount = clients.filter(\.needsAttention).count
         if let selection, !clients.contains(where: { $0.id == selection }) { self.selection = nil }
     }
 
-    /// Tras cada guardado (de este aparato o de iCloud), una vez: los guardados llegan en ráfagas.
+    /// Tras cada guardado (de este aparato o de iCloud), una vez: los guardados llegan en ráfagas. Solo se recalculan las
+    /// empresas que cambiaron (revisión del 9-dic: recalcular todas costaba unos 3 s por empresa con libros grandes); si
+    /// no se sabe cuáles, o alguna no está en la lista, todas.
     private func scheduleReload() {
         reloadTask?.cancel()
         reloadTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            reload()
+            guard let touched, let ids = touched.take() else { return reload() }
+            guard !ids.isEmpty else { return }
+            guard loaded, ids.allSatisfy({ id in clients.contains { $0.id == id } }),
+                  let fresh = try? Bookkeeper(context: context).clientSummaries(only: ids), fresh.count == ids.count else {
+                return reload()
+            }
+            show(clients.map { old in fresh.first { $0.id == old.id } ?? old })
         }
     }
 
@@ -1121,3 +1137,41 @@ private struct ClientInspector: View {
     }
 }
 #endif
+
+/// Las empresas que tocan los guardados del hilo principal, para que el panel de clientes recalcule solo esas
+/// (`ModelContext.pendingCompanyIDs`, leído en `willSave`, cuando aún se ven los borrados). `nil` = no se sabe (un
+/// guardado fuera del hilo principal o un registro sin empresa): hay que recalcular todas.
+nonisolated final class ClientsTouched: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ids: Set<UUID>? = []
+    private var observer: (any NSObjectProtocol)?
+
+    init() {
+        observer = NotificationCenter.default.addObserver(forName: ModelContext.willSave, object: nil, queue: nil) { [weak self] note in
+            var touched: Set<UUID>?
+            if Thread.isMainThread {
+                nonisolated(unsafe) let context = note.object as? ModelContext
+                touched = MainActor.assumeIsolated { context?.pendingCompanyIDs }
+            }
+            self?.add(touched)
+        }
+    }
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    func add(_ touched: Set<UUID>?) {
+        lock.withLock {
+            if let touched, let current = ids { ids = current.union(touched) } else { ids = nil }
+        }
+    }
+
+    /// Lo acumulado desde la última vez; vuelve a empezar de cero.
+    func take() -> Set<UUID>? {
+        lock.withLock {
+            defer { ids = [] }
+            return ids
+        }
+    }
+}

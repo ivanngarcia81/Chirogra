@@ -60,15 +60,27 @@ struct AssistantReply: Decodable {
     let parada: String?
     let error: String?
     let clase: String?
+    /// En el corte (429), por qué no fue el de preguntas (revisión del 9-dic): «gasto» (el tope de gasto del mes o del
+    /// uso libre), «vueltas» (el de llamadas al modelo) o el que el servidor añada después. Sin él, es el de preguntas
+    /// (también con los servidores de antes).
+    var motivo: String? = nil
 }
 
 enum AssistantServerError: Error, Equatable {
     case notConfigured
     case offline
     case noSubscription
-    /// `freeUse`: se acabaron las 20 preguntas del uso libre; si no, las 100 del mes.
+    /// `freeUse`: se acabaron las 20 preguntas del uso libre; si no, las del mes.
     case limit(freeUse: Bool)
+    /// Cualquier otro tope (con `motivo`: el de gasto, el de vueltas…): el del mes con la suscripción; el del uso libre,
+    /// que es en total.
+    case spendingLimit(freeUse: Bool)
     case busy
+    /// Claude no quiso contestar (`parada: "refusal"`, también tras el modelo de respaldo del servidor).
+    case refused
+    /// El servidor no acepta esta conversación (400 o 413): demasiados mensajes o demasiado larga. Reintentar no sirve;
+    /// con una conversación nueva, sí.
+    case rejected
     case server
 }
 
@@ -111,11 +123,22 @@ enum AssistantServer {
         } catch {
             throw AssistantServerError.offline
         }
+        return try reply(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
+    }
+
+    /// Lo que contestó el servidor, según el código HTTP y el cuerpo (aparte de `send`, para las pruebas).
+    static func reply(status: Int, data: Data) throws -> AssistantReply {
         let reply = try? JSONDecoder().decode(AssistantReply.self, from: data)
-        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        switch status {
         case 200 where reply?.contenido != nil: return reply!
+        case 400, 413: throw AssistantServerError.rejected
         case 403: throw AssistantServerError.noSubscription
-        case 429: throw AssistantServerError.limit(freeUse: reply?.clase == "libre")
+        case 429:
+            // Solo sin `motivo` es el de preguntas; con cualquiera, el uso máximo (un motivo nuevo del servidor tampoco
+            // es el de preguntas).
+            let freeUse = reply?.clase == "libre"
+            throw reply?.motivo != nil ? AssistantServerError.spendingLimit(freeUse: freeUse)
+                                       : AssistantServerError.limit(freeUse: freeUse)
         case 503: throw AssistantServerError.busy
         default: throw AssistantServerError.server
         }
@@ -148,4 +171,18 @@ enum AssistantServer {
     static var languageCode: String {
         Bundle.main.preferredLocalizations.first?.hasPrefix("en") == true ? "en" : "es"
     }
+}
+
+/// Cómo llega `AssistantState` al servidor: las pruebas ponen uno falso (sin red ni App Store).
+struct AssistantTransport {
+    /// La compra firmada de la suscripción y, si no la hay, la prueba de la app (uso libre).
+    var proofs: @MainActor () async -> (purchase: String?, app: String?)
+    var send: @MainActor (AssistantServer.Request) async throws -> AssistantReply
+
+    static let live = AssistantTransport(
+        proofs: {
+            let purchase = await AssistantServer.purchaseProof()
+            return (purchase, purchase == nil ? await AssistantServer.appProof() : nil)
+        },
+        send: { try await AssistantServer.send($0) })
 }

@@ -1583,7 +1583,9 @@ struct MoneyField: View {
         let fraction = decimalIndex.map { kept[kept.index(after: $0)...].filter(\.isNumber) } ?? []
         guard let value = Decimal(string: String(integer.isEmpty ? ["0"] : integer) + "." + String(fraction.isEmpty ? ["0"] : fraction),
                                   locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        // Más del tope ($100 mil millones) no cambia el importe: unos ceros de más no se guardan (revisión del 9-dic).
         let minor = Money(decimal: value).minorUnits
+        guard Money.isWithinLimit(minor) else { return nil }
         return negative ? -minor : minor
     }
 }

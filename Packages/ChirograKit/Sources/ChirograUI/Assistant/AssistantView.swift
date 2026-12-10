@@ -169,8 +169,8 @@ struct AssistantView: View {
     }
 
     private var newConversationButton: some View {
+        // También con una pregunta en curso: la deja (revisión del 9-dic).
         Button { assistant.reset() } label: { Label("Conversación nueva", systemImage: "square.and.pencil") }
-            .disabled(assistant.isWorking)
             .help(Text("Conversación nueva"))
     }
 
@@ -286,6 +286,13 @@ struct AssistantView: View {
                 }
                 .scrollIndicators(.never)
             }
+            // Más largo de lo que acepta el servidor: se dice antes de enviar (si no, «No pude contestar» una y otra vez).
+            if let tooLong {
+                Text(tooLong)
+                    .font(.footnote).foregroundStyle(Palette.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
             HStack(spacing: 8) {
                 TextField("Mensaje para el asistente", text: $draft, prompt: Text("Pregunta o pide algo…"), axis: .vertical)
                     .lineLimit(1...4)
@@ -309,7 +316,11 @@ struct AssistantView: View {
         .padding(.vertical, 8)
     }
 
-    private var canSend: Bool { !assistant.isWorking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canSend: Bool {
+        !assistant.isWorking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && tooLong == nil
+    }
+
+    private var tooLong: String? { AssistantState.tooLongWarning(draft) }
 
     private func send() {
         guard canSend else { return }
@@ -331,9 +342,12 @@ struct AssistantView: View {
                 }
                 .frame(maxWidth: .infinity)
                 RowGroup(dividerInset: 16 + 30 + 12) {
-                    consentRow("paperplane", Palette.blue, "Qué se envía", "Tu pregunta y solo las cifras que el asistente pida para contestarla.")
+                    // Lo que de verdad sale con las herramientas (`AssistantTools.run`, `AssistantDrafts`): no solo cifras,
+                    // también nombres, números de factura, notas y citas (revisión del 9-dic; la política lo detalla).
+                    consentRow("paperplane", Palette.blue, "Qué se envía", "Tu pregunta y lo que el asistente pida de tus libros para contestarla: cifras y, si hace falta, nombres de clientes y proveedores, números de factura, notas y citas.")
                     consentRow("server.rack", Palette.indigo, "A quién", "A Anthropic, la empresa que hace el modelo de IA, a través del servidor de Chirogra.")
-                    consentRow("checkmark.shield", Palette.green, "No se guarda", "Chirogra no guarda la pregunta ni las cifras, y Anthropic no las usa para entrenar sus modelos.")
+                    // Ni la pregunta ni lo que sale de los libros; el uso de cada mes sí se cuenta (la política lo dice).
+                    consentRow("checkmark.shield", Palette.green, "No se guarda", "Chirogra no guarda tu pregunta ni lo que se envía de tus libros, y Anthropic no lo usa para entrenar sus modelos.")
                 }
                 Link("Leer la política de privacidad", destination: URL(string: String(localized: "https://chirogra.com/privacidad/"))!)
                     .font(.subheadline).frame(maxWidth: .infinity)

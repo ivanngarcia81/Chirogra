@@ -28,14 +28,17 @@ public struct CashFlowStatement: Hashable, Sendable {
     public var beginningCash: Int64
     public var endingCash: Int64
 
-    public var operatingTotal: Int64 { netIncome + Self.sum(nonCashAdjustments) + Self.sum(workingCapital) }
+    // Sin desbordar, como los demás reportes (revisión del 9-dic).
+    public var operatingTotal: Int64 {
+        netIncome.saturatingAdding(Self.sum(nonCashAdjustments)).saturatingAdding(Self.sum(workingCapital))
+    }
     public var investingTotal: Int64 { Self.sum(investing) }
     public var financingTotal: Int64 { Self.sum(financing) }
-    public var netCashChange: Int64 { operatingTotal + investingTotal + financingTotal }
+    public var netCashChange: Int64 { operatingTotal.saturatingAdding(investingTotal).saturatingAdding(financingTotal) }
     /// Efectivo inicial + flujo neto = efectivo final.
-    public var isReconciled: Bool { beginningCash + netCashChange == endingCash }
+    public var isReconciled: Bool { beginningCash.saturatingAdding(netCashChange) == endingCash }
 
-    static func sum(_ rows: [Row]) -> Int64 { rows.reduce(0) { $0 + $1.amount } }
+    static func sum(_ rows: [Row]) -> Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
 }
 
 /// Sección del flujo de efectivo de una cuenta de balance.
@@ -74,20 +77,22 @@ extension ReportBuilder {
 
         var netIncome: Int64 = 0
         var nonCash: [UUID: Int64] = [:], working: [UUID: Int64] = [:], investing: [UUID: Int64] = [:], financing: [UUID: Int64] = [:]
+        // Sumas sin desbordar (revisión del 9-dic).
+        func add(_ effect: Int64, to sums: inout [UUID: Int64], _ id: UUID) { sums[id] = (sums[id] ?? 0).saturatingAdding(effect) }
         for line in inPeriod {
             guard let account = byID[line.accountID] else { continue }
-            let effect = line.credit - line.debit
-            guard account.type.isBalanceSheet else { netIncome += effect; continue }
+            let effect = line.credit.saturatingSubtracting(line.debit)
+            guard account.type.isBalanceSheet else { netIncome = netIncome.saturatingAdding(effect); continue }
             switch CashFlowSection(account.subtype) {
             case .cash: continue
-            case .operating: working[account.id, default: 0] += effect
+            case .operating: add(effect, to: &working, account.id)
             case .investing, .financing:
                 if let entry = line.entryID, entriesWithResult.contains(entry), !entriesWithCash.contains(entry) {
-                    nonCash[account.id, default: 0] += effect
+                    add(effect, to: &nonCash, account.id)
                 } else if CashFlowSection(account.subtype) == .investing {
-                    investing[account.id, default: 0] += effect
+                    add(effect, to: &investing, account.id)
                 } else {
-                    financing[account.id, default: 0] += effect
+                    add(effect, to: &financing, account.id)
                 }
             }
         }
@@ -103,7 +108,7 @@ extension ReportBuilder {
             lines.reduce(0) { total, line in
                 guard include(line), let account = byID[line.accountID], account.type.isBalanceSheet,
                       CashFlowSection(account.subtype) == .cash else { return total }
-                return total + line.debit - line.credit
+                return total.saturatingAdding(line.debit.saturatingSubtracting(line.credit))
             }
         }
         return CashFlowStatement(from: from, to: to, netIncome: netIncome, nonCashAdjustments: rows(nonCash),

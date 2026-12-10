@@ -52,9 +52,10 @@ struct AssistantToolsTests {
     @Test("Buscar movimientos: encuentra el gasto por el proveedor, con el total por tipo")
     func search() throws {
         let category = try #require(ExpenseCategories.groups(from: try books.accounts()).costs.first)
-        let (draft, _) = try #require(AssistantDrafts.prepare("preparar_gasto", input: .object([
+        let (prepared, _) = try #require(AssistantDrafts.prepare("preparar_gasto", input: .object([
             "monto": .number(40), "proveedor": .string("Home Depot"), "categoria": .string(category.name),
             "fecha": .string("2026-11-20")]), context: container.mainContext, now: now))
+        let draft = try #require(prepared)
         #expect(AssistantDrafts.save(draft, context: container.mainContext) == .saved(invoiceID: nil))
         let found = try run("buscar_movimientos", ["texto": "home depot", "desde": "2026-01-01"])
         #expect(found["encontrados"] as? Int == 1)

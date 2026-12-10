@@ -69,4 +69,51 @@ struct LargeAmountTests {
         let signed = ReportBuilder.allocateSigned(-999_999_999_999, weights: [-9_000_000_000_000, 1_000_000_000_000])
         #expect(signed.reduce(0, +) == -999_999_999_999)
     }
+
+    // MARK: Tope de importes (revisión del 9-dic)
+
+    @Test("Un número enorme ya no sale convertido en otro: se queda justo por encima del tope, con su signo")
+    func hugeDecimalStaysAboveLimit() {
+        let beyond = Money.maximumMinorUnits + 1
+        #expect(Money(decimal: Decimal(string: "92233720368547758.08")!).minorUnits == beyond)
+        #expect(Money(decimal: Decimal(string: "-99999999999999999999999")!).minorUnits == -beyond)
+        #expect(Money(decimal: Decimal(string: "100000000000")!).minorUnits == Money.maximumMinorUnits)
+        #expect(Money.isWithinLimit(Money.maximumMinorUnits) && Money.isWithinLimit(-Money.maximumMinorUnits))
+        #expect(!Money.isWithinLimit(beyond) && !Money.isWithinLimit(.min))
+    }
+
+    @Test("El lector de CSV y OFX no acepta importes de más de $100 mil millones")
+    func parserRejectsHugeAmounts() {
+        #expect(BankAmountParser.minorUnits("99999999999999999999999") == nil)
+        #expect(BankAmountParser.minorUnits("100000000000000000") == nil)
+        #expect(BankAmountParser.minorUnits("100,000,000,000.01") == nil)
+        #expect(BankAmountParser.minorUnits("(100,000,000,000.00)") == -Money.maximumMinorUnits)
+        #expect(BankAmountParser.minorUnits("1,234.56") == 123_456)
+    }
+
+    @Test("Un asiento con una línea de más de $100 mil millones no pasa, y sumar líneas imposibles no cierra la app")
+    func validatorRejectsHugeLines() {
+        let huge = Money.maximumMinorUnits + 1
+        let entry = JournalEntryDraft(date: Date(), lines: [.debit(income, huge), .credit(receivable, huge)])
+        let errors = JournalValidator().errors(for: entry)
+        #expect(errors.contains(.amountTooLarge(index: 0)))
+        #expect(!errors.contains { if case .unbalanced = $0 { true } else { false } })
+        let absurd = JournalEntryDraft(date: Date(), lines: [.debit(income, .max), .debit(income, .max), .credit(receivable, 1)])
+        #expect(absurd.totalDebits == .max)
+        #expect(!JournalValidator().isValid(absurd))
+    }
+
+    @Test("La balanza con saldos imposibles se queda en el máximo en vez de cerrar la app")
+    func reportsSaturate() {
+        let bank = LedgerAccount(id: UUID(), code: "1010", name: "Banco", subtype: .bank)
+        let expense = LedgerAccount(id: UUID(), code: "6000", name: "Gastos", subtype: .operatingExpense)
+        let half = Int64.max / 2 + 1
+        let lines = (0..<2).flatMap { _ in
+            [LedgerLine(accountID: expense.id, date: Date(), debit: half, credit: 0),
+             LedgerLine(accountID: bank.id, date: Date(), debit: 0, credit: half)]
+        }
+        let trial = ReportBuilder.trialBalance(accounts: [bank, expense], lines: lines, asOf: Date().addingTimeInterval(86_400))
+        #expect(trial.rows.count == 2)
+        #expect(ReportBuilder.balance(of: expense, lines: lines) == .max)
+    }
 }

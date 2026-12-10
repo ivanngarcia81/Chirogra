@@ -60,7 +60,7 @@ extension Bookkeeper {
             guard let entryID, let entry = entriesByID[entryID] else { return [] }
             return (entry.lines ?? []).compactMap { line in
                 guard let id = line.account?.id, !excluded.contains(id) else { return nil }
-                return (id, line.debit - line.credit)
+                return (id, line.ledgerDebit - line.ledgerCredit)
             }
         }
         func billAccounts(_ bill: Bill) -> Set<UUID> { payable.union([bill.payableAccountID].compactMap { $0 }) }
@@ -97,7 +97,7 @@ extension Bookkeeper {
                     taken: [(document: UUID, seed: [(UUID, Int64)], parts: [(UUID, Int64)])], complete: Bool) {
             let net = (entry.lines ?? []).reduce(Int64(0)) { sum, line in
                 guard let id = line.account?.id, replaced.contains(id) else { return sum }
-                return sum + line.debit - line.credit
+                return sum.saturatingAdding(line.ledgerDebit - line.ledgerCredit)
             }
             let parts = taken.flatMap(\.parts)
             guard complete, net != 0, parts.reduce(0, { $0 + $1.1 }) == net else {
@@ -160,7 +160,7 @@ extension Bookkeeper {
                     // Reembolso: consume el saldo reembolsado de las notas del cliente, de la más antigua a la más reciente.
                     let amount = (entry.lines ?? []).reduce(Int64(0)) { sum, line in
                         guard let id = line.account?.id, receivable.contains(id) else { return sum }
-                        return sum + line.debit - line.credit
+                        return sum.saturatingAdding(line.ledgerDebit - line.ledgerCredit)
                     }
                     var left = amount
                     var taken: [(document: UUID, seed: [(UUID, Int64)], parts: [(UUID, Int64)])] = []
@@ -198,7 +198,7 @@ extension Bookkeeper {
             for line in entry.lines ?? [] {
                 guard let accountID = line.account?.id else { continue }
                 if let replacement, replacement.accounts.contains(accountID) { continue }
-                result.append(LedgerLine(accountID: accountID, date: entry.date, debit: line.debit, credit: line.credit, entryID: entry.id))
+                result.append(LedgerLine(accountID: accountID, date: entry.date, debit: line.ledgerDebit, credit: line.ledgerCredit, entryID: entry.id))
             }
             result += replacement?.lines ?? []
         }
@@ -218,7 +218,7 @@ extension Bookkeeper {
             guard let customerID = refund.sourceDocumentID else { continue }
             var amount = (refund.lines ?? []).reduce(Int64(0)) { sum, line in
                 guard let id = line.account?.id, receivable.contains(id) else { return sum }
-                return sum + line.debit - line.credit
+                return sum.saturatingAdding(line.ledgerDebit - line.ledgerCredit)
             }
             var shares: [(note: CreditNote, amount: Int64)] = []
             for note in ordered where amount > 0 && note.customer?.id == customerID && note.createdAt <= refund.createdAt {

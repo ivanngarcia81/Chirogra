@@ -438,7 +438,7 @@ struct ReportsView: View {
         }
     }
 
-    private func lateTotal(_ report: AgingReport) -> Int64 { report.total - report.total(for: .current) }
+    private func lateTotal(_ report: AgingReport) -> Int64 { report.total.saturatingSubtracting(report.total(for: .current)) }
 
     /// Rango de los estados en el documento del Mac y el PDF: «Octubre de 2026 · devengado · USD» o, con fecha de
     /// corte, «Al 31 oct 2026 · devengado · USD».
@@ -575,7 +575,7 @@ struct ReportsView: View {
                 Line(name: String(localized: "Resultado del ejercicio"), amount: report.currentYearEarnings),
                 Line(name: String(localized: "Total patrimonio"), amount: report.totalEquity, style: .total),
             ]),
-            Block(title: nil, lines: [Line(name: String(localized: "Pasivo + patrimonio"), amount: report.totalLiabilities + report.totalEquity,
+            Block(title: nil, lines: [Line(name: String(localized: "Pasivo + patrimonio"), amount: report.totalLiabilities.saturatingAdding(report.totalEquity),
                                            style: .grand)]),
         ]
     }
@@ -595,7 +595,7 @@ struct ReportsView: View {
     /// «+12.6%», «−1.8%», «0.0%»; `nil` si el periodo anterior es cero.
     private func percentChange(_ now: Int64, _ before: Int64) -> String? {
         guard before != 0 else { return nil }
-        let percent = Double(now - before) / Double(abs(before)) * 100
+        let percent = Double(now.saturatingSubtracting(before)) / Double(before.magnitude) * 100
         let text = abs(percent).formatted(.number.precision(.fractionLength(1)))
         return (percent > 0.05 ? "+" : percent < -0.05 ? "−" : "") + text + "%"
     }
@@ -667,7 +667,7 @@ struct ReportsView: View {
                 Text(current.netIncome.money).font(.amount(36)).foregroundStyle(Palette.ink).lineLimit(1).minimumScaleFactor(0.5)
                 if let note {
                     Text(note).font(.footnote)
-                        .foregroundStyle(change == nil ? Palette.ink2 : color(for: current.netIncome - previous.netIncome, .upIsGood))
+                        .foregroundStyle(change == nil ? Palette.ink2 : color(for: current.netIncome.saturatingSubtracting(previous.netIncome), .upIsGood))
                 }
             }
             .accessibilityElement(children: .combine)
@@ -901,7 +901,7 @@ struct ReportsView: View {
         phoneBasis
         ForEach(balanceBlocks) { phoneBlock($0) }
         balanceStatus(report.isBalanced, text: report.isBalanced ? String(localized: "Activo = Pasivo + Patrimonio")
-                      : String(localized: "Diferencia \((report.totalAssets - report.totalLiabilities - report.totalEquity).money)"))
+                      : String(localized: "Diferencia \(report.totalAssets.saturatingSubtracting(report.totalLiabilities).saturatingSubtracting(report.totalEquity).money)"))
             .padding(.horizontal, Metrics.gutter).padding(.top, 8)
     }
 
@@ -950,7 +950,7 @@ struct ReportsView: View {
         }
         .padding(.top, 12)
         balanceStatus(report.isBalanced, text: report.isBalanced ? String(localized: "Débitos = créditos")
-                      : String(localized: "Diferencia \(abs(report.totalDebit - report.totalCredit).money)"))
+                      : String(localized: "Diferencia \(abs(report.totalDebit.saturatingSubtracting(report.totalCredit)).money)"))
             .padding(.horizontal, Metrics.gutter).padding(.top, 8)
     }
 
@@ -989,7 +989,7 @@ struct ReportsView: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.target, alignment: .leading).padding(.horizontal, 16)
             }
             ForEach(report.rows) { row in
-                let late = row.total - (row.amounts[.current] ?? 0)
+                let late = row.total.saturatingSubtracting(row.amounts[.current] ?? 0)
                 partyLink(row.party) {
                     AdaptiveRow {
                         VStack(alignment: .leading, spacing: 1) {
@@ -1145,7 +1145,7 @@ struct ReportsView: View {
             KPIItem(title: String(localized: "Gastos operativos"), value: current.totalExpenses.money, foot: expenses.0, footColor: expenses.1),
             KPIItem(title: String(localized: "Ganancia neta"), value: current.netIncome.money,
                     foot: [margin(current.netIncome), net].compactMap { $0 }.joined(separator: " · "),
-                    footColor: net == nil ? Palette.ink2 : color(for: current.netIncome - previous.netIncome, .upIsGood)),
+                    footColor: net == nil ? Palette.ink2 : color(for: current.netIncome.saturatingSubtracting(previous.netIncome), .upIsGood)),
         ]
     }
 
@@ -1167,12 +1167,12 @@ struct ReportsView: View {
         let nameRoom: CGFloat = isMac ? 200 : 180
         if isMac && contentWidth - 48 >= nameRoom + 3 * amountColumn + percentColumn + 40 {
             columns.append(AmountColumn(title: String(localized: "Variación"), width: amountColumn) { (line: Line) in
-                line.previous.map { (signedMoney(line.amount - $0), color(for: line.amount - $0, line.trend)) }
+                line.previous.map { (signedMoney(line.amount.saturatingSubtracting($0)), color(for: line.amount.saturatingSubtracting($0), line.trend)) }
             })
         }
         if contentWidth - (isMac ? 48 : 32) >= nameRoom + columns.reduce(0) { $0 + $1.width + 8 } + percentColumn + 8 {
             columns.append(AmountColumn(title: "%", width: percentColumn) { (line: Line) in
-                line.previous.map { (percentChange(line.amount, $0) ?? "—", color(for: line.amount - $0, line.trend)) }
+                line.previous.map { (percentChange(line.amount, $0) ?? "—", color(for: line.amount.saturatingSubtracting($0), line.trend)) }
             })
         }
         return columns
@@ -1318,7 +1318,7 @@ struct ReportsView: View {
     @ViewBuilder
     private var wideBalance: some View {
         let report = balanceSheetReport
-        let difference = report.totalAssets - report.totalLiabilities - report.totalEquity
+        let difference = report.totalAssets.saturatingSubtracting(report.totalLiabilities).saturatingSubtracting(report.totalEquity)
         wideSubtitle
         kpiRow([KPIItem(title: String(localized: "Activos"), value: report.totalAssets.money),
                 KPIItem(title: String(localized: "Pasivos"), value: report.totalLiabilities.money),
@@ -1352,7 +1352,7 @@ struct ReportsView: View {
     @ViewBuilder
     private var wideTrial: some View {
         let report = trialBalanceReport
-        let difference = abs(report.totalDebit - report.totalCredit)
+        let difference = abs(report.totalDebit.saturatingSubtracting(report.totalCredit))
         let picked = macPickedKey
         wideSubtitle
         TableCard {
@@ -1521,7 +1521,7 @@ struct ReportsView: View {
         let paid: Int64
         /// Tasas de la agencia (estatal, ciudad, transporte…) para desglosar la combinada.
         let components: [SalesTaxSummary.RateRow]
-        var balance: Int64 { collected - paid }
+        var balance: Int64 { collected.saturatingSubtracting(paid) }
         /// Clave de la fila para el inspector del Mac.
         var key: String { "agency:\(id?.uuidString ?? "none")" }
     }
@@ -1531,7 +1531,7 @@ struct ReportsView: View {
     private func taxPayments(for quarter: DateInterval) -> [(agency: UUID?, date: Date, amount: Int64)] {
         let next = Period.quarter.interval(offset: taxQuarter + 1)
         return entries.filter { $0.status == .posted && $0.sourceRaw == EntrySource.salesTaxPayment.rawValue && next.contains($0.date) && $0.date >= quarter.end }
-            .map { entry in (entry.sourceDocumentID, entry.date, (entry.lines ?? []).reduce(0) { $0 + $1.debit }) }
+            .map { entry in (entry.sourceDocumentID, entry.date, (entry.lines ?? []).reduce(Int64(0)) { $0.saturatingAdding($1.ledgerDebit) }) }
     }
 
     /// Una fila por agencia: suma de sus tasas, base gravable, cobrado, pagado y saldo.
@@ -1555,8 +1555,8 @@ struct ReportsView: View {
                              rates: rows.map(\.name).joined(separator: " · "),
                              rateMillionths: rows.reduce(0) { $0 + $1.rateMillionths },
                              taxableSales: rows.map(\.taxableSales).max() ?? 0,
-                             collected: rows.reduce(0) { $0 + $1.tax },
-                             paid: payments.filter { $0.agency == id }.reduce(0) { $0 + $1.amount },
+                             collected: rows.reduce(Int64(0)) { $0.saturatingAdding($1.tax) },
+                             paid: payments.filter { $0.agency == id }.reduce(Int64(0)) { $0.saturatingAdding($1.amount) },
                              components: rows)
         }
     }
@@ -1589,8 +1589,8 @@ struct ReportsView: View {
         let quarter = Period.quarter.interval(offset: taxQuarter)
         let payments = taxPayments(for: quarter)
         let rows = agencyRows(summary, payments: payments)
-        let paid = payments.reduce(0) { $0 + $1.amount }
-        let balance = summary.totalTax - paid
+        let paid = payments.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }
+        let balance = summary.totalTax.saturatingSubtracting(paid)
         let lastPayment = payments.map(\.date).max()
         let combined = rows.reduce(0) { $0 + $1.rateMillionths }
         let settled = balance <= 0 && summary.totalTax > 0
@@ -1803,7 +1803,7 @@ struct ReportsView: View {
 
     /// Mismo texto que el recordatorio de la ficha del cliente.
     private func reminderText(_ customer: Customer) -> String {
-        let overdue = (customer.invoices ?? []).filter { $0.isOpen && $0.daysOverdue() != nil }.reduce(0) { $0 + $1.balanceDue }
+        let overdue = (customer.invoices ?? []).filter { $0.isOpen && $0.daysOverdue() != nil }.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) }
         return overdue > 0
             ? String(localized: "Hola, \(customer.name): tienes \(overdue.money) vencido con nosotros. ¿Nos ayudas con el pago? ¡Gracias!")
             : String(localized: "Hola, \(customer.name): te recordamos que tienes \(customer.openBalance.money) pendiente de pago. ¡Gracias!")
@@ -1814,7 +1814,7 @@ struct ReportsView: View {
     private func incomeInspector(_ key: String) -> some View {
         if let line = macStatementLines.first(where: { $0.id == key }) {
             let previous = line.previous ?? 0
-            let delta = line.amount - previous
+            let delta = line.amount.saturatingSubtracting(previous)
             let percent = percentChange(line.amount, previous)
             let totalIncome = incomeStatement(interval()).totalIncome
             let kindTitle = lineKindTitle(line, grand: String(localized: "Resultado"))
@@ -1840,7 +1840,7 @@ struct ReportsView: View {
     @ViewBuilder
     private func comparisonRows(_ line: Line, barColor: Color = Palette.brand) -> some View {
         let previous = line.previous ?? 0
-        let delta = line.amount - previous
+        let delta = line.amount.saturatingSubtracting(previous)
         MacCompareBars(current: (columnTitle(offset: 0), line.amount), previous: (columnTitle(offset: -1), previous), color: barColor)
             .padding(.vertical, 6)
         MacInspectorRow(columnTitle(offset: 0), value: line.amount.money)
@@ -1874,7 +1874,7 @@ struct ReportsView: View {
         if let block = blocks.first(where: { $0.lines.contains { $0.id == key } }),
            let line = block.lines.first(where: { $0.id == key }) {
             let inAssets = block.title == String(localized: "Activos")
-            let base = inAssets ? report.totalAssets : report.totalLiabilities + report.totalEquity
+            let base = inAssets ? report.totalAssets : report.totalLiabilities.saturatingAdding(report.totalEquity)
             let kindTitle = lineKindTitle(line, grand: String(localized: "Total"))
             MacReportFigure(caption: String(localized: "\(kindTitle) · al \(asOf.shortDate)"), amount: line.amount.money) {
                 Text(inAssets ? String(localized: "\(share(line.amount, of: base)) de total activos")
@@ -1936,7 +1936,7 @@ struct ReportsView: View {
     @ViewBuilder
     private func agingInspector(_ key: String, report: AgingReport) -> some View {
         if let row = report.rows.first(where: { "party:\($0.party)" == key }) {
-            let late = row.total - (row.amounts[.current] ?? 0)
+            let late = row.total.saturatingSubtracting(row.amounts[.current] ?? 0)
             MacReportFigure(caption: kind == .receivables ? String(localized: "Cliente · saldo abierto") : String(localized: "Proveedor · saldo abierto"),
                             amount: row.total.money) {
                 HStack(spacing: 5) {
@@ -1974,7 +1974,7 @@ struct ReportsView: View {
 
     /// Saldo de Sales Tax Payable según libros (lo que pide «Registrar pago…»).
     private var salesTaxPayable: Int64 {
-        accounts.filter { $0.subtype == .salesTaxPayable }.reduce(0) { $0 + ledger.balance(of: $1) }
+        accounts.filter { $0.subtype == .salesTaxPayable }.reduce(Int64(0)) { $0.saturatingAdding(ledger.balance(of: $1)) }
     }
 
     /// `MacSalesTax`: el saldo de la agencia en el trimestre, sus cifras, sus tasas y su declaración.

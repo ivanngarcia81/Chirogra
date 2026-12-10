@@ -39,13 +39,16 @@ enum NoticeDigest {
     /// Lo que se avisaría cada día de los próximos `horizonDays`. Separado del centro de notificaciones para probarlo.
     static func plan(books: Bookkeeper, now: Date, minutes: Int, basis: AccountingBasis, calendar: Calendar = .current) -> [Planned] {
         let today = calendar.startOfDay(for: now)
+        // Una sola lectura del diario para todos los días, y el «día antes» de uno es casi siempre la hora del anterior:
+        // no se calcula dos veces (antes, 14 lecturas del diario entero tras cada cambio).
+        let reading = books.noticeReading(calendar: calendar, basis: basis)
         var planned: [Planned] = []
         for offset in 0..<horizonDays {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
                   let fire = calendar.date(byAdding: .minute, value: minutes, to: day), fire > now,
                   let dayBefore = calendar.date(byAdding: .day, value: -1, to: fire) else { continue }
-            let current = (try? books.notices(asOf: fire, calendar: calendar, basis: basis)) ?? []
-            let before = Set(((try? books.notices(asOf: dayBefore, calendar: calendar, basis: basis)) ?? []).map(\.id))
+            let current = (try? reading.notices(asOf: fire)) ?? []
+            let before = Set(((try? reading.notices(asOf: dayBefore)) ?? []).map(\.id))
             let dueToday: Set<NoticeKind> = [.billDueSoon, .salesTaxDue, .estimatedTaxDue]
             let items = current.filter { notice in
                 notice.kind != .documentRenumbered && notice.kind != .recurringGenerated
@@ -80,7 +83,7 @@ enum NoticeDigest {
     private static func bankToReview(_ books: Bookkeeper) -> Int {
         let toReview = BankTransactionStatus.toReview.rawValue
         let plaid = BankSourceKind.plaid.rawValue
-        return (try? books.count(BankTransaction.self, #Predicate { $0.statusRaw == toReview && $0.sourceRaw == plaid })) ?? 0
+        return (try? books.count(BankTransaction.self, BankTransaction.visible(#Predicate { $0.statusRaw == toReview && $0.sourceRaw == plaid }))) ?? 0
     }
 
     private static func dayKey(_ day: Date, _ calendar: Calendar) -> String {
@@ -165,28 +168,57 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
 }
 
 /// Rehace el resumen cuando cambian los datos de los que salen los avisos, al volver a la app o al cambiar el ajuste.
-/// Va en `AppShell`, junto a `AppointmentReminderScheduler`.
+/// Va en `AppShell`, junto a `AppointmentReminderScheduler`. Apagado no observa ningún dato (`NoticeDigestWatcher` solo
+/// está con el resumen encendido): antes leía todas las líneas del diario en cada guardado, aunque no se usaran.
 struct NoticeDigestScheduler: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(NoticeDigest.enabledKey) private var enabled = false
+    @ReportBasisSetting private var basis
+
+    var body: some View {
+        Group {
+            if enabled {
+                NoticeDigestWatcher()
+            } else {
+                // Al apagarlo o al volver a la app: quita los resúmenes que quedaran programados.
+                Color.clear.task(id: scenePhase == .active) {
+                    guard scenePhase == .active else { return }
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    await NoticeDigest.reschedule(context: context, basis: basis)
+                }
+            }
+        }
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+        .task { NotificationRouter.install() }
+    }
+}
+
+/// Con el resumen encendido: lo rehace cuando cambian los datos de los que salen los avisos.
+private struct NoticeDigestWatcher: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
     @CompanyQuery private var appointments: [Appointment]
     @CompanyQuery private var states: [NoticeState]
-    @CompanyQuery private var lines: [JournalLine]
-    @AppStorage(NoticeDigest.enabledKey) private var enabled = false
     @AppStorage(NoticeDigest.timeKey) private var minutes = NoticeDigest.defaultMinutes
     @ReportBasisSetting private var basis
+    /// Sube en cada guardado, para volver a contar las líneas del diario.
+    @State private var saves = 0
 
     private var signature: String {
-        "\(invoices.count)|\(bills.count)|\(appointments.count)|\(states.count)|\(lines.count)|\(enabled)|\(minutes)|\(basis.rawValue)|\(scenePhase == .active)"
+        // Las líneas del diario, contadas (`fetchCount`): antes una `@Query` las leía todas solo para contarlas.
+        let lines = (try? Bookkeeper(context: context).count(JournalLine.self)) ?? 0
+        return "\(invoices.count)|\(bills.count)|\(appointments.count)|\(states.count)|\(lines)|\(minutes)|\(basis.rawValue)|\(scenePhase == .active)"
     }
 
     var body: some View {
+        let _ = saves
         Color.clear
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-            .task { NotificationRouter.install() }
+            .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { _ in saves += 1 }
             .task(id: signature) {
                 guard scenePhase == .active else { return }
                 // Varios cambios seguidos (una importación) rehacen una sola vez.

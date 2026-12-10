@@ -83,37 +83,12 @@ enum BankCSVImport {
     }
 
     /// Lee el CSV. Con `skippingUnreadable`, las filas con fecha o importe ilegible se dejan fuera y se dicen sus
-    /// números (canvas `EstadoError`: «Importar 186 y omitir 3»); sin él, la primera ilegible es un error.
+    /// números (canvas `EstadoError`: «Importar 186 y omitir 3»); sin él, la primera ilegible es un error. Una sola
+    /// pasada (`CSVBankSource.parse(skippingUnreadable:)`): antes se volvía a escribir y a leer el archivo por cada fila
+    /// mala.
     static func parse(_ text: String, settings: CSVImportSettings, skippingUnreadable: Bool,
                       calendar: Calendar = .current) throws -> (lines: [BankStatementLine], skipped: [Int]) {
-        guard skippingUnreadable else {
-            return (try CSVBankSource(text: text, settings: settings, calendar: calendar).parse(), [])
-        }
-        var current = rows(text, delimiter: settings.delimiter)
-        var original = current.indices.map { $0 + 1 }
-        var skipped: [Int] = []
-        while true {
-            let rebuilt = serialize(current, delimiter: settings.delimiter)
-            do {
-                return (try CSVBankSource(text: rebuilt, settings: settings, calendar: calendar).parse(), skipped.sorted())
-            } catch BankStatementError.unreadableRow(let row) where current.indices.contains(row - 1) {
-                skipped.append(original[row - 1])
-                current.remove(at: row - 1)
-                original.remove(at: row - 1)
-            }
-        }
-    }
-
-    /// Filas de vuelta a CSV (comillas donde hacen falta), para leerlas otra vez sin las que se saltan.
-    static func serialize(_ rows: [[String]], delimiter: Character) -> String {
-        rows.map { row in
-            row.map { field in
-                guard field.contains(delimiter) || field.contains("\"") || field.contains("\n") || field.contains("\r") else { return field }
-                return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-            }
-            .joined(separator: String(delimiter))
-        }
-        .joined(separator: "\n")
+        try CSVBankSource(text: text, settings: settings, calendar: calendar).parse(skippingUnreadable: skippingUnreadable)
     }
 
     /// «mes/día/año · 11/04/2026».
@@ -180,6 +155,13 @@ struct BankImportView: View {
     @State private var outcome: BankImportOutcome?
     @State private var errorMessage: String?
     @State private var isImporting = false
+    /// Lo que se importaría con lo elegido: movimientos, filas omitidas o el error. Se lee una vez por cambio de archivo,
+    /// columnas, formato u «Omitir» (`readPreview`): antes era una propiedad calculada y cada dibujo leía el archivo
+    /// unas 13 veces.
+    @State private var parsed: Result<(lines: [BankStatementLine], skipped: [Int], ofx: OFXStatement?), Error>?
+    /// Los del archivo que ya están en la cuenta elegida (o repetidos en el archivo): se omitirían (QA Hudson, H12). Se
+    /// cuenta una vez por lectura o al cambiar de cuenta (antes, entre 4 y 8 veces por dibujo).
+    @State private var repeatedCount = 0
 
     private var bankAccounts: [Account] {
         accounts.filter { ($0.subtype == .bank || $0.subtype == .creditCard) && !$0.isArchived && $0.isPostable }
@@ -215,6 +197,8 @@ struct BankImportView: View {
             case .failure(let error): errorMessage = error.localizedDescription
             }
         }
+        .onChange(of: PreviewInput(file: file, settings: settings, skipUnreadable: skipUnreadable), initial: true) { readPreview() }
+        .onChange(of: accountID) { countRepeated() }
         .onAppear {
             if file == nil, let initialFile { use(initialFile) }
             #if DEBUG
@@ -376,19 +360,33 @@ struct BankImportView: View {
 
     // MARK: Vista previa
 
-    /// Lo que se importaría con lo elegido: movimientos, filas omitidas o el error.
-    private var parsed: Result<(lines: [BankStatementLine], skipped: [Int], ofx: OFXStatement?), Error>? {
-        guard let file else { return nil }
-        return Result {
-            switch file.kind {
-            case .ofx:
-                let statement = try OFXBankSource(text: file.text).parse()
-                return (statement.lines, [], statement)
-            case .csv:
-                let result = try BankCSVImport.parse(file.text, settings: settings, skippingUnreadable: skipUnreadable)
-                return (result.lines, result.skipped, nil)
+    /// Lo que cambia la lectura del archivo (`parsed`).
+    private struct PreviewInput: Equatable {
+        var file: BankImportFile?
+        var settings: CSVImportSettings
+        var skipUnreadable: Bool
+    }
+
+    /// Lee el archivo con lo elegido y vuelve a contar los ya importados.
+    private func readPreview() {
+        parsed = file.map { file in
+            Result {
+                switch file.kind {
+                case .ofx:
+                    let statement = try OFXBankSource(text: file.text).parse()
+                    return (statement.lines, [], statement)
+                case .csv:
+                    let result = try BankCSVImport.parse(file.text, settings: settings, skippingUnreadable: skipUnreadable)
+                    return (result.lines, result.skipped, nil)
+                }
             }
         }
+        countRepeated()
+    }
+
+    private func countRepeated() {
+        guard let account, case .success(let value) = parsed else { repeatedCount = 0; return }
+        repeatedCount = (try? Bookkeeper(context: context).alreadyImportedCount(value.lines, in: account)) ?? 0
     }
 
     private var previewSection: some View {
@@ -436,12 +434,6 @@ struct BankImportView: View {
     private var lineCount: Int {
         if case .success(let value) = parsed { return value.lines.count }
         return 0
-    }
-
-    /// Los del archivo que ya están en la cuenta elegida (o repetidos en el archivo): se omitirían (QA Hudson, H12).
-    private var repeatedCount: Int {
-        guard let account, case .success(let value) = parsed else { return 0 }
-        return (try? Bookkeeper(context: context).alreadyImportedCount(value.lines, in: account)) ?? 0
     }
 
     /// Los que entrarían de verdad.

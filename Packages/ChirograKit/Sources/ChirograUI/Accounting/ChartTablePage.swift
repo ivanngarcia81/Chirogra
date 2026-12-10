@@ -221,21 +221,22 @@ private struct ChartBalances {
         var sums: [UUID: (debit: Int64, credit: Int64)] = [:]
         for line in lines {
             guard let entry = line.entry, entry.status == .posted, let id = line.account?.id else { continue }
-            sums[id, default: (0, 0)].debit += line.debit
-            sums[id, default: (0, 0)].credit += line.credit
+            // Sin desbordar con importes imposibles ya guardados (revisión del 9-dic).
+            let sum = sums[id] ?? (0, 0)
+            sums[id] = (sum.debit.saturatingAdding(line.ledgerDebit), sum.credit.saturatingAdding(line.ledgerCredit))
         }
         for account in accounts {
             let sum = sums[account.id] ?? (0, 0)
             let balance = account.type.naturalBalance(debit: sum.debit, credit: sum.credit)
             own[account.id] = balance
-            totalsByGroup[ChartGroup(account), default: 0] += balance
+            totalsByGroup[ChartGroup(account)] = (totalsByGroup[ChartGroup(account)] ?? 0).saturatingAdding(balance)
         }
         hasSubaccounts = accounts.contains { $0.parent != nil }
     }
 
     /// Saldo de la cuenta con el de sus subcuentas.
     func balance(of account: Account) -> Int64 {
-        (own[account.id] ?? 0) + (account.children ?? []).reduce(0) { $0 + balance(of: $1) }
+        (account.children ?? []).reduce(own[account.id] ?? 0) { $0.saturatingAdding(balance(of: $1)) }
     }
 
     /// Total del grupo (todas sus cuentas; cada movimiento cuenta una sola vez).

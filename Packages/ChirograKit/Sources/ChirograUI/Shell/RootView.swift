@@ -488,6 +488,10 @@ struct AppShell: View {
         // 1.4: el asistente en el iPhone (hoja, con la burbuja sobre la barra de pestañas). En el iPad y el Mac va en
         // la columna de detalle (`detailColumn`), donde el inspector y la burbuja se colocan bien.
         .modifier(AssistantPresentation(compact: true, enabled: isCompactLayout))
+        // Con otra empresa (o una copia restaurada) la conversación del asistente empieza de nuevo (`useBooks`).
+        .onChange(of: "\(companyKey)#\(BooksReplacement.shared.generation)", initial: true) { _, books in
+            AssistantState.shared.useBooks(books)
+        }
         // Cambiar de empresa con un editor sin guardar pregunta antes, como cambiar de pantalla (`CompanyHub.select`).
         .onAppear { companyHub.unsavedChanges = unsavedChanges }
         // Panel de clientes: al arrancar, la ruta de un pendiente y «Todos los clientes» (`ClientsRouter`).
@@ -939,9 +943,10 @@ struct LayoutSizeClass: DynamicProperty {
 struct MoreView: View {
     @ActiveCompanyQuery private var companies: [Company]
     @Query private var allCompanies: [Company]
+    @Environment(\.modelContext) private var modelContext
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
-    @CompanyQuery private var journalLines: [JournalLine]
-    @CompanyQuery private var entries: [JournalEntry]
+    /// Los asientos de este mes, para «N este mes» (antes leía todos los asientos y todas las líneas del diario).
+    @CompanyQuery private var entriesThisMonthList: [JournalEntry]
     @CompanyQuery private var rates: [TaxRate]
     @AppStorage(ChirograStore.syncEnabledKey) private var iCloudSyncEnabled = true
     @AppStorage("appLockEnabled") private var appLockEnabled = false
@@ -970,6 +975,12 @@ struct MoreView: View {
     private var chirograAccountEmail: String {
         let email = chirograAccount.session?.email ?? ""
         return email.isEmpty || email.hasSuffix("privaterelay.appleid.com") ? String(localized: "Correo oculto") : email
+    }
+
+    init() {
+        let month = DateInterval.month(containing: .now)
+        let start = month.start, end = month.end
+        _entriesThisMonthList = CompanyQuery(filter: #Predicate<JournalEntry> { $0.date >= start && $0.date <= end })
     }
 
     var body: some View {
@@ -1175,16 +1186,17 @@ struct MoreView: View {
 
     private var entriesThisMonth: Int {
         let month = DateInterval.month(containing: .now)
-        return entries.filter { month.contains($0.date) }.count
+        return entriesThisMonthList.filter { month.contains($0.date) }.count
     }
 
     private var closeSubtitle: String {
         companies.first?.lockDate.map { String(localized: "Cerrado hasta \($0.dayMonth)") } ?? String(localized: "Sin cerrar")
     }
 
+    /// Solo las líneas de las cuentas de sales tax, por su relación (antes armaba el libro mayor con todo el diario).
     private var taxOwed: Int64 {
-        let ledger = Ledger(accounts: accounts, lines: journalLines)
-        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(0) { $0 + ledger.balance(of: $1) }
+        let books = Bookkeeper(context: modelContext)
+        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(Int64(0)) { $0.saturatingAdding(books.postedBalance(of: $1)) }
     }
 
     private var taxSubtitle: String {

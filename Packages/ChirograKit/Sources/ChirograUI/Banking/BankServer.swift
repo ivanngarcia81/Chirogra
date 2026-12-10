@@ -31,6 +31,14 @@ enum BankServerError: Error, Equatable {
     case reviewCode
     /// Revisión de Apple: el código es para una cuenta sin bancos de verdad conectados.
     case reviewHasBanks
+    /// Pidió muchos extractos a este banco en el último mes (revisión 3: tope por banco, 429).
+    case statementsLimit
+    /// Pidió muchos extractos en el último mes, entre todos sus bancos (Plaid cobra cada uno; 429).
+    case monthlyLimit
+    /// Durante la prueba gratis, el tope de bancos conectados (403) o de extractos (429) de la prueba.
+    case trialLimit
+    /// Conectó demasiados bancos nuevos en 30 días (Plaid cobra cada uno el mes en que se conecta).
+    case connectionsLimit
     case server
 }
 
@@ -150,20 +158,38 @@ enum BankServer {
         case cancelled
         /// Volvió a entrar al banco (modo actualizar).
         case reconnected
+        /// Plaid terminó con un banco y el servidor aún no lo canjeó (`canjear: false`): la app mira si ya está
+        /// conectado y, si no, lo conecta con `connect(linkToken:publicToken:)`, como el iPhone.
+        case linked(PlaidLinkSuccess)
+        /// El servidor de antes de `canjear` lo canjea al terminar y contesta con la conexión entera.
         case connected(PlaidConnectResult)
     }
 
-    /// Mac: cómo va la ventana de Plaid del navegador.
+    /// Mac: cómo va la ventana de Plaid del navegador. Con `canjear: false`, el servidor no canjea el `public_token`:
+    /// así un banco que ya está conectado se reconoce antes de crear otra conexión (y de que Plaid la cobre).
     static func browserState(linkToken: String) async throws -> BrowserState {
-        // Al volver a entrar, `conexion` es solo el id; al conectar, la conexión entera (`PlaidConnectResult`).
+        let data = try await raw("terminar-navegador", ["link_token": linkToken, "canjear": false], purchase: true)
+        return try browserState(from: data)
+    }
+
+    /// Lee la respuesta de `terminar-navegador`. Al volver a entrar, `conexion` es solo el id; con un banco nuevo, el
+    /// `public_token` con el banco y los últimos dígitos de las cuentas o, si el servidor ya lo canjeó (el de antes), la
+    /// conexión entera (`PlaidConnectResult`).
+    static func browserState(from data: Data) throws -> BrowserState {
         struct Reply: Decodable {
             let listo: Bool
             let cancelada: Bool?
+            let public_token: String?
+            let institucion: String?
+            let mascaras: [String?]?
         }
-        let data = try await raw("terminar-navegador", ["link_token": linkToken], purchase: true)
         let reply = try decoder.decode(Reply.self, from: data)
         if !reply.listo { return .waiting }
         if reply.cancelada == true { return .cancelled }
+        if let token = reply.public_token, !token.isEmpty {
+            return .linked(PlaidLinkSuccess(publicToken: token, institution: reply.institucion ?? "",
+                                            masks: (reply.mascaras ?? []).compactMap { $0 }))
+        }
         if let result = try? decoder.decode(PlaidConnectResult.self, from: data), !result.connection.id.isEmpty {
             return .connected(result)
         }
@@ -293,24 +319,33 @@ enum BankServer {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 200 { return data }
+        let error = failure(from: data)
+        if error == .notSignedIn { ChirograAccount.shared.forget() }
+        throw error
+    }
+
+    /// El fallo que contesta el servidor (`{ error, plaid? }`), como error de la app.
+    static func failure(from data: Data) -> BankServerError {
         struct Failure: Decodable { let error: String?; let plaid: String? }
         let failure = try? decoder.decode(Failure.self, from: data)
         switch failure?.error {
-        case "sin_sesion":
-            ChirograAccount.shared.forget()
-            throw BankServerError.notSignedIn
-        case "sin_plan": throw BankServerError.noPlan
-        case "tope": throw BankServerError.limit
-        case "ocupada": throw BankServerError.busy
-        case "pide_login": throw BankServerError.needsLogin
-        case "turno_vencido": throw BankServerError.turnExpired
-        case "no_existe": throw BankServerError.notFound
-        case "banco_apagado": throw BankServerError.disabled
-        case "plaid": throw BankServerError.plaid(failure?.plaid ?? "")
-        case "plaid_sin_conexion": throw BankServerError.plaid("")
-        case "codigo": throw BankServerError.reviewCode
-        case "con_bancos": throw BankServerError.reviewHasBanks
-        default: throw BankServerError.server
+        case "sin_sesion": return .notSignedIn
+        case "sin_plan": return .noPlan
+        case "tope": return .limit
+        case "ocupada": return .busy
+        case "pide_login": return .needsLogin
+        case "turno_vencido": return .turnExpired
+        case "no_existe": return .notFound
+        case "banco_apagado": return .disabled
+        case "plaid": return .plaid(failure?.plaid ?? "")
+        case "plaid_sin_conexion": return .plaid("")
+        case "codigo": return .reviewCode
+        case "con_bancos": return .reviewHasBanks
+        case "limite_extractos": return .statementsLimit
+        case "limite_mensual": return .monthlyLimit
+        case "limite_prueba": return .trialLimit
+        case "limite_conexiones": return .connectionsLimit
+        default: return .server
         }
     }
 }

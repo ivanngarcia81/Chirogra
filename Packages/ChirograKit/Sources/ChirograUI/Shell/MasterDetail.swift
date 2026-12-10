@@ -931,7 +931,7 @@ private struct BankingMasterList: View {
             ForEach(shown) { account in
                 // El icono de color de la cuenta a la izquierda, como en Conciliación (repaso del 21-nov). Con banco
                 // conectado, su logo y «● Al día · hace 5 min» (1.5).
-                let connection = feeds.first { $0.accountID == account.id }
+                let connection = BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections)
                     .flatMap { feed in connections.first { $0.id == feed.connectionID } }
                 HStack(spacing: 12) {
                     if let connection {

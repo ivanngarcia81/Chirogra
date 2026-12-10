@@ -10,11 +10,12 @@
 //   conexiones                                     → { conexiones }
 //   enlace       { idioma, empresa?, conexion?, navegador?, compra } → { link_token, url, expira }
 //   conectar     { link_token, public_token, compra }                → { conexion, logo, color, cuentas }
-//   terminar-navegador { link_token, compra }      → { listo, cancelada?, conexion?, logo?, color?, cuentas? }
+//   terminar-navegador { link_token, compra, canjear? } → { listo, cancelada?, conexion?, logo?, color?, cuentas? }
+//                con `canjear: false`, banco nuevo → { listo, public_token, institucion, institucion_id, mascaras }
 //   conectar-prueba { empresa?, usuario_prueba? }  → como `conectar` (solo pruebas, sandbox)
 //   sincronizar  { conexion, compra }              → { turno, altas, cambios, bajas, cuentas, historial }
 //   confirmar    { conexion, turno }               → { sincronizada }
-//   saldo        { conexion, compra }              → { cuentas }
+//   saldo        (apagado: 410 `no_disponible`)
 //   extracto     { conexion, cuenta, fecha, pedir?, compra } → { estado, pdf?, id?, mes?, anio?, publicado? }
 //   desconectar  { conexion }                      → { ok }
 //   borrar-cuenta { apple_codigo? }                → { ok, apple }   (`apple`: si se revocó Iniciar sesión con Apple)
@@ -31,6 +32,16 @@
 // `desconectadas` (las que se desconectaron por pasar 30 días sin plan, con su fecha).
 // Sin sesión: `/banco/webhook` (los avisos de Plaid, firmados) y `/banco/barrido` (pg_cron, cada día, con su secreto).
 // Errores: { error: <código> } con el estado HTTP del caso; los de Plaid, { error: "plaid", plaid, solicitud }.
+// `terminar-navegador` con `canjear: false` (el Mac nuevo) no conecta el banco nuevo: devuelve su `public_token`, el
+// banco y los últimos dígitos de las cuentas elegidas para que la app mire antes si ya lo tiene (como el iPhone), y la
+// app llama después a `conectar` con el mismo `link_token`. Sin `canjear`, lo conecta ella misma. Un servidor anterior
+// a `canjear` lo ignora y contesta como sin él: la app mira primero si llegó `public_token`.
+// Topes de lo que Plaid cobra (solo Producción; «al mes» es hoy y los 30 días anteriores): `limite_extractos` (429,
+// pedidos de extractos de un banco al mes), `limite_mensual` (429, pedidos de extractos de la persona al mes),
+// `limite_conexiones` (429, bancos nuevos al mes) y, en la prueba gratis del plan, `limite_prueba` (403 al conectar
+// otro banco, 429 al pedir extractos). El tope de bancos conectados del plan pagado es `tope` (403). `saldo` está
+// apagado (410 `no_disponible`). Una compra de prueba (TestFlight) usa los bancos de prueba: `segunLaCompra` y
+// `topesDelPlan`.
 
 import postgres from "npm:postgres@3.4.9";
 import {
@@ -48,6 +59,7 @@ import {
   quitarItem,
 } from "./plaid.ts";
 import { iguales, type Quien, planDe, quienLlama, USUARIO_DE_PRUEBA } from "./quien.ts";
+import { planDelBanco } from "../_shared/apple.ts";
 import { avisar, avisoPideEntrar } from "./avisos.ts";
 import { comprobarLlave, revocarApple } from "./apple-id.ts";
 import { estadoDeLaSuscripcion, tiendaEncendida } from "./tienda.ts";
@@ -74,6 +86,29 @@ const EXTRACTO_DIAS_DESPUES = 21;
 /// Lo que se espera a Plaid mientras saca un extracto (sin volver a pedirlo) antes de darlo por terminado.
 const EXTRACTO_ESPERA_MIN = 10;
 const DIA_MS = 86_400_000;
+/// Topes de lo que Plaid cobra, solo en Producción (revisiones del 9-dic), para que lo que cobra Plaid quede por debajo
+/// de lo que paga el plan. Dan para el uso normal: un pedido de extractos por banco y mes, al conciliar.
+/// - Cuentan al mes: hoy y los 30 días anteriores (`DIAS_DE_LOS_TOPES`). Plaid cobra los bancos por mes natural, y un
+///   mes natural (31 días como mucho) cabe entero en esa ventana: ningún mes natural tiene más de un tope.
+/// - Cada tope es del plan que se paga: cuenta a la vez por la cuenta de Chirogra y por la compra
+///   (`originalTransactionId`, la misma en la prueba gratis y al pagar), y para en cuanto una de las dos llega. Lo
+///   contado por la compra no se borra con la cuenta: caduca con el barrido, como el uso del asistente.
+/// - Pedir extractos (`/statements/refresh`): Plaid cobra $0.50 por cada extracto que encuentra, de todas las cuentas
+///   del banco. Por banco, 2 pedidos al mes; por persona, al mes, tantos pedidos como bancos admite el plan (10 con
+///   «Chirogra + Bank», 25 con el de contadores), contando los de bancos que ya desconectó.
+/// - Bancos conectados a la vez: los del plan, sumando los de todas las cuentas de Chirogra con la misma compra.
+/// - Bancos nuevos al mes: el tope del plan y la mitad más (15 y 38), para cambiar alguno. Cada banco nuevo se cobra el
+///   mes en que se conecta, aunque se desconecte enseguida.
+/// - En la prueba gratis del plan aún no hay ingreso: 2 bancos conectados, 2 pedidos de extractos al mes y 3 bancos
+///   nuevos al mes.
+/// Lo rechazado no cuenta, y lo contado se devuelve si al final no se hace (`devolver`). Los bancos que ya están
+/// conectados no se tocan si el plan baja.
+const DIAS_DE_LOS_TOPES = 31;
+const EXTRACTOS_POR_BANCO_AL_MES = 2;
+const bancosNuevosAlMes = (tope: number) => tope + Math.ceil(tope / 2);
+const BANCOS_EN_LA_PRUEBA = 2;
+const EXTRACTOS_EN_LA_PRUEBA = 2;
+const BANCOS_NUEVOS_EN_LA_PRUEBA = 3;
 
 const HISTORIAL = ["trayendo", "inicial", "completo"] as const;
 type Historial = (typeof HISTORIAL)[number];
@@ -123,10 +158,39 @@ const conexionParaLaApp = (c: Fila) => ({
   cuentas_nuevas: !!c.cuentas_nuevas,
 });
 
-/// Cuántos bancos puede tener conectados quien llama (lanza `sin_plan` sin un plan con banco). Apunta el plan visto:
-/// el barrido de cada día sabe así desde cuándo no lo tiene.
-async function topeDelPlan(quien: Quien, compra: unknown): Promise<number> {
+/// La compra del plan con banco (`banco.planes`): `originalTransactionId` y su tienda.
+type Compra = { original: string; tienda: string };
+
+/// Hasta dónde llega quien llama en lo que Plaid cobra (`topesDelPlan`).
+type Topes = {
+  /// Bancos conectados a la vez.
+  bancos: number;
+  /// Bancos nuevos al mes.
+  nuevos: number;
+  /// Pedidos de extractos de la persona al mes.
+  extractos: number;
+  /// La prueba gratis del plan: al llegar al tope de bancos o al de extractos, el error es `limite_prueba`.
+  prueba: boolean;
+  /// A quién se cuenta lo de la persona en `banco.uso`: su cuenta y, con un plan, su compra.
+  claves: string[];
+  /// La compra del plan (`null` en las pruebas, sin compra).
+  compra: Compra | null;
+};
+
+/// Las claves de `banco.uso`: la cuenta de Chirogra y la compra del plan.
+const claveDeLaCuenta = (quien: Quien) => `usuario:${quien.usuario}`;
+const claveDeLaCompra = (compra: Compra) => `compra:${compra.tienda}:${compra.original}`;
+
+/// Los topes de quien llama (lanza `sin_plan` sin un plan con banco). Apunta el plan visto: el barrido de cada día sabe
+/// así desde cuándo no lo tiene, y `contarConexiones` qué cuentas comparten la compra.
+async function topesDelPlan(quien: Quien, compra: unknown): Promise<Topes> {
   const { tope, plan } = await planDe(quien, compra);
+  // Los bancos de verdad son para las compras de la App Store (revisión del 9-dic): una compra de prueba (TestFlight)
+  // solo vale aquí para las cuentas de la lista. Sin esto, quien ya tenía un banco de verdad (y pidió el reembolso, por
+  // ejemplo) seguía usándolos con la compra gratis de TestFlight.
+  if (plan?.tienda === "sandbox" && quien.ambiente === "production" && !(await enLaLista(quien))) {
+    throw new Fallo("sin_plan", "una compra de prueba no vale para los bancos de verdad", 402);
+  }
   if (plan) {
     const vence = new Date(plan.vence);
     await sql`
@@ -137,7 +201,14 @@ async function topeDelPlan(quien: Quien, compra: unknown): Promise<number> {
             vence = greatest(p.vence, excluded.vence), tienda = excluded.tienda, visto = now()
         where p.vence < excluded.vence or p.producto <> excluded.producto`;
   }
-  return tope;
+  const deLaCompra: Compra | null = plan ? { original: plan.original, tienda: plan.tienda } : null;
+  const claves = [claveDeLaCuenta(quien), ...(deLaCompra ? [claveDeLaCompra(deLaCompra)] : [])];
+  // La prueba gratis solo cambia los topes en Producción de Plaid: el sandbox no se cobra.
+  if (plan?.prueba && quien.ambiente === "production") {
+    return { bancos: Math.min(tope, BANCOS_EN_LA_PRUEBA), nuevos: BANCOS_NUEVOS_EN_LA_PRUEBA,
+      extractos: EXTRACTOS_EN_LA_PRUEBA, prueba: true, claves, compra: deLaCompra };
+  }
+  return { bancos: tope, nuevos: bancosNuevosAlMes(tope), extractos: tope, prueba: false, claves, compra: deLaCompra };
 }
 
 async function conexionDe(quien: Quien, id: unknown): Promise<Fila> {
@@ -157,16 +228,86 @@ async function llaveDe(c: Fila): Promise<string> {
   return s.decrypted_secret as string;
 }
 
-async function contarConexiones(quien: Quien): Promise<number> {
-  const [{ n }] = await sql`
-    select count(*)::int as n from banco.conexiones
-     where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'`;
+/// Los bancos conectados de esta persona y, con `compra`, también los de las otras cuentas de Chirogra con la misma
+/// compra (`banco.planes`): el tope de bancos conectados es del plan.
+async function contarConexiones(quien: Quien, compra: Compra | null = null): Promise<number> {
+  const [{ n }] = compra
+    ? await sql`
+      select count(*)::int as n from banco.conexiones
+       where ambiente = ${quien.ambiente} and estado <> 'desconectada'
+         and (usuario = ${quien.usuario} or usuario in (
+           select usuario from banco.planes
+            where ambiente = ${quien.ambiente} and transaccion_original = ${compra.original}
+              and tienda = ${compra.tienda}))`
+    : await sql`
+      select count(*)::int as n from banco.conexiones
+       where usuario = ${quien.usuario} and ambiente = ${quien.ambiente} and estado <> 'desconectada'`;
   return n;
 }
 
-async function cabeOtra(quien: Quien, compra: unknown) {
-  const tope = await topeDelPlan(quien, compra);
-  if (await contarConexiones(quien) >= tope) throw new Fallo("tope", `ya hay ${tope} bancos conectados`, 403);
+/// Comprueba que cabe otro banco conectado (403: `tope`, o `limite_prueba` en la prueba gratis) y devuelve los topes.
+async function cabeOtra(quien: Quien, compra: unknown): Promise<Topes> {
+  const topes = await topesDelPlan(quien, compra);
+  if (await contarConexiones(quien, topes.compra) >= topes.bancos) {
+    throw new Fallo(topes.prueba ? "limite_prueba" : "tope", `ya hay ${topes.bancos} bancos conectados`, 403);
+  }
+  return topes;
+}
+
+/// Lo que contó `gastar` (`null` si no contó nada), para devolverlo si al final no se hace.
+type Gasto = { claves: string[]; accion: string; dia: string } | null;
+
+/// Comprueba, sin contar, que aún cabe otra acción que Plaid cobra en el tope del mes de cada clave (`banco.uso`); si
+/// no, el error `codigo` (429). Va antes de `gastar` (y antes de abrir la ventana de Plaid, para avisar a tiempo). Solo
+/// en Producción: el sandbox no se cobra.
+async function comprobar(quien: Quien, claves: string[], accion: string, tope: number, codigo: string) {
+  if (quien.prueba || quien.ambiente !== "production") return;
+  for (const clave of claves) {
+    if (await usado(clave, accion) >= tope) throw new Fallo(codigo, `llegó al tope de ${accion}`, 429);
+  }
+}
+
+/// Cuenta una acción que Plaid cobra en cada clave. Si con ella alguna pasa del tope (otra petición contó a la vez), la
+/// devuelve en todas y para con el error `codigo` (429): lo rechazado no cuenta, para que insistir no alargue la
+/// espera. Solo en Producción.
+async function gastar(quien: Quien, claves: string[], accion: string, tope: number, codigo: string): Promise<Gasto> {
+  if (quien.prueba || quien.ambiente !== "production") return null;
+  const [{ dia }] = await sql`select current_date::text as dia`;
+  const gasto = { claves: [] as string[], accion, dia: String(dia) };
+  try {
+    for (const clave of claves) {
+      await sql`
+        insert into banco.uso (clave, accion, dia, n) values (${clave}, ${accion}, ${gasto.dia}::date, 1)
+        on conflict (clave, accion, dia) do update set n = banco.uso.n + 1`;
+      gasto.claves.push(clave);
+    }
+    for (const clave of claves) {
+      if (await usado(clave, accion) > tope) throw new Fallo(codigo, `pasó del tope de ${accion}`, 429);
+    }
+  } catch (e) {
+    await devolver(gasto);
+    if (e instanceof Fallo) console.log("tope de uso", accion.split(":")[0]);
+    throw e;
+  }
+  return gasto;
+}
+
+/// Descuenta lo que contó `gastar` cuando la acción al final no se hizo (la paró otro tope o falló Plaid).
+async function devolver(gasto: Gasto) {
+  if (!gasto) return;
+  for (const clave of gasto.claves) {
+    await sql`
+      update banco.uso set n = greatest(n - 1, 0)
+       where clave = ${clave} and accion = ${gasto.accion} and dia = ${gasto.dia}::date`;
+  }
+}
+
+/// Lo contado de una acción en el mes (hoy y los 30 días anteriores).
+async function usado(clave: string, accion: string): Promise<number> {
+  const [{ n }] = await sql`
+    select coalesce(sum(n), 0)::int as n from banco.uso
+     where clave = ${clave} and accion = ${accion} and dia > current_date - ${DIAS_DE_LOS_TOPES}::int`;
+  return n;
 }
 
 // ===========================================================================
@@ -183,8 +324,9 @@ async function enlace(quien: Quien, cuerpo: Cuerpo) {
   let reparar: string | null = null;
   if (cuerpo.conexion) {
     // Modo actualizar («volver a entrar al banco»): la llave, sin productos ni `account_filters` (Plaid los rechaza).
-    // Con `cuentas`, para elegir otras cuentas del banco (las nuevas o las que no se compartieron al conectar).
-    await topeDelPlan(quien, cuerpo.compra);
+    // Con `cuentas`, para elegir otras cuentas del banco (las nuevas o las que no se compartieron al conectar). No es
+    // un banco nuevo: solo pide el plan con banco (también en la prueba gratis y con más bancos que el plan de ahora).
+    await topesDelPlan(quien, cuerpo.compra);
     const c = await conexionDe(quien, cuerpo.conexion);
     peticion.access_token = await llaveDe(c);
     if (cuerpo.cuentas === true) peticion.update = { account_selection_enabled: true };
@@ -196,7 +338,9 @@ async function enlace(quien: Quien, cuerpo: Cuerpo) {
     reparar = c.id;
   } else {
     peticion.webhook = DIRECCION_WEBHOOK;
-    await cabeOtra(quien, cuerpo.compra);
+    const topes = await cabeOtra(quien, cuerpo.compra);
+    // Que se entere antes de entrar a su banco en Plaid, no después.
+    await comprobar(quien, topes.claves, "conexion", topes.nuevos, "limite_conexiones");
     peticion.products = ["transactions"];
     // Los extractos, si el banco los da (los que no, siguen saliendo en la ventana de Plaid).
     peticion.required_if_supported_products = ["statements"];
@@ -246,10 +390,20 @@ async function tomarEnlace(quien: Quien, linkToken: unknown): Promise<Fila> {
 }
 
 /// Lo común a todas las formas de conectar, desde el `public_token`. Si algo falla después del intercambio, se quita
-/// el Item en Plaid: que no se cobre un banco que Chirogra no tiene.
-async function conectarCon(quien: Quien, publicToken: string, empresa: string | null) {
+/// el Item en Plaid: que no se cobre un banco que Chirogra no tiene. Cuenta el banco nuevo para el tope del mes; si
+/// Plaid no hace el intercambio, no cuenta.
+async function conectarCon(quien: Quien, publicToken: string, empresa: string | null, topes: Topes) {
+  const gasto = await gastar(quien, topes.claves, "conexion", topes.nuevos, "limite_conexiones");
   const amb: Ambiente = quien.ambiente;
-  const { access_token, item_id } = await plaid(amb, "/item/public_token/exchange", { public_token: publicToken });
+  // deno-lint-ignore no-explicit-any
+  let canje: any;
+  try {
+    canje = await plaid(amb, "/item/public_token/exchange", { public_token: publicToken });
+  } catch (e) {
+    await devolver(gasto);
+    throw e;
+  }
+  const { access_token, item_id } = canje;
   let llave: string | null = null;
   let id: string | null = null;
   try {
@@ -275,17 +429,55 @@ async function conectarCon(quien: Quien, publicToken: string, empresa: string | 
   }
 }
 
-/// iPhone y iPad: LinkKit devolvió el `public_token` de la ventana que abrió esta persona.
+/// iPhone y iPad (LinkKit) y el Mac (`terminar-navegador` con `canjear: false`): el `public_token` de la ventana que
+/// abrió esta persona.
 async function conectar(quien: Quien, cuerpo: Cuerpo) {
   const publicToken = texto(cuerpo.public_token, 200);
   if (!publicToken) throw new Fallo("peticion", "falta public_token");
-  await cabeOtra(quien, cuerpo.compra);
+  const topes = await cabeOtra(quien, cuerpo.compra);
   const e = await tomarEnlace(quien, cuerpo.link_token);
   if (e.conexion) throw new Fallo("peticion", "esa ventana era para volver a entrar al banco");
-  return json(await conectarCon(quien, publicToken, e.empresa));
+  return json(await conectarCon(quien, publicToken, e.empresa, topes));
 }
 
-/// El Mac pregunta cada pocos segundos cómo va la ventana de Plaid que abrió en el navegador.
+/// Lo que devolvió la ventana de Plaid al terminar bien: el `public_token`, el banco y los últimos dígitos de las
+/// cuentas elegidas. Plaid lo da en `link_sessions[].results.item_add_results[]` (y, en las integraciones de antes, en
+/// `on_success` con su `metadata`); se lee con cuidado: cualquier parte puede faltar.
+type BancoElegido = {
+  public_token: string;
+  institucion: string | null;
+  institucion_id: string | null;
+  mascaras: string[];
+};
+
+function bancoElegido(sesiones: unknown[]): BancoElegido | null {
+  const objeto = (v: unknown): Record<string, unknown> =>
+    v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
+  const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  for (const s of sesiones.map(objeto)) {
+    const exito = objeto(s.on_success);
+    const meta = objeto(exito.metadata);
+    for (const x of [...lista(objeto(s.results).item_add_results).map(objeto), exito]) {
+      const publico = texto(x.public_token, 200);
+      if (!publico) continue;
+      // Lo que no traiga `item_add_results` se toma de `on_success.metadata` de la misma sesión (si es el mismo banco).
+      const deMeta = x === exito || !exito.public_token || exito.public_token === publico;
+      const banco = objeto(x === exito ? meta.institution : x.institution ?? (deMeta ? meta.institution : null));
+      const cuentas = lista(x === exito ? meta.accounts : x.accounts ?? (deMeta ? meta.accounts : null));
+      return {
+        public_token: publico,
+        institucion: texto(banco.name, 200) || null,
+        institucion_id: texto(banco.institution_id, 100) || null,
+        mascaras: cuentas.map((a) => texto(objeto(a).mask, 10)).filter((m) => m.length > 0),
+      };
+    }
+  }
+  return null;
+}
+
+/// El Mac pregunta cada pocos segundos cómo va la ventana de Plaid que abrió en el navegador. Con `canjear: false`, si
+/// era para un banco nuevo y terminó bien, contesta el `public_token`, el banco y las máscaras sin conectarlo ni tomar
+/// la ventana: la app mira si ese banco ya estaba conectado (como el iPhone) y, si no, llama a `conectar`.
 async function terminarNavegador(quien: Quien, cuerpo: Cuerpo) {
   const token = texto(cuerpo.link_token, 200);
   const [e] = await sql`
@@ -294,29 +486,36 @@ async function terminarNavegador(quien: Quien, cuerpo: Cuerpo) {
 
   const r = await plaid(quien.ambiente, "/link/token/get", { link_token: token });
   // deno-lint-ignore no-explicit-any
-  const sesiones = (r.link_sessions ?? []) as any[];
-  const terminada = sesiones.some((s) => s.finished_at);
-  const bien = sesiones.some((s) => s.on_success);
-  const publicToken = sesiones
-    .flatMap((s) => [...(s.results?.item_add_results ?? []).map((x: { public_token?: string }) => x.public_token),
-      s.on_success?.public_token])
-    .find((x) => typeof x === "string" && x);
+  const sesiones = (Array.isArray(r.link_sessions) ? r.link_sessions : []) as any[];
+  const terminada = sesiones.some((s) => s?.finished_at);
+  const bien = sesiones.some((s) => s?.on_success);
+  const elegido = bancoElegido(sesiones);
+  const publicToken = elegido?.public_token;
 
   if (!terminada && !publicToken) return json({ listo: false });
+  if (cuerpo.canjear === false && !e.conexion && elegido) {
+    return json({
+      listo: true,
+      public_token: elegido.public_token,
+      institucion: elegido.institucion,
+      institucion_id: elegido.institucion_id,
+      mascaras: elegido.mascaras,
+    });
+  }
   await tomarEnlace(quien, token);
   if (e.conexion) {
     // Volver a entrar: no hay nada que intercambiar; la app sincroniza al terminar.
     return json({ listo: true, cancelada: !bien, conexion: e.conexion });
   }
   if (!publicToken) return json({ listo: true, cancelada: true });
-  await cabeOtra(quien, cuerpo.compra);
-  return json({ listo: true, ...(await conectarCon(quien, publicToken, e.empresa)) });
+  const topes = await cabeOtra(quien, cuerpo.compra);
+  return json({ listo: true, ...(await conectarCon(quien, publicToken, e.empresa, topes)) });
 }
 
 /// Solo pruebas (sandbox): conecta un banco falso sin abrir la ventana de Plaid.
 async function conectarPrueba(quien: Quien, cuerpo: Cuerpo) {
   if (!quien.prueba || quien.ambiente !== "sandbox") throw new Fallo("solo_pruebas", "solo en las pruebas", 403);
-  await cabeOtra(quien, null);
+  const topes = await cabeOtra(quien, null);
   // Con `extractos: false`, como un banco conectado antes de los extractos (para probar «Dar permiso»).
   const conExtractos = cuerpo.extractos !== false;
   const { public_token } = await plaid("sandbox", "/sandbox/public_token/create", {
@@ -330,7 +529,7 @@ async function conectarPrueba(quien: Quien, cuerpo: Cuerpo) {
       webhook: DIRECCION_WEBHOOK,
     },
   });
-  return json(await conectarCon(quien, public_token, uuid(cuerpo.empresa)));
+  return json(await conectarCon(quien, public_token, uuid(cuerpo.empresa), topes));
 }
 
 // ===========================================================================
@@ -400,7 +599,7 @@ async function ponerWebhook(c: Fila, llave: string) {
 }
 
 async function sincronizar(quien: Quien, cuerpo: Cuerpo) {
-  await topeDelPlan(quien, cuerpo.compra);
+  await topesDelPlan(quien, cuerpo.compra);
   const id = uuid(cuerpo.conexion);
   if (!id) throw new Fallo("peticion", "falta la conexión");
 
@@ -462,18 +661,10 @@ async function confirmar(quien: Quien, cuerpo: Cuerpo) {
   return json({ sincronizada: c.sincronizada });
 }
 
-/// El saldo al momento ($0.10 por llamada en Plaid): solo cuando la persona lo pide al conciliar.
-async function saldo(quien: Quien, cuerpo: Cuerpo) {
-  await topeDelPlan(quien, cuerpo.compra);
-  const c = await conexionDe(quien, cuerpo.conexion);
-  try {
-    const { accounts } = await plaid(quien.ambiente, "/accounts/balance/get", { access_token: await llaveDe(c) });
-    // deno-lint-ignore no-explicit-any
-    return json({ cuentas: (accounts ?? []).filter((a: any) => cuentaPermitida(a.type, a.subtype)).map(cuentaParaLaApp) });
-  } catch (e) {
-    await anotarError(c.id, e);
-    throw e;
-  }
+/// El saldo al momento ($0.10 por llamada en Plaid). Apagado (revisión del 9-dic): `/accounts/balance/get` se cobra en cada llamada y la app no lo usa (el saldo llega con
+/// cada sincronización). Contesta 410 `no_disponible`.
+function saldo(): Response {
+  throw new Fallo("no_disponible", "la app no pide saldos", 410);
 }
 
 /// El extracto en PDF de una cuenta (canvas 1.5, página 3, «Extractos»): el que el banco publicó cerca de `fecha`, el
@@ -487,7 +678,7 @@ async function saldo(quien: Quien, cuerpo: Cuerpo) {
 ///   `sin_permiso` el banco los da, pero se conectó antes de los extractos: dar permiso en la ventana de Plaid;
 ///   `no_da`       el banco no entrega extractos.
 async function extracto(quien: Quien, cuerpo: Cuerpo) {
-  await topeDelPlan(quien, cuerpo.compra);
+  const topes = await topesDelPlan(quien, cuerpo.compra);
   const c = await conexionDe(quien, cuerpo.conexion);
   const cuenta = texto(cuerpo.cuenta, 200);
   const fecha = texto(cuerpo.fecha, 10);
@@ -525,7 +716,21 @@ async function extracto(quien: Quien, cuerpo: Cuerpo) {
     if (esperando) return json({ estado: "pidiendo" });
     if (cuerpo.pedir !== true) return json({ estado: cubre && c.extractos_resultado === "FAILURE" ? "fallo" : "no_esta" });
 
-    await plaid(amb, "/statements/refresh", { access_token: llave, start_date: desde, end_date: hasta });
+    // Los dos topes (por banco y por persona) se comprueban antes de contar ninguno; si el segundo para o Plaid no
+    // hace el pedido, se devuelve lo contado. El del banco va por la cuenta; el de la persona, por la cuenta y la compra.
+    const porBanco = `extracto:${c.id}`, deLaCuenta = [claveDeLaCuenta(quien)];
+    const codigoPersona = topes.prueba ? "limite_prueba" : "limite_mensual";
+    await comprobar(quien, deLaCuenta, porBanco, EXTRACTOS_POR_BANCO_AL_MES, "limite_extractos");
+    await comprobar(quien, topes.claves, "extracto", topes.extractos, codigoPersona);
+    const gastos: Gasto[] = [];
+    try {
+      gastos.push(await gastar(quien, deLaCuenta, porBanco, EXTRACTOS_POR_BANCO_AL_MES, "limite_extractos"));
+      gastos.push(await gastar(quien, topes.claves, "extracto", topes.extractos, codigoPersona));
+      await plaid(amb, "/statements/refresh", { access_token: llave, start_date: desde, end_date: hasta });
+    } catch (e) {
+      for (const g of gastos) await devolver(g);
+      throw e;
+    }
     await sql`
       update banco.conexiones
          set extractos_pedido = now(), extractos_desde = ${desde}, extractos_hasta = ${hasta}, extractos_resultado = null
@@ -564,7 +769,7 @@ async function buscarExtracto(amb: Ambiente, llave: string, cuenta: string, fech
 /// cuentas nuevas o al poner «Traer desde» más atrás. La app salta lo que ya tiene. Suelta el turno: si otro aparato
 /// estaba sincronizando, su confirmación ya no mueve el cursor. Con `cuentas_vistas`, se quita el aviso de cuentas nuevas.
 async function reiniciar(quien: Quien, cuerpo: Cuerpo) {
-  await topeDelPlan(quien, cuerpo.compra);
+  await topesDelPlan(quien, cuerpo.compra);
   const c = await conexionDe(quien, cuerpo.conexion);
   await sql`
     update banco.conexiones
@@ -646,7 +851,7 @@ async function conexiones(quien: Quien) {
 }
 
 // ===========================================================================
-// El barrido de cada día (pg_cron): recordatorios y los 30 días sin plan
+// El barrido de cada día (pg_cron): recordatorios, los 30 días sin plan y lo viejo
 // ===========================================================================
 
 async function secretoDelBarrido(): Promise<string> {
@@ -655,7 +860,7 @@ async function secretoDelBarrido(): Promise<string> {
 }
 
 async function barrido() {
-  const hecho = { recordatorios: 0, desconectadas: 0, revisadas: 0 };
+  const hecho = { recordatorios: 0, desconectadas: 0, revisadas: 0, asistente: 0 };
 
   // «Pide volver a entrar» sin arreglar: recordatorio a los 3 días y otro a los 7; nunca más.
   const pendientes = await sql`
@@ -709,6 +914,21 @@ async function barrido() {
   await sql`
     delete from banco.conexiones
      where estado = 'desconectada' and desconectada_el < now() - make_interval(days => ${DIAS_DE_RECUERDO})`;
+  // Lo contado para los topes del mes (31 días) se guarda 40 días; las ventanas de Plaid que nadie terminó (o que la
+  // app no llegó a conectar), 2 horas, como en `enlace`.
+  await sql`delete from banco.uso where dia < current_date - 40`;
+  await sql`delete from banco.enlaces where creado < now() - interval '2 hours'`;
+  // El uso del asistente por mes (función `asistente`, la misma base) se guarda 13 meses; la fila `total` del uso libre
+  // se queda (es el límite de esa instalación). No se borra al borrar la cuenta: va por compra o por instalación.
+  try {
+    const viejas = await sql`
+      delete from asistente.uso
+       where periodo ~ '^[0-9]{4}-[0-9]{2}$' and periodo < to_char(now() - interval '13 months', 'YYYY-MM')
+      returning 1`;
+    hecho.asistente = viejas.length;
+  } catch (e) {
+    console.error("barrido asistente", String(e));
+  }
   console.log("barrido", JSON.stringify(hecho));
   return json(hecho);
 }
@@ -724,6 +944,37 @@ async function enRevision(quien: Quien): Promise<Quien> {
   if (quien.prueba || !UUID.test(quien.usuario)) return quien;
   const [r] = await sql`select 1 as si from banco.revisores where usuario = ${quien.usuario}`;
   return r ? { ...quien, ambiente: "sandbox" } : quien;
+}
+
+/// Compras de prueba (revisión del 9-dic): con una compra de la App Store de sandbox (TestFlight, Xcode) la cuenta pasa
+/// a los bancos de prueba de Plaid, como con el código de la revisión, y queda apuntada para las llamadas que no traen
+/// la compra (`conexiones`, `confirmar`…): los bancos de verdad, que Plaid cobra, son para las compras de la App Store.
+/// No pasa a las cuentas de la lista (`enLaLista`: el dueño probando con su banco real) ni a las que ya tienen un banco
+/// de verdad conectado (dejaría de verse): esas siguen viendo sus bancos y pueden desconectarlos, pero `topesDelPlan`
+/// no les deja usarlos con una compra de prueba. Con una compra de la App Store vuelve a los bancos de verdad, sea cual sea
+/// el motivo de la marca (también la del código: Apple revisa con compras de prueba).
+async function segunLaCompra(quien: Quien, compra: unknown): Promise<Quien> {
+  if (quien.prueba || !UUID.test(quien.usuario) || typeof compra !== "string" || !compra) return quien;
+  const plan = await planDelBanco(compra);
+  if (!plan) return quien;
+  if (plan.tienda === "production") {
+    if (quien.ambiente !== "sandbox") return quien;
+    const borradas = await sql`delete from banco.revisores where usuario = ${quien.usuario} returning usuario`;
+    return borradas.length > 0 ? { ...quien, ambiente: "production" } : quien;
+  }
+  if (quien.ambiente === "sandbox") return quien;
+  if (await enLaLista(quien)) return quien;
+  if (await contarConexiones(quien) > 0) return quien;
+  await sql`insert into banco.revisores (usuario, motivo) values (${quien.usuario}, 'compra_de_prueba') on conflict do nothing`;
+  console.log("compra de prueba: una cuenta pasa a bancos de prueba");
+  return { ...quien, ambiente: "sandbox" };
+}
+
+/// Las cuentas que usan bancos de verdad aunque su compra sea de prueba (`banco.produccion_con_compra_de_prueba`).
+async function enLaLista(quien: Quien): Promise<boolean> {
+  if (!UUID.test(quien.usuario)) return false;
+  const [si] = await sql`select 1 as si from banco.produccion_con_compra_de_prueba where usuario = ${quien.usuario}`;
+  return !!si;
 }
 
 async function revision(quien: Quien, cuerpo: Cuerpo) {
@@ -783,6 +1034,10 @@ async function borrarCuenta(quien: Quien, cuerpo: Cuerpo) {
   await sql`delete from banco.aparatos where usuario = ${quien.usuario}`;
   await sql`delete from banco.planes where usuario = ${quien.usuario}`;
   await sql`delete from banco.revisores where usuario = ${quien.usuario}`;
+  await sql`delete from banco.produccion_con_compra_de_prueba where usuario = ${quien.usuario}`;
+  // Lo contado por la cuenta se va con ella; lo contado por la compra del plan se queda hasta que caduca (barrido):
+  // los topes son del plan, no de la cuenta.
+  await sql`delete from banco.uso where clave = ${claveDeLaCuenta(quien)}`;
   if (UUID.test(quien.usuario) && quien.usuario !== USUARIO_DE_PRUEBA) {
     const servicio = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const r = await fetch(`https://nybetiuxfzkbfoijssfo.supabase.co/auth/v1/admin/users/${quien.usuario}`, {
@@ -836,7 +1091,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const quien = await enRevision(await quienLlama(req));
+    const quien = await segunLaCompra(await enRevision(await quienLlama(req)), cuerpo.compra);
     switch (cuerpo.accion) {
       case "conexiones":
         return await conexiones(quien);
@@ -868,7 +1123,7 @@ Deno.serve(async (req) => {
       case "confirmar":
         return await confirmar(quien, cuerpo);
       case "saldo":
-        return await saldo(quien, cuerpo);
+        return saldo();
       case "extracto":
         return await extracto(quien, cuerpo);
       case "desconectar":

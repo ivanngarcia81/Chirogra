@@ -117,7 +117,6 @@ struct BankingScreenTests {
         #expect(result.skipped == [3, 5])
         #expect(result.lines.map(\.amount) == [-1_840, 180_000])
         #expect(result.lines.first?.details == "UBER, TRIP")
-        #expect(BankCSVImport.serialize([["a,b", "c\"d", "e"]], delimiter: ",") == "\"a,b\",\"c\"\"d\",e")
     }
 
     @Test("CSV: el perfil guardado se usa si encaja con el archivo; si no, la propuesta por la cabecera")

@@ -33,9 +33,9 @@ public struct EstimatedTaxSummary: Sendable {
     /// Los cuatro pagos del año fiscal del pago que toca.
     public let rows: [EstimatedTaxRow]
     public var taxYear: Int { focus.period.year }
-    public var paidThisYear: Int64 { rows.reduce(0) { $0 + $1.paid } }
+    public var paidThisYear: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.paid) } }
     /// Lo pagado más lo que falta por apartar del pago que toca (canvas: «Apartado en 2026»).
-    public var setAsideThisYear: Int64 { paidThisYear + max(0, focus.toSetAside - focus.paid) }
+    public var setAsideThisYear: Int64 { paidThisYear.saturatingAdding(max(0, focus.toSetAside.saturatingSubtracting(focus.paid))) }
 }
 
 extension Bookkeeper {
@@ -103,7 +103,7 @@ extension Bookkeeper {
                 : 0
             let made = paid(period)
             return EstimatedTaxRow(period: period, profit: profit, toSetAside: EstimatedTaxCalendar.setAside(profit: profit, percent: percent),
-                                   paid: made.reduce(0) { $0 + $1.amount }, lastPaymentDate: made.last?.date, isStarted: started)
+                                   paid: made.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }, lastPaymentDate: made.last?.date, isStarted: started)
         }
         guard let focusRow = rows.first(where: { $0.period.number == focus.number }) else { return nil }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: today), to: focus.due).day ?? 0

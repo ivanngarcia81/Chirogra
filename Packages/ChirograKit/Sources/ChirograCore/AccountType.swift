@@ -29,9 +29,10 @@ public enum AccountType: String, CaseIterable, Sendable, Codable {
         }
     }
 
-    /// Saldo con signo positivo cuando la cuenta está en su lado normal.
+    /// Saldo con signo positivo cuando la cuenta está en su lado normal. Sin desbordar: con importes imposibles ya
+    /// guardados se queda al máximo en vez de cerrar la app (revisión del 9-dic).
     public func naturalBalance(debit: Int64, credit: Int64) -> Int64 {
-        normalBalance == .debit ? debit - credit : credit - debit
+        normalBalance == .debit ? debit.saturatingSubtracting(credit) : credit.saturatingSubtracting(debit)
     }
 }
 

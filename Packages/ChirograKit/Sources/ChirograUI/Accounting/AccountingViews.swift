@@ -1140,7 +1140,7 @@ struct LedgerView: View {
     static func ledger(for account: Account, from: Date?, to: Date?) -> AccountLedger {
         let movements = (account.lines ?? []).compactMap { line -> LedgerMovement? in
             guard let entry = line.entry, entry.status == .posted else { return nil }
-            return LedgerMovement(id: line.id, date: entry.date, memo: entry.memo, debit: line.debit, credit: line.credit)
+            return LedgerMovement(id: line.id, date: entry.date, memo: entry.memo, debit: line.ledgerDebit, credit: line.ledgerCredit)
         }
         return ReportBuilder.accountLedger(account: account.ledgerAccount, movements: movements, from: from, to: to)
     }

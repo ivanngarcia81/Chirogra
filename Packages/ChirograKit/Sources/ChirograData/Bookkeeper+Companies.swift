@@ -151,6 +151,7 @@ extension Bookkeeper {
     /// Se llama en cada búsqueda: no lee todas las empresas salvo si no hay activa (con muchas empresas, hacerlo cada
     /// vez lo volvía lento todo).
     func scope() throws -> CompanyScope? {
+        if let batchCache { return batchCache.scope }
         let id: UUID
         if let companyID {
             id = companyID
@@ -334,11 +335,11 @@ extension Bookkeeper {
             let toReview = BankTransactionStatus.toReview.rawValue
             return CompanyOverview(
                 id: company.id, name: company.name, isArchived: company.isArchived, isActive: company.id == active,
-                receivables: invoices.reduce(0) { $0 + $1.balanceDue },
+                receivables: invoices.reduce(0) { $0.saturatingAdding($1.balanceDue) },
                 overdueInvoices: invoices.filter { $0.daysOverdue(asOf: date) != nil }.count,
-                payables: bills.reduce(0) { $0 + $1.balanceDue },
+                payables: bills.reduce(0) { $0.saturatingAdding($1.balanceDue) },
                 unreadNotices: try books.unreadNoticeCount(asOf: date),
-                bankTransactionsToReview: try books.count(BankTransaction.self, #Predicate { $0.statusRaw == toReview })
+                bankTransactionsToReview: try books.count(BankTransaction.self, BankTransaction.visible(#Predicate { $0.statusRaw == toReview }))
             )
         }
     }

@@ -416,7 +416,7 @@ struct CompaniesView: View {
         for company in companies {
             let scoped = books.forCompany(company.id)
             guard let accounts = try? scoped.accounts(includeArchived: true) else { continue }
-            taxes[company.id] = accounts.filter { $0.subtype == .salesTaxPayable }.reduce(0) { $0 + scoped.postedBalance(of: $1) }
+            taxes[company.id] = accounts.filter { $0.subtype == .salesTaxPayable }.reduce(Int64(0)) { $0.saturatingAdding(scoped.postedBalance(of: $1)) }
         }
         salesTaxOwed = taxes
     }

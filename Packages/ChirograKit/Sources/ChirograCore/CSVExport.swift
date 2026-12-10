@@ -77,7 +77,7 @@ public enum CSVExport {
         rows.append(["", String(localized: "Resultados de años anteriores"), amount(report.priorYearsEarnings)])
         rows.append(["", String(localized: "Resultado del ejercicio"), amount(report.currentYearEarnings)])
         rows.append([String(localized: "Total patrimonio"), "", amount(report.totalEquity)])
-        rows.append([String(localized: "Total pasivo + patrimonio"), "", amount(report.totalLiabilities + report.totalEquity)])
+        rows.append([String(localized: "Total pasivo + patrimonio"), "", amount(report.totalLiabilities.saturatingAdding(report.totalEquity))])
         return lines(rows)
     }
 

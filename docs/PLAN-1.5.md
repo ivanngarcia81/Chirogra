@@ -3,6 +3,177 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (9-dic, noche 2): cierre de la lista y los 8 arreglos de antes de la 1.5 (migración APLICADA, `banco` v19 y `asistente` v17 DESPLEGADOS, web PUBLICADA, build 83)
+
+El usuario pidió un último recorrido de su lista «para ya cerrar por completo» (el informe de cierre está en su
+escritorio, **fuera del repo a propósito**) y luego «las 8 que no piden decisión». Lo hicieron cuatro grupos en copias
+aparte (servidor `banco`, servidor `asistente`, app de Plaid, textos y web), cada uno con dos revisores y una
+corrección, más un cruce final entre servidor, app y web; juntado en este árbol.
+- **Topes de Plaid** (servidor; ver «Servidor `banco`» abajo): por la compra del plan y por la cuenta, en una ventana de
+  31 días (`DIAS_DE_LOS_TOPES`, para que ningún mes natural tenga dos topes): 2 pedidos de extracto por banco, en total
+  tantos como bancos del plan (`limite_mensual`), bancos nuevos el tope y la mitad; prueba gratis 2 bancos y 2 extractos
+  (`limite_prueba`). La app los explica con «en el último mes».
+- **Asistente** (servidor): reserva y comprobación del tope de gasto en un paso, con una reserva que cubre lo más que
+  puede costar la vuelta; los bloques del asistente se miran por dentro (nada de `*_tool_result` ni `source`); 429 con
+  `motivo: "vueltas"`. App: cualquier `motivo` es «uso máximo», «hasta 100 preguntas», sin «el día 1».
+- **Permiso del asistente:** la hoja ya no dice «solo las cifras» (nombra nombres, facturas, notas y citas) y se vuelve
+  a pedir con `assistant.consent.2`. Propuesto al usuario; si no lo quiere, volver a `assistant.consent`.
+- **App, Plaid:** los apuntes `plaid.traslape` no salen en ninguna pantalla ni recuento (`BankTransaction.visible`) y no
+  se devuelven a la bandeja; el Mac reconoce «ya conectado» antes de canjear (`BankLinkNext`); importar resuelve la
+  empresa una vez (lineal); las reglas automáticas y «Aceptar sugeridas» guardan por tandas de 50
+  (`Bookkeeper.inSaveBatches`, con vuelta uno a uno si algo falla) y `post` lee solo las cuentas del asiento.
+- **Web y tienda (sin publicar):** privacidad es/en del 9-dic con lo que de verdad se envía y se guarda (13 meses del
+  asistente, 40 días de los recuentos, 120 días del banco desconectado); guía con los topes; descripción de la 1.5 y App
+  Privacy en APP-STORE.md.
+- **Límite conocido:** el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra; la
+  app dice «Ya tienes N bancos» y en «Gestionar bancos» solo se ven los de esta cuenta. Raro (Family Sharing en «No»).
+- **Pide decisión del usuario:** bajar del plan de contadores a «+ Bank» conserva los 25 bancos (siguen funcionando y
+  Plaid los cobra).
+- **Hecho el 9-dic por la noche, con su permiso («Hacer del 1 al 5»):**
+  - migración `20261209120000` aplicada: una cuenta en `banco.produccion_con_compra_de_prueba` (la que ya tenía un banco
+    de verdad), `banco.uso` vacía, las dos tablas sin acceso para `anon` y `authenticated`;
+  - `asistente` v17 y `banco` v19 desplegados con los archivos del repo (MCP de Supabase, `verify_jwt` false) y
+    comprobados sin sesión ni compra (405, 400, 401 `sin_sesion`, 401 `firma`, 403 `suscripcion`; los bloques
+    `*_tool_result` y `source` anidado, 400);
+  - commit en `version-1.5`, `main` adelantada al mismo commit (publica la web) y build 83.
+- **Le toca a él en App Store Connect:** el precio de $29.99, la captura de «+ Bank», App Privacy de la 1.5 (Product
+  Interaction vinculado) y la descripción de la 1.5.
+
+## Dónde va (9-dic, noche): revisión 2 de la lista y «a b c» (SIN COMMITEAR, sin build; servidor SIN DESPLEGAR, migración SIN APLICAR)
+
+Antes de desplegar, el usuario pidió repetir las pruebas de su lista (la revisión 2 está en su escritorio, **fuera del
+repo a propósito**) y luego «a b c»: (a) lo que impedía desplegar, (b) los arreglos que quedaron a medias y (c) lo nuevo de
+rendimiento. Lo hicieron cinco agentes en copias aparte (Plaid, importes, asistente y dos de rendimiento) y el servidor,
+aquí; juntado en este árbol con `scripts/verificar.sh` en verde.
+- **Servidor `asistente`:**
+  - El gasto se calcula en TypeScript: en SQL, los precios con decimales chocaban con las columnas `bigint`.
+  - Bloques:
+    - los del asistente se aceptan salvo los que meten contenido de fuera, así que pasa `fallback`;
+    - dentro de `tool_result`, solo texto.
+  - Antes de llamar al modelo se reserva lo que puede costar la vuelta (`sumar_tokens`, que acepta negativos), y al terminar se cambia por lo real.
+  - Cuenta cada intento del modelo de respaldo (`usage.iterations`).
+  - El corte por gasto dice `motivo: "gasto"`.
+  - Si el contexto del `system` cambió a mitad de conversación (la fecha a medianoche, la base, el idioma), el razonamiento de antes ya no vale: se pide otra vez, una sola vez, con `prefix_mismatch_behavior: "drop_block"` (beta `thinking-binding-controls-2026-08-01`).
+- **Servidor `banco`:**
+  - `saldo`, apagado: contesta 410 `no_disponible` (la app no lo usa).
+  - Topes de Plaid (revisión 5): todos cuentan al mes, hoy y los 30 días anteriores (31 días: un mes natural no tiene
+    dos topes enteros), y son del plan que se paga: cuentan a la vez por la cuenta y por la compra
+    (`originalTransactionId`, la misma en la prueba gratis y al pagar). `banco.uso` va por `clave`
+    (`usuario:<uuid>` o `compra:<tienda>:<originalTransactionId>`).
+  - Extractos:
+    - 2 pedidos por banco al mes (`limite_extractos`, 429);
+    - por persona, al mes, tantos pedidos como bancos admite el plan: 10 o 25 (`limite_mensual`, 429; sustituye a
+      `limite_diario`), contando los de bancos ya desconectados.
+  - Bancos conectados: los del plan, sumando los de todas las cuentas con la misma compra (`tope`, 403).
+  - Bancos nuevos al mes: el tope del plan y la mitad más, 15 o 38 (`limite_conexiones`, 429). `enlace` avisa antes
+    de abrir Plaid.
+  - Prueba gratis del plan (`offerDiscountType` «FREE_TRIAL» en la compra firmada; también un código de oferta con
+    meses gratis): 2 bancos, 2 pedidos de extractos y 3 bancos nuevos al mes; al llegar a los dos primeros,
+    `limite_prueba` (403 al conectar, 429 al pedir). Los bancos ya conectados no se tocan si el plan baja.
+  - Lo rechazado no cuenta, y lo contado se devuelve si Plaid falla o lo para el otro tope.
+  - Con el modelo de costo de las pruebas ($0.30 por banco y mes, $0.50 por extracto), un mes forzando «Chirogra +
+    Bank» son 25 bancos y 10 pedidos: $22.50 con 3 cuentas por banco y $27.50 con 4, por debajo de los $29.74 que deja
+    el plan; con 5 cuentas por banco, $32.50.
+  - Mac: `terminar-navegador` con `canjear: false` devuelve `public_token`, `institucion`, `institucion_id` y
+    `mascaras` sin conectar; la app mira si ya lo tiene y llama a `conectar`, como el iPhone. Un servidor anterior
+    ignora `canjear` y conecta: sin `public_token` en la respuesta, la app sigue como antes (`cancelada`, `conexion`).
+    Desplegar el servidor antes de la build del Mac que lo usa.
+  - El barrido borra el uso del asistente de hace más de 13 meses (la fila `total` se queda); `banco.uso` guarda 40
+    días. Al borrar la cuenta se borra lo contado por la cuenta; lo de la compra caduca con el barrido.
+  - Una compra de prueba solo vale para los bancos de verdad en las cuentas de `banco.produccion_con_compra_de_prueba`.
+  - Una compra de la App Store quita la marca de bancos de prueba, sea cual sea su motivo.
+- **App, Plaid:**
+  - `BankFeedRules` da la cuenta viva de cada banco, las cuentas ocupadas y los recuentos por banco; se usa en los 9 sitios.
+  - Los topes de extractos tienen su propia fase.
+  - La hoja del Mac ya no se queda esperando después de un error.
+  - Reconectar:
+    - sugiere el mismo último día;
+    - empareja por día e importe lo que ya había (`droppingOverlap`; los saltados quedan como apuntes `plaid.traslape` sin cuenta).
+  - Volver a elegir la misma cuenta conserva su fecha.
+  - En iPhone, iPad y Mac (`terminar-navegador` con `canjear: false`), un banco que ya está conectado o pide volver a entrar se reconoce antes de canjear.
+  - Cuenta de Chirogra cuenta por persona, y los extractos usan los libros de la empresa de la cuenta.
+- **App, importes:**
+  - Recibos, copias y datos ya guardados por encima del tope ya no cierran la app: lectura recortada, sumas saturadas y `BackupError.amountTooLarge`.
+  - Anular o revertir funciona con importes antiguos.
+- **App, asistente:**
+  - El corte por gasto tiene su propio texto.
+  - Un rechazo o una parada no deja nada a medias.
+  - Una pregunta de más de 8.000 caracteres se avisa antes de enviarla.
+  - Las cantidades infinitas se rechazan.
+  - Se puede cancelar la pregunta en curso.
+  - La conversación se vacía al cambiar de empresa.
+- **Esquema 9: solo índices.**
+  - Migración ligera desde el 8.
+  - `companyID` lleva `hashModifier: "9"` en Account, JournalEntry, JournalLine y BankTransaction, para que el almacén del 8 migre y reciba los índices.
+  - CloudKit no cambia: no hay que desplegar su esquema.
+  - La copia sigue en `schemaVersion` 8.
+- **Rendimiento (Debug):**
+  - CSV de 5.000 filas con 500 malas: de unos 5 min a 160 ms.
+  - Conciliar, marcar una casilla: de 5,9 s a 13 ms.
+  - Resumen de la semana: de 20,9 s a 2 s.
+  - Sincronización con Plaid: una búsqueda por página.
+  - Banca: ya no lee todo el diario.
+- **Pruebas:**
+  - 84 nuevas en el paquete.
+  - Servidor: `deno check` y las consultas nuevas probadas con postgres.js contra PGlite (fuera del repo).
+- **Guía (sin publicar):** «hasta 100 preguntas», en español e inglés.
+- **Falta, con su permiso:**
+  - aplicar la migración `20261209120000_banco_compras_de_prueba.sql` (antes que el servidor);
+  - desplegar `banco` y `asistente`;
+  - commitear;
+  - el build 83.
+- **Ver en un aparato con iCloud:** la primera apertura con el esquema 9 rehace una vez las tablas de esos cuatro modelos.
+- **Queda abierto:**
+  - La campana de Inicio tarda unos 1,7 s por dibujo con un diario grande: `ledgerLines()` lee los asientos uno a uno.
+  - `BankInboxMasterList` (iPad y Mac) sigue leyendo todos los movimientos.
+  - Las listas de documentos suman con `+`.
+  - `MAX_MENSAJES = 60` corta las conversaciones largas; la app pide empezar otra.
+
+## Dónde va (9-dic, tarde): los cinco arreglos de la revisión de la lista (SIN COMMITEAR, sin build; servidor SIN DESPLEGAR)
+
+El usuario pasó una lista de 10 áreas para revisar antes de seguir; la revisión (5 revisores de solo lectura) está en su
+escritorio, **fuera del repo a propósito**. Pidió «Haz los arreglos» de los cinco más graves y decidió el precio:
+**plan normal a $29.99** (`Chirogra.storekit`, precio de reserva de la hoja de planes, APP-STORE, CONTEXTO, DISEÑO-1.5;
+el de App Store Connect lo pone él).
+- **App, cambiar de empresa a mitad de una sincronización:** `BankFeedSync` fija los libros de la empresa del banco
+  (`pinned`) en traer, volver a pedir el historial, desconectar y el estado, y `applyPlaidSync` se pasa solo a la
+  empresa de la conexión. Antes lo traído se buscaba en la empresa abierta y se perdía.
+- **App, reconectar el mismo banco:** las cuentas de un banco desconectado ya no «ocupan» la cuenta de los libros
+  (`ledgerAccountsTakenByBankFeeds`, también en «Elige las cuentas») y «Traer desde» sugiere el día siguiente a lo
+  último que tiene la cuenta, también lo traído por Plaid. Texto nuevo: «Lo anterior ya está en tus libros».
+- **App, importes sin tope:** `Money.maximumMinorUnits` = $100 mil millones (hay pruebas de facturas de $50 mil
+  millones con impuesto). `Money(decimal:)` ya no da un número cualquiera con uno enorme; el campo de dinero, el
+  lector de CSV/OFX y Plaid no aceptan más; el validador de asientos tiene `amountTooLarge`; las sumas de los asientos
+  y de los reportes no desbordan (`saturatingAdding`).
+- **Servidor `banco`:** las compras de sandbox de la App Store (TestFlight) usan los bancos de prueba de Plaid
+  (`segunLaCompra`, motivo `compra_de_prueba` en `banco.revisores`), salvo las cuentas de
+  `banco.produccion_con_compra_de_prueba` (la migración mete a quien ya tiene un banco de verdad conectado: hoy, solo
+  el usuario). Topes en Producción (`banco.uso`): 20 saldos y 10 extractos pedidos al día, y bancos nuevos hasta dos
+  veces el tope del plan en 30 días; la app los dice (`dailyLimit`, `connectionsLimit`).
+- **Servidor `asistente`:** solo los bloques que usa la app y textos del usuario de hasta 8.000 caracteres; tope de gasto
+  por clave: $12 al mes con suscripción y $3 en el uso libre (cada pregunta costó $0.05–0.07 en noviembre).
+- **Pruebas nuevas:** `PlaidSyncTests` (reconectar, banco activo que sigue ocupando, otra empresa abierta, importe
+  imposible), `LargeAmountTests` (tope, lector, validador, reportes) y `MoneyFieldTests`. Servidor: `deno check`.
+- **Falta:** ver la sección de arriba (9-dic, noche): los topes y el asistente cambiaron después.
+
+## Dónde va (9-dic): los arreglos pequeños de la QA (SIN COMMITEAR, sin build)
+
+El usuario eligió «Arreglos pequeños» mientras él hace lo suyo (notas de ASC, Beta Family, probar el 82, capturas).
+Son los cuatro de «QA, apuntado sin arreglar» del 8-dic; comprobados en el simulador «Chirogra Banco iPhone» y en una
+copia del Mac (`com.chirogra.qa.arreglos`, ya borrada), y `scripts/verificar.sh` en verde.
+- **«¿Tienes un código de prueba?»** (iPhone e iPad): en inglés quedaba medio debajo del pie de «Conecta tu banco»
+  hasta bajar. Ahora va en el pie, centrado bajo «Continuar» (el `secondary` de `BankSheetFooter`), y se ve siempre:
+  es lo que tiene que encontrar el revisor de Apple. En el Mac sigue bajo el enlace de privacidad (ahí cabe).
+- **Nota de las tablas del Mac debajo de la burbuja** (Bancos conectados vacío): el pie de `MacTablePage` deja 56 pt a
+  la derecha para la burbuja.
+- **Etiqueta de la conciliación cortada** («Saldo final del extra…», de la 1.2): `labeledField` en iOS ya no usa
+  `LabeledContent` (la prioridad no le llegaba a su etiqueta), sino `LabeledFieldRow`: etiqueta primero y el campo con
+  el resto; con letra de accesibilidad, la etiqueta encima. Vale para todos sus usos (reglas, reembolso, nota de
+  crédito, impuestos pagados). Visto en es/en, XXXL y AccessibilityXL.
+- **Cuenta de Chirogra «Bancos conectados · 0 de 10» sin plan con banco:** sin ese plan dice solo «Bancos conectados».
+  Bancos conectados (iPhone y Mac) sigue diciendo «N de 10 bancos» en el subtítulo: no se tocó.
+- **«Prueba gratis» en la hoja de planes de StoreKit local:** no es un fallo; es la elegibilidad del simulador.
+
 ## Dónde va (8-dic, noche): el build 81 se cuelga al tocar el banco en «Bancos conectados» (ARREGLADO; BUILD 82 SUBIDO iOS y Mac)
 
 El usuario: «se me freeza cuando entro a connected banks y no puedo ni desactivar el banco ni entrar a fairwinds».
@@ -74,7 +245,7 @@ abajo está sin commitear y sin build.
   mes.
   - Costo medido en `asistente.uso`, con precios confirmados el 8-dic: 29 preguntas de noviembre a $0.051 cada una. Casi
     tres cuartas partes son de escribir la caché.
-  - Peor caso: 100 al mes son $5.07, frente a los $21.24 netos de $24.99. Con Sonnet 5.5 sería la mitad.
+  - Peor caso: 100 al mes son $5.07, frente a los $25.49 netos de $29.99 (precio del 9-dic). Con Sonnet 5.5 sería la mitad.
   - En diciembre todavía no hay uso. Se vuelve a mirar cuando haya más clientes.
 - **`scripts/verificar.sh`:** en verde el 8-dic con todo lo de arriba (pruebas, iOS y Mac).
 
@@ -475,13 +646,14 @@ Extractos, Plan y cuenta) y pidió empezar por él. **Hecho, sin commitear:**
 
 | Tema | Decisión |
 |---|---|
-| Plan con banco | **«Chirogra + Bank» a $34.99 al mes** (el normal sigue a $24.99). Tope interno de **10 bancos conectados** (Items de Plaid) por persona. |
+| Plan con banco | **«Chirogra + Bank» a $34.99 al mes** (el normal, $29.99 desde el 9-dic). Tope interno de **10 bancos conectados** (Items de Plaid) por persona. |
 | Plan de contadores ($99.99) | **Incluye el banco**, con tope de **25 bancos conectados** en total entre todas sus empresas. |
 | Quién es quién en el servidor | **Iniciar sesión con Apple**, solo para quien encienda el banco; los demás siguen sin cuenta. Es la verificación en dos pasos declarada a Plaid (el Apple ID la exige). |
 | Buzón | **Sin buzón** (cambia PLAN-2.0): el servidor no guarda movimientos. Guarda la llave del banco cifrada (Vault) y el cursor de Plaid; al sincronizar, pide a Plaid lo nuevo y se lo pasa directo a la app, que lo escribe en los libros. |
 
 Costo de Plaid con estos topes (PLAN-2.0 §8): $0.30 por banco conectado al mes; un negocio típico, ~$0.60–2.40. Con
-$34.99, tras el 15 % de Apple quedan ~$8.50 más que con el plan normal. Peor caso del contador: 25 × $0.30 = $7.50.
+$34.99, tras el 15 % de Apple quedan ~$4.25 más que con el plan normal de $29.99 (eran ~$8.50 con el de $24.99). Peor
+caso del contador: 25 × $0.30 = $7.50.
 
 ## Cómo queda armado
 

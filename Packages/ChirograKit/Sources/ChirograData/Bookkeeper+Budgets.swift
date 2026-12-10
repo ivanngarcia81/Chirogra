@@ -36,7 +36,9 @@ extension Bookkeeper {
         let budget = Budget(name: name, fiscalYear: fiscalYear)
         insert(budget)
         for line in source?.lines ?? [] {
-            let amount = line.amount.multiplied(by: Int64(factorPercent), dividedRoundingHalfAwayFromZeroBy: 100)
+            // Al tope: copiar una y otra vez con +400 % lo hacía crecer sin fin hasta cerrar la app (revisión del 9-dic).
+            let amount = line.amount.multiplied(by: Int64(factorPercent), dividedRoundingHalfAwayFromZeroBy: 100,
+                                                clampingTo: Money.maximumMinorUnits)
             guard amount != 0 else { continue }
             let copy = BudgetLine(accountID: line.accountID, month: line.month, amount: amount)
             copy.budget = budget
@@ -59,9 +61,10 @@ extension Bookkeeper {
         for account in try accounts() where !account.type.isBalanceSheet {
             for month in months {
                 let raw = lines.filter { $0.accountID == account.id && $0.date >= month.start && $0.date <= month.end }
-                    .reduce(Int64(0)) { $0 + $1.debit - $1.credit }
-                let natural = account.type.normalBalance == .debit ? raw : -raw
-                let amount = natural.multiplied(by: Int64(factorPercent), dividedRoundingHalfAwayFromZeroBy: 100)
+                    .reduce(Int64(0)) { $0.saturatingAdding($1.debit - $1.credit) }
+                let natural = account.type.normalBalance == .debit ? raw : Int64(0).saturatingSubtracting(raw)
+                let amount = natural.multiplied(by: Int64(factorPercent), dividedRoundingHalfAwayFromZeroBy: 100,
+                                                clampingTo: Money.maximumMinorUnits)
                 guard amount != 0 else { continue }
                 let line = BudgetLine(accountID: account.id, month: month.month, amount: amount)
                 line.budget = budget
@@ -152,7 +155,9 @@ extension Bookkeeper {
         var planned: [UUID: [Int64]] = [:]
         for line in budget.lines ?? [] {
             guard let accountID = line.accountID, let index = groups.firstIndex(where: { $0.contains { $0.month == line.month } }) else { continue }
-            planned[accountID, default: Array(repeating: 0, count: periods.count)][index] += line.amount
+            // Sin desbordar: un presupuesto copiado muchas veces antes del tope puede traer importes enormes (revisión del 9-dic).
+            let current = planned[accountID]?[index] ?? 0
+            planned[accountID, default: Array(repeating: 0, count: periods.count)][index] = current.saturatingAdding(line.amount)
         }
         return ReportBuilder.budgetVsActual(accounts: try reading.accounts(), lines: try reading.lines(), budget: planned, periods: periods)
     }

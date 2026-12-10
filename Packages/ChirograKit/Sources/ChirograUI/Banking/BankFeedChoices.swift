@@ -58,7 +58,7 @@ final class BankFeedChoices {
             } else if let suggestion, !feeds.contains(where: { $0.id != feed.id && choices[$0.id] == .account(suggestion.id) }) {
                 choices[feed.id] = .account(suggestion.id)
                 suggested[feed.id] = .account(suggestion.id)
-                dates[feed.id] = (try? books.suggestedImportStart(for: suggestion)) ?? feed.importFrom
+                dates[feed.id] = (try? books.suggestedImportStart(for: suggestion, excluding: feed)) ?? feed.importFrom
             } else {
                 choices[feed.id] = .new
                 suggested[feed.id] = .new
@@ -70,7 +70,12 @@ final class BankFeedChoices {
     func pick(_ choice: Choice, for feed: BankFeed, books: Bookkeeper) {
         choices[feed.id] = choice
         let account: Account? = if case .account(let id) = choice { try? books.account(id: id) } else { nil }
-        if choice != .skip { dates[feed.id] = (try? books.suggestedImportStart(for: account)) ?? feed.importFrom }
+        if let account, account.id == feed.accountID {
+            // La cuenta a la que ya va: se queda su «Traer desde» (revisión 3: se adelantaba hasta hoy).
+            dates[feed.id] = feed.importFrom
+        } else if choice != .skip {
+            dates[feed.id] = (try? books.suggestedImportStart(for: account, excluding: feed)) ?? feed.importFrom
+        }
         open = nil
         if autosave { save(feed, books: books) }
     }
@@ -316,7 +321,10 @@ struct BankFeedWording {
     func candidates(for feed: BankFeed) -> [Account] {
         let subtype: AccountSubtype = feed.isCreditCard ? .creditCard : .bank
         let here = Set(model.feeds.map(\.id))
-        let takenElsewhere = Set(allFeeds.filter { !here.contains($0.id) }.compactMap(\.accountID))
+        // Las de un banco desconectado no ocupan la cuenta: al reconectarlo, sus cuentas vuelven a las de antes. Las de
+        // uno de la misma institución que pide volver a entrar, tampoco (la regla de los libros, revisión 3).
+        let takenElsewhere = BankFeedRules.takenAccounts(feeds: allFeeds.filter { !here.contains($0.id) },
+                                                         connections: (try? books.bankConnections()) ?? [], except: feed)
         let takenHere = Set(model.feeds.filter { $0.id != feed.id }.compactMap { other -> UUID? in
             if case .account(let id) = model.choices[other.id] { return id }
             return nil
@@ -362,15 +370,20 @@ struct BankFeedWording {
             : String(localized: "\(kind(of: feed)) · saldo \(balance)")
     }
 
-    /// La sugerencia de «Traer desde», explicada.
+    /// La sugerencia de «Traer desde», explicada. Si la persona eligió un día anterior a la sugerencia, qué pasa con lo
+    /// que ya está en los libros desde entonces (revisión 3).
     func why(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
         let account: Account? = if case .account(let id) = choice { accounts.first { $0.id == id } } else { nil }
-        let suggestion = (try? books.suggestedImportStart(for: account)) ?? feed.importFrom
+        let suggestion = (try? books.suggestedImportStart(for: account, excluding: feed)) ?? feed.importFrom
         let startOfYear = Calendar.current.dateInterval(of: .year, for: .now)?.start ?? suggestion
+        if account != nil, !Calendar.current.isDate(suggestion, inSameDayAs: startOfYear),
+           let chosen = model.dates[feed.id], Calendar.current.startOfDay(for: chosen) < Calendar.current.startOfDay(for: suggestion) {
+            return String(localized: "Hasta el \(suggestion.dayMonth) ya hay movimientos en tus libros: los que coincidan en día e importe no se repiten.")
+        }
         if Calendar.current.isDate(suggestion, inSameDayAs: startOfYear) {
             return String(localized: "Sugerido: desde el 1 de enero, para tener \(String(Calendar.current.component(.year, from: suggestion))) completo.")
         }
-        return String(localized: "Sugerido: desde el \(suggestion.dayMonth). Lo anterior ya lo importaste de un archivo.")
+        return String(localized: "Sugerido: desde el \(suggestion.dayMonth). Lo anterior ya está en tus libros.")
     }
 
     /// Mac (canvas `MacHoja`, cuentas): la línea bajo cada fila de la tabla, con por qué se sugiere y desde cuándo.
@@ -392,11 +405,11 @@ struct BankFeedWording {
         }
     }
 
-    /// «Desde el 1 de enero, para tener 2026 completo.» o «Desde el 15 nov: lo anterior ya lo importaste de un archivo.»;
+    /// «Desde el 1 de enero, para tener 2026 completo.» o «Desde el 15 nov: lo anterior ya está en tus libros.»;
     /// si la persona cambió la fecha, la sugerencia como sugerencia.
     private func since(_ feed: BankFeed, choice: BankFeedChoices.Choice) -> String {
         let account: Account? = if case .account(let id) = choice { accounts.first { $0.id == id } } else { nil }
-        let suggestion = (try? books.suggestedImportStart(for: account)) ?? feed.importFrom
+        let suggestion = (try? books.suggestedImportStart(for: account, excluding: feed)) ?? feed.importFrom
         guard Calendar.current.isDate(model.dates[feed.id] ?? suggestion, inSameDayAs: suggestion) else {
             return why(feed, choice: choice)
         }
@@ -404,7 +417,7 @@ struct BankFeedWording {
         if Calendar.current.isDate(suggestion, inSameDayAs: startOfYear) {
             return String(localized: "Desde el 1 de enero, para tener \(String(Calendar.current.component(.year, from: suggestion))) completo.")
         }
-        return String(localized: "Desde el \(suggestion.dayMonth): lo anterior ya lo importaste de un archivo.")
+        return String(localized: "Desde el \(suggestion.dayMonth): lo anterior ya está en tus libros.")
     }
 }
 

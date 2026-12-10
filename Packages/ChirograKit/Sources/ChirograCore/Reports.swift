@@ -57,8 +57,10 @@ public struct TrialBalance: Hashable, Sendable {
 
     public var asOf: Date
     public var rows: [Row]
-    public var totalDebit: Int64 { rows.reduce(0) { $0 + $1.debit } }
-    public var totalCredit: Int64 { rows.reduce(0) { $0 + $1.credit } }
+    // Los totales no desbordan: con importes imposibles ya guardados (de la 1.4, de iCloud o de una copia vieja) se
+    // quedan al máximo en vez de cerrar la app (revisión del 9-dic). Con datos normales, el mismo resultado.
+    public var totalDebit: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.debit) } }
+    public var totalCredit: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.credit) } }
     public var isBalanced: Bool { totalDebit == totalCredit }
 }
 
@@ -69,11 +71,12 @@ public struct IncomeStatement: Hashable, Sendable {
     public var costOfGoodsSold: [ReportRow]
     public var expenses: [ReportRow]
 
-    public var totalIncome: Int64 { income.reduce(0) { $0 + $1.amount } }
-    public var totalCostOfGoodsSold: Int64 { costOfGoodsSold.reduce(0) { $0 + $1.amount } }
-    public var grossProfit: Int64 { totalIncome - totalCostOfGoodsSold }
-    public var totalExpenses: Int64 { expenses.reduce(0) { $0 + $1.amount } }
-    public var netIncome: Int64 { grossProfit - totalExpenses }
+    // Sin desbordar, como la balanza.
+    public var totalIncome: Int64 { income.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var totalCostOfGoodsSold: Int64 { costOfGoodsSold.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var grossProfit: Int64 { totalIncome.saturatingSubtracting(totalCostOfGoodsSold) }
+    public var totalExpenses: Int64 { expenses.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var netIncome: Int64 { grossProfit.saturatingSubtracting(totalExpenses) }
 }
 
 public struct BalanceSheet: Hashable, Sendable {
@@ -86,11 +89,14 @@ public struct BalanceSheet: Hashable, Sendable {
     /// Resultado del ejercicio en curso, calculado al vuelo.
     public var currentYearEarnings: Int64
 
-    public var totalAssets: Int64 { assets.reduce(0) { $0 + $1.amount } }
-    public var totalLiabilities: Int64 { liabilities.reduce(0) { $0 + $1.amount } }
-    public var totalEquity: Int64 { equity.reduce(0) { $0 + $1.amount } + priorYearsEarnings + currentYearEarnings }
+    // Sin desbordar, como la balanza.
+    public var totalAssets: Int64 { assets.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var totalLiabilities: Int64 { liabilities.reduce(Int64(0)) { $0.saturatingAdding($1.amount) } }
+    public var totalEquity: Int64 {
+        equity.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }.saturatingAdding(priorYearsEarnings).saturatingAdding(currentYearEarnings)
+    }
     /// Activo = Pasivo + Patrimonio.
-    public var isBalanced: Bool { totalAssets == totalLiabilities + totalEquity }
+    public var isBalanced: Bool { totalAssets == totalLiabilities.saturatingAdding(totalEquity) }
 }
 
 public struct AgingReport: Hashable, Sendable {
@@ -115,15 +121,15 @@ public struct AgingReport: Hashable, Sendable {
     public struct Row: Hashable, Sendable, Identifiable {
         public var party: String
         public var amounts: [Bucket: Int64]
-        public var total: Int64 { amounts.values.reduce(0, +) }
+        public var total: Int64 { amounts.values.reduce(Int64(0)) { $0.saturatingAdding($1) } }
         public var id: String { party }
     }
 
     public var asOf: Date
     public var rows: [Row]
 
-    public func total(for bucket: Bucket) -> Int64 { rows.reduce(0) { $0 + ($1.amounts[bucket] ?? 0) } }
-    public var total: Int64 { rows.reduce(0) { $0 + $1.total } }
+    public func total(for bucket: Bucket) -> Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.amounts[bucket] ?? 0) } }
+    public var total: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.total) } }
 }
 
 public enum ReportBuilder {
@@ -133,7 +139,8 @@ public enum ReportBuilder {
         var result: [UUID: (debit: Int64, credit: Int64)] = [:]
         for line in lines where include(line) {
             let current = result[line.accountID] ?? (0, 0)
-            result[line.accountID] = (current.debit + line.debit, current.credit + line.credit)
+            // Sin desbordar: con importes imposibles la cuenta queda al tope en vez de cerrar la app (revisión del 9-dic).
+            result[line.accountID] = (current.debit.saturatingAdding(line.debit), current.credit.saturatingAdding(line.credit))
         }
         return result
     }
@@ -162,9 +169,9 @@ public enum ReportBuilder {
         let totals = sums(lines) { $0.date <= asOf }
         let rows = sorted(accounts).compactMap { account -> TrialBalance.Row? in
             guard let total = totals[account.id] else { return nil }
-            let net = total.debit - total.credit
+            let net = total.debit.saturatingSubtracting(total.credit)
             if net == 0 { return nil }
-            return TrialBalance.Row(account: account, debit: max(net, 0), credit: max(-net, 0))
+            return TrialBalance.Row(account: account, debit: max(net, 0), credit: max(Int64(0).saturatingSubtracting(net), 0))
         }
         return TrialBalance(asOf: asOf, rows: rows)
     }
@@ -192,7 +199,7 @@ public enum ReportBuilder {
             var result: Int64 = 0
             for line in lines where include(line) {
                 guard let account = byID[line.accountID], !account.type.isBalanceSheet else { continue }
-                result += line.credit - line.debit
+                result = result.saturatingAdding(line.credit.saturatingSubtracting(line.debit))
             }
             return result
         }
@@ -223,7 +230,8 @@ public enum ReportBuilder {
             case 61...90: .days61to90
             default: .over90
             }
-            byParty[item.party, default: [:]][bucket, default: 0] += item.balance
+            let current = byParty[item.party]?[bucket] ?? 0
+            byParty[item.party, default: [:]][bucket] = current.saturatingAdding(item.balance)
         }
         let rows = byParty.map { AgingReport.Row(party: $0.key, amounts: $0.value) }.sorted { $0.party < $1.party }
         return AgingReport(asOf: asOf, rows: rows)
@@ -266,8 +274,8 @@ public struct AccountLedger: Hashable, Sendable {
     public var rows: [Row]
 
     public var closingBalance: Int64 { rows.last?.balance ?? openingBalance }
-    public var totalDebit: Int64 { rows.reduce(0) { $0 + $1.movement.debit } }
-    public var totalCredit: Int64 { rows.reduce(0) { $0 + $1.movement.credit } }
+    public var totalDebit: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.movement.debit) } }
+    public var totalCredit: Int64 { rows.reduce(Int64(0)) { $0.saturatingAdding($1.movement.credit) } }
 }
 
 extension ReportBuilder {
@@ -280,13 +288,13 @@ extension ReportBuilder {
         let sorted = movements.sorted { $0.date < $1.date }
         let opening = sorted
             .filter { movement in from.map { movement.date < $0 } ?? false }
-            .reduce(0) { $0 + account.type.naturalBalance(debit: $1.debit, credit: $1.credit) }
+            .reduce(Int64(0)) { $0.saturatingAdding(account.type.naturalBalance(debit: $1.debit, credit: $1.credit)) }
         var running = opening
         let rows = sorted
             .filter { movement in (from.map { movement.date >= $0 } ?? true) && (to.map { movement.date <= $0 } ?? true) }
             .map { movement -> AccountLedger.Row in
                 let effect = account.type.naturalBalance(debit: movement.debit, credit: movement.credit)
-                running += effect
+                running = running.saturatingAdding(effect)
                 return AccountLedger.Row(movement: movement, effect: effect, balance: running)
             }
         return AccountLedger(account: account, from: from, to: to, openingBalance: opening, rows: rows)

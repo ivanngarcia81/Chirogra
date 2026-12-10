@@ -114,8 +114,9 @@ struct HomeView: View {
     }
     private var openInvoices: [Invoice] { invoices.filter { $0.isOpen && $0.balanceDue > 0 } }
     private var overdue: [Invoice] { openInvoices.filter { $0.daysOverdue() != nil } }
-    private var overdueTotal: Int64 { overdue.reduce(0) { $0 + $1.balanceDue } }
-    private var receivableTotal: Int64 { openInvoices.reduce(0) { $0 + $1.balanceDue } }
+    // Los totales de Inicio no desbordan con importes imposibles ya guardados (revisión del 9-dic).
+    private var overdueTotal: Int64 { overdue.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) } }
+    private var receivableTotal: Int64 { openInvoices.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) } }
     /// Las vencidas primero (las más atrasadas arriba) y después por vencimiento.
     private var receivableRows: [Invoice] {
         openInvoices.sorted { ($0.daysOverdue() ?? -1, $1.dueDate) > ($1.daysOverdue() ?? -1, $0.dueDate) }
@@ -125,8 +126,8 @@ struct HomeView: View {
         let limit = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
         return bills.filter { $0.isOpen && $0.balanceDue > 0 && $0.dueDate <= limit }
     }
-    private var monthExpenses: Int64 { thisMonth.totalExpenses + thisMonth.totalCostOfGoodsSold }
-    private var previousExpenses: Int64 { lastMonth.totalExpenses + lastMonth.totalCostOfGoodsSold }
+    private var monthExpenses: Int64 { thisMonth.totalExpenses.saturatingAdding(thisMonth.totalCostOfGoodsSold) }
+    private var previousExpenses: Int64 { lastMonth.totalExpenses.saturatingAdding(lastMonth.totalCostOfGoodsSold) }
     private var companyName: String { companies.first?.displayName ?? "" }
 
     /// Cuentas de Inicio: bancos y tarjetas siempre; caja y fondos no depositados si tienen saldo.
@@ -421,7 +422,10 @@ struct HomeView: View {
     /// «▲ 12%» (verde si es favorable); `suffix` añade « vs. sep». `nil` si el mes anterior es cero.
     private func change(_ current: Int64, _ previous: Int64, higherIsBetter: Bool, monthStyle: MonthStyle? = nil) -> (text: String, color: Color)? {
         guard previous != 0 else { return nil }
-        let percent = (current - previous) * 100 / abs(previous)
+        // En 128 bits, y sin llegar a `Int64.min` (que `abs` no admite): con importes imposibles ya guardados no
+        // desborda (revisión del 9-dic). Con cifras normales, la misma división de siempre.
+        let wide = (Int128(current) - Int128(previous)) * 100 / Int128(previous.magnitude)
+        let percent = Int64(Swift.min(Swift.max(wide, -Int128(Int64.max)), Int128(Int64.max)))
         let good = higherIsBetter ? percent >= 0 : percent <= 0
         let arrow = percent >= 0 ? "▲" : "▼"
         let text: String
@@ -457,7 +461,7 @@ struct HomeView: View {
         if short { return String(localized: "\(used.count) cuentas") }
         // Las tarjetas restan: decirlo, porque el flujo de efectivo da otra cifra (sin restarlas) y parecían dos
         // «efectivos» distintos (QA Hudson, H18).
-        let cardDebt = used.filter { $0.subtype == .creditCard }.reduce(Int64(0)) { $0 + ledger.balance(of: $1) }
+        let cardDebt = used.filter { $0.subtype == .creditCard }.reduce(Int64(0)) { $0.saturatingAdding(ledger.balance(of: $1)) }
         return cardDebt > 0
             ? String(localized: "\(used.count) cuentas · menos \(cardDebt.money) de tarjetas · según libros")
             : String(localized: "\(used.count) cuentas · según libros")
@@ -685,7 +689,7 @@ struct HomeView: View {
             return [
                 MonthPoint(month: interval.start, isIncome: true, amount: Money(minorUnits: result.totalIncome).decimalValue.doubleValue),
                 MonthPoint(month: interval.start, isIncome: false,
-                           amount: Money(minorUnits: result.totalExpenses + result.totalCostOfGoodsSold).decimalValue.doubleValue),
+                           amount: Money(minorUnits: result.totalExpenses.saturatingAdding(result.totalCostOfGoodsSold)).decimalValue.doubleValue),
             ]
         }
     }
@@ -794,7 +798,7 @@ struct HomeView: View {
 
     /// Total pendiente, barra vencido (rojo) / por vencer (Tinta) y sus importes.
     private func receivablesSummary(amountSize: CGFloat, counts: Bool) -> some View {
-        let upcoming = receivableTotal - overdueTotal
+        let upcoming = receivableTotal.saturatingSubtracting(overdueTotal)
         let overdueText = counts ? String(localized: "Vencido \(overdueTotal.money) · \(overdue.count) facturas")
             : String(localized: "Vencido \(overdueTotal.money)")
         let upcomingText = counts ? String(localized: "Por vencer \(upcoming.money) · \(openInvoices.count - overdue.count) facturas")
@@ -883,7 +887,7 @@ struct HomeView: View {
     /// Saldo de «Sales tax por pagar» según libros (el mismo que en Impuestos › Resumen).
     private var salesTaxPayable: Int64 {
         let ledger = self.ledger
-        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(0) { $0 + ledger.balance(of: $1) }
+        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(Int64(0)) { $0.saturatingAdding(ledger.balance(of: $1)) }
     }
 
     /// El sales tax a la vista en Inicio (build 7: Iván, «el resumen del sales tax debería salir en la página de inicio,
@@ -1081,7 +1085,7 @@ struct HomeView: View {
 
     private func padItem(_ section: PadSection) -> some View {
         let selected = padSection == section
-        let soonTotal = soonBills.reduce(0) { $0 + $1.balanceDue }
+        let soonTotal = soonBills.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) }
         let (icon, color, subtitle, subtitleColor, value): (String, Color, String, Color, String) = switch section {
         case .cash:
             ("building.columns", Palette.blue, accountsSummary(short: true), Palette.ink2, ledger.availableCash.moneyWhole)
@@ -1192,7 +1196,7 @@ struct HomeView: View {
         case .cash: accountsDetail
         case .results: String(localized: "\(month.start.monthYear) · ingresos, gastos y ganancia")
         case .receivables: String(localized: "\(openInvoices.count) facturas abiertas")
-        case .payables: String(localized: "Próximos 14 días · \(soonBills.reduce(0) { $0 + $1.balanceDue }.money)")
+        case .payables: String(localized: "Próximos 14 días · \(soonBills.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) }.money)")
         case .today: Date.now.formatted(.appDateTime.weekday(.wide).day().month(.wide)).sentenceCased + " · " + today.padSubtitle
         case .setAside: setAside.map { "\($0.focus.period.title) · " + String(localized: "\($0.percent) % de la ganancia") } ?? ""
         }
@@ -1314,7 +1318,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 6) {
             macTableTitle(String(localized: "Facturas por cobrar")) {
                 (Text("\(overdueTotal.money) vencido").foregroundStyle(overdueTotal > 0 ? Palette.negative : Palette.ink2)
-                 + Text(" · ") + Text("\((receivableTotal - overdueTotal).money) por vencer"))
+                 + Text(" · ") + Text("\(receivableTotal.saturatingSubtracting(overdueTotal).money) por vencer"))
                     .font(.subheadline).foregroundStyle(Palette.ink2)
             }
             TableCard {
@@ -1359,7 +1363,7 @@ struct HomeView: View {
 
     private var macPayables: some View {
         let week = Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now
-        let thisWeek = bills.filter { $0.isOpen && $0.dueDate <= week }.reduce(0) { $0 + $1.balanceDue }
+        let thisWeek = bills.filter { $0.isOpen && $0.dueDate <= week }.reduce(Int64(0)) { $0.saturatingAdding($1.balanceDue) }
         let upcoming = bills.filter { $0.isOpen && $0.balanceDue > 0 }.prefix(8)
         return VStack(alignment: .leading, spacing: 6) {
             macTableTitle(String(localized: "Cuentas por pagar · próximas")) {

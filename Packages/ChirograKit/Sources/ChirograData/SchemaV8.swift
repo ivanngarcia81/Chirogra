@@ -100,8 +100,8 @@ extension ChirograMigrationPlan {
 }
 
 extension SchemaV8.BankTransaction: CompanyOwned {
-    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<BankTransaction> {
+    public static func ownedBy(_ companyID: UUID, includeOrphans: Bool) -> Predicate<SchemaV8.BankTransaction> {
         let id: UUID? = companyID
-        return #Predicate<BankTransaction> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
+        return #Predicate<SchemaV8.BankTransaction> { $0.companyID == id || (includeOrphans && $0.companyID == nil) }
     }
 }

@@ -23,11 +23,13 @@ public struct BudgetReport: Hashable, Sendable {
         public var actual: [Int64]
         public var id: UUID { account.id }
 
-        public var totalBudget: Int64 { budget.reduce(0, +) }
-        public var totalActual: Int64 { actual.reduce(0, +) }
+        // Sin desbordar: un presupuesto copiado muchas veces con +400 % o líneas imposibles ya guardadas se quedan al
+        // máximo en vez de cerrar la app (revisión del 9-dic).
+        public var totalBudget: Int64 { budget.reduce(Int64(0)) { $0.saturatingAdding($1) } }
+        public var totalActual: Int64 { actual.reduce(Int64(0)) { $0.saturatingAdding($1) } }
         /// Real − presupuesto.
-        public var variance: Int64 { totalActual - totalBudget }
-        public func variance(at index: Int) -> Int64 { actual[index] - budget[index] }
+        public var variance: Int64 { totalActual.saturatingSubtracting(totalBudget) }
+        public func variance(at index: Int) -> Int64 { actual[index].saturatingSubtracting(budget[index]) }
         /// Ingresar más de lo previsto o gastar menos es favorable.
         public var isFavorable: Bool { account.type == .expense ? variance <= 0 : variance >= 0 }
         /// Real como porcentaje del presupuesto (nil sin presupuesto).
@@ -48,7 +50,8 @@ public struct BudgetReport: Hashable, Sendable {
 
     static func net(_ income: [Row], _ expenses: [Row], _ values: KeyPath<Row, [Int64]>, count: Int) -> [Int64] {
         (0..<count).map { index in
-            income.reduce(0) { $0 + $1[keyPath: values][index] } - expenses.reduce(0) { $0 + $1[keyPath: values][index] }
+            income.reduce(Int64(0)) { $0.saturatingAdding($1[keyPath: values][index]) }
+                .saturatingSubtracting(expenses.reduce(Int64(0)) { $0.saturatingAdding($1[keyPath: values][index]) })
         }
     }
 }
@@ -64,14 +67,16 @@ extension ReportBuilder {
         var actual: [UUID: [Int64]] = [:]
         for line in lines {
             guard let index = periods.firstIndex(where: { line.date >= $0.start && line.date <= $0.end }) else { continue }
-            actual[line.accountID, default: Array(repeating: 0, count: periods.count)][index] += line.debit - line.credit
+            let current = actual[line.accountID]?[index] ?? 0
+            actual[line.accountID, default: Array(repeating: 0, count: periods.count)][index] =
+                current.saturatingAdding(line.debit.saturatingSubtracting(line.credit))
         }
         var income: [BudgetReport.Row] = [], expenses: [BudgetReport.Row] = [], other: [BudgetReport.Row] = []
         let zeros = Array(repeating: Int64(0), count: periods.count)
         for account in accounts.sorted(by: { ($0.code, $0.name) < ($1.code, $1.name) }) {
             let planned = budget[account.id].map { values in (0..<periods.count).map { $0 < values.count ? values[$0] : 0 } } ?? zeros
             let raw = actual[account.id] ?? zeros
-            let real = raw.map { account.type.normalBalance == .debit ? $0 : -$0 }
+            let real = raw.map { account.type.normalBalance == .debit ? $0 : Int64(0).saturatingSubtracting($0) }
             let hasBudget = planned.contains { $0 != 0 }
             let hasActual = real.contains { $0 != 0 }
             guard hasBudget || (hasActual && !account.type.isBalanceSheet) else { continue }

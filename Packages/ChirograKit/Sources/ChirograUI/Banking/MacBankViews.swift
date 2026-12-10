@@ -19,7 +19,7 @@ struct BankAccountInspector: View {
     @Environment(\.modelContext) private var modelContext
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
     @State private var sync = BankFeedSync.shared
 
     var body: some View {
@@ -30,7 +30,7 @@ struct BankAccountInspector: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .combine)
-            let feed = feeds.first { $0.accountID == account.id }
+            let feed = BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections)
             if let feed, let connection = connections.first(where: { $0.id == feed.connectionID && $0.status != .disconnected }) {
                 connected(feed: feed, connection: connection)
             } else if account.subtype == .bank || account.subtype == .creditCard {
@@ -210,7 +210,7 @@ struct MacConnectedBanksPage: View {
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.sourceRaw == "plaid" }) private var plaid: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.sourceRaw == "plaid" })) private var plaid: [BankTransaction]
     @State private var sync = BankFeedSync.shared
     @State private var subscription = SubscriptionStore.shared
     @State private var selection: UUID?
@@ -231,12 +231,20 @@ struct MacConnectedBanksPage: View {
     private var noSession: Bool { shown.contains { sync.access(to: $0) == .noSession } }
     private var canAdd: Bool { shown.count < limit && !noSession }
 
+    /// «2 de 10 bancos · solo lectura»; el número, solo con un plan que trae el banco (revisión 3).
+    private var subtitle: String {
+        guard BankPlanCount.shows(subscription) else {
+            return noSession ? String(localized: "Sin sesión en este Mac") : String(localized: "Solo lectura")
+        }
+        return noSession ? String(localized: "\(shown.count) de \(limit) bancos · sin sesión en este Mac")
+            : String(localized: "\(shown.count) de \(limit) bancos · solo lectura")
+    }
+
     var body: some View {
         let rows = rows()
         MacTablePage(
             title: String(localized: "Bancos conectados"),
-            subtitle: noSession ? String(localized: "\(shown.count) de \(limit) bancos · sin sesión en este Mac")
-                : String(localized: "\(shown.count) de \(limit) bancos · solo lectura"),
+            subtitle: subtitle,
             rows: rows, footer: footer,
             query: $query, searchPrompt: Text("Banco o cuenta"),
             selection: $selection, sortOrder: [KeyPathComparator(\MacBankRow.order)],
@@ -540,9 +548,9 @@ struct MacConnectedBanksPage: View {
         return access == .otherAccount ? String(localized: "\(date) · por otra cuenta") : date
     }
 
+    /// Solo lo que trajo este banco: tras reconectar, la cuenta tiene también lo del banco de antes.
     private func broughtCount(_ connection: BankConnection) -> Int {
-        let ids = Set(feeds.filter { $0.connectionID == connection.id }.compactMap(\.accountID))
-        return plaid.filter { ids.contains($0.accountID ?? UUID()) }.count
+        BankFeedRules.broughtCount(of: connection, feeds: feeds, connections: connections, transactions: plaid)
     }
 
     // MARK: Cambios
@@ -551,10 +559,11 @@ struct MacConnectedBanksPage: View {
         feed.accountID.map { .account($0) } ?? .skip
     }
 
-    /// Cuentas de los libros del mismo tipo que no reciben ya los movimientos de otra cuenta del banco.
+    /// Cuentas de los libros del mismo tipo que no reciben ya los movimientos de otra cuenta de un banco conectado (la
+    /// regla de los libros y de las tarjetas, `BankFeedRules.takenAccounts`: las de un banco desconectado quedan libres).
     private func candidates(for feed: BankFeed) -> [Account] {
         let subtype: AccountSubtype = feed.isCreditCard ? .creditCard : .bank
-        let taken = Set(feeds.filter { $0.id != feed.id }.compactMap(\.accountID))
+        let taken = BankFeedRules.takenAccounts(feeds: feeds, connections: connections, except: feed)
         return accounts.filter { $0.subtype == subtype && !$0.isArchived && !taken.contains($0.id) }
     }
 

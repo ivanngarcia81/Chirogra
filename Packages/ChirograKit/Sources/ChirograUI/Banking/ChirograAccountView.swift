@@ -6,6 +6,13 @@ import SwiftUI
 
 // MARK: - Ajustes › Cuenta de Chirogra (canvas «Chirogra — 1.5», `Cuenta`)
 
+/// «N de 10 bancos» solo con un plan que trae el banco: sin él no hay tope que contar (QA del 8-dic).
+enum BankPlanCount {
+    static func shows(_ subscription: SubscriptionStore) -> Bool {
+        subscription.includesBank || subscription.status == .notConfigured || subscription.status == .unknown
+    }
+}
+
 /// Solo si se inició sesión (para el banco): con qué Apple ID, el plan, los bancos conectados, cerrar sesión en este
 /// aparato y borrar la cuenta (lo exigen Apple y Plaid: desconecta todos los bancos y borra la cuenta; los libros no se
 /// tocan).
@@ -15,8 +22,10 @@ struct ChirograAccountView: View {
     @State private var account = ChirograAccount.shared
     @State private var sync = BankFeedSync.shared
     @State private var subscription = SubscriptionStore.shared
-    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
-    @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    /// Los de todas las empresas: la cuenta de Chirogra, el tope de bancos y «Borrar la cuenta» son por persona, no por
+    /// empresa (revisión 3: contaba y desconectaba solo los de la empresa abierta).
+    @Query(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
+    @Query(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @State private var showsPlans = false
     @State private var asksDelete = false
     @State private var working = false
@@ -26,6 +35,13 @@ struct ChirograAccountView: View {
 
     private var banks: [BankConnection] { connections.filter { $0.status != .disconnected && sync.isMine($0) } }
     private var limit: Int { subscription.plan == .accountant ? 25 : 10 }
+
+    /// «Bancos conectados · 2 de 10» solo con un plan que trae el banco: sin él no hay tope que contar, y «0 de 10»
+    /// confundía (QA del 8-dic).
+    private var banksHeader: String {
+        BankPlanCount.shows(subscription) ? String(localized: "Bancos conectados · \(banks.count) de \(limit)")
+            : String(localized: "Bancos conectados")
+    }
 
     /// El correo oculto de Apple («…@privaterelay.appleid.com») no se enseña tal cual.
     private var hiddenEmail: Bool {
@@ -111,7 +127,7 @@ struct ChirograAccountView: View {
                 Button("Gestionar bancos…") { openSidebarItem?(.banking(.connected)) }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
             } header: {
-                SectionLabel(text: String(localized: "Bancos conectados · \(banks.count) de \(limit)"))
+                SectionLabel(text: banksHeader)
             }
             SettingsSection {
                 HStack(spacing: 12) {
@@ -206,7 +222,7 @@ struct ChirograAccountView: View {
                     Text("Gestionar bancos").foregroundStyle(Palette.brand)
                 }
             } header: {
-                SectionLabel(text: String(localized: "Bancos conectados · \(banks.count) de \(limit)"))
+                SectionLabel(text: banksHeader)
             }
             Section {
                 Button(String(localized: "Cerrar sesión en este \(device)")) { signOut() }
@@ -286,9 +302,11 @@ struct ChirograAccountView: View {
                 appleCode = code
             }
             try await BankServer.deleteAccount(appleCode: appleCode)
+            // El servidor los desconectó todos, de todas las empresas: en los libros de cada una, también.
             let books = Bookkeeper(context: modelContext)
-            for connection in (try? books.bankConnections()) ?? [] where sync.isMine(connection) {
-                try? books.disconnectBankConnection(connection)
+            let all = (try? modelContext.fetch(FetchDescriptor<BankConnection>())) ?? []
+            for connection in all where connection.status != .disconnected && sync.isMine(connection) {
+                try? BankFeedSync.pinned(books, to: connection).disconnectBankConnection(connection)
             }
             account.forget()
             dismiss()

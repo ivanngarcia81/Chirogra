@@ -56,8 +56,8 @@ export async function quienLlama(req: Request): Promise<Quien> {
   return { usuario: sesion, ambiente: "production", prueba: false };
 }
 
-/// El plan con banco de quien llama (`null` en las pruebas, que no lo necesitan) y cuántos bancos puede tener
-/// conectados; lanza `sin_plan` si su compra no trae el banco.
+/// El plan con banco de quien llama (`null` en las pruebas, que no lo necesitan) y cuántos bancos admite el plan (en la
+/// prueba gratis, `topesDelPlan` de `index.ts` pone los de la prueba); lanza `sin_plan` si su compra no trae el banco.
 export async function planDe(quien: Quien, compra: unknown): Promise<{ tope: number; plan: PlanDelBanco | null }> {
   if (quien.prueba) return { tope: TOPE_DE_PRUEBA, plan: null };
   const plan = await planDelBanco(compra);

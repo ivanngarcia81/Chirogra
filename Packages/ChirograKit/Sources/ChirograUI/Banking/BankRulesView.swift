@@ -39,7 +39,7 @@ struct BankRulesView: View {
     private var rules: [BankRule]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     /// 1.5 (canvas `Reglas`): los movimientos con logo o categoría, para poner el del comercio junto a cada regla.
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.merchantLogoURL != "" || $0.merchantCategory != "" },
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.merchantLogoURL != "" || $0.merchantCategory != "" }),
                   sort: [SortDescriptor(\BankTransaction.date, order: .reverse)])
     private var withMerchant: [BankTransaction]
     @State private var editing: BankRule?

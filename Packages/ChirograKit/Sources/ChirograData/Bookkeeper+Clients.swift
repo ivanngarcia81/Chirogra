@@ -93,10 +93,11 @@ public struct ClientSummary: Identifiable, Sendable, Equatable {
 extension Bookkeeper {
 
     /// Resumen de cada empresa para el panel de clientes, en el orden del selector (las archivadas al final).
-    public func clientSummaries(includeArchived: Bool = true, asOf date: Date = Date(),
+    /// `only`: solo esas empresas (el panel recalcula tras un guardado solo las que cambiaron; revisión del 9-dic).
+    public func clientSummaries(includeArchived: Bool = true, only: Set<UUID>? = nil, asOf date: Date = Date(),
                                 calendar: Calendar = .current) throws -> [ClientSummary] {
         let active = try resolvedCompanyID()
-        let all = try companies(includeArchived: includeArchived)
+        let all = try companies(includeArchived: includeArchived).filter { only?.contains($0.id) ?? true }
         return try (all.filter { !$0.isArchived } + all.filter(\.isArchived)).map { company in
             try forCompany(company.id).clientSummary(of: company, isActive: company.id == active, asOf: date, calendar: calendar)
         }
@@ -114,7 +115,7 @@ extension Bookkeeper {
         var summary = ClientSummary(
             id: company.id, name: company.name, entityType: company.entityType, state: company.state,
             isArchived: company.isArchived, isActive: isActive,
-            bankToReview: try count(BankTransaction.self, #Predicate { $0.statusRaw == toReview }),
+            bankToReview: try count(BankTransaction.self, BankTransaction.visible(#Predicate { $0.statusRaw == toReview })),
             overdueInvoices: overdue.count,
             overdueAmount: overdue.reduce(0) { $0 + $1.balanceDue },
             unreadNotices: try unreadNoticeCount(asOf: date, calendar: calendar),
@@ -145,8 +146,8 @@ extension Bookkeeper {
             let last = try lastSalesTaxFilingPeriod(for: agency, asOf: date, calendar: calendar)
             let lastEnd = Self.endOfDay(last.end, calendar)
             let atEnd = postedBalance(of: liability, asOf: lastEnd)
-            let paidSince = postedLedgerLines(of: liability).filter { $0.date > lastEnd }.reduce(0) { $0 + $1.debit }
-            let unpaid = atEnd - paidSince
+            let paidSince = postedLedgerLines(of: liability).filter { $0.date > lastEnd }.reduce(Int64(0)) { $0.saturatingAdding($1.debit) }
+            let unpaid = atEnd.saturatingSubtracting(paidSince)
             if unpaid > 0 {
                 candidates.append(.init(amount: unpaid, deadline: last.deadline, days: days(to: last.deadline), agencyName: agency.name))
                 continue
@@ -171,5 +172,24 @@ extension Bookkeeper {
             return .init(accountID: account.id, accountName: account.maskedName, reconciledThrough: through, days: max(days, 0))
         }
         return lags.max { ($0.days, $1.accountName) < ($1.days, $0.accountName) }
+    }
+}
+
+extension ModelContext {
+    /// Las empresas de lo que este contexto tiene sin guardar (insertado, cambiado o borrado): las de sus registros o,
+    /// de una empresa, ella misma. `nil` si alguno no tiene empresa (cuenta como de la principal): hay que mirarlas
+    /// todas. Para el panel de clientes, en `willSave` (después ya no se pueden leer los borrados).
+    public var pendingCompanyIDs: Set<UUID>? {
+        var ids = Set<UUID>()
+        for model in insertedModelsArray + changedModelsArray + deletedModelsArray {
+            if let company = model as? Company {
+                ids.insert(company.id)
+            } else if let owned = model as? any CompanyOwned, let id = owned.companyID {
+                ids.insert(id)
+            } else {
+                return nil
+            }
+        }
+        return ids
     }
 }

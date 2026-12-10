@@ -14,7 +14,6 @@ struct BankingTablePage: View {
     static let isReady = true
     @Binding var selection: UUID?
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
-    @CompanyQuery private var journalLines: [JournalLine]
     /// Cuenta elegida en las tarjetas; sin elegir, la primera (o la de `-qa.cuenta N` en Debug).
     @State private var accountID: UUID?
     @State private var monthOffset = BankingTablePage.initialMonthOffset
@@ -25,8 +24,8 @@ struct BankingTablePage: View {
     @State private var openedLedger: Account?
     @State private var importing: BankImportRequest?
     @Environment(\.openSidebarItem) private var openSidebarItem
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.matchedLineID != nil }) private var matchedFromBank: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.matchedLineID != nil })) private var matchedFromBank: [BankTransaction]
     @CompanyQuery private var reconciliations: [Reconciliation]
     // 1.5: los bancos conectados (canvas «Chirogra — 1.5», `MacBanca`).
     @Environment(\.modelContext) private var modelContext
@@ -39,7 +38,8 @@ struct BankingTablePage: View {
     @AppStorage("banca.invitacionBanco.oculta") private var inviteHidden = false
 
     var body: some View {
-        let ledger = Ledger(accounts: accounts, lines: journalLines)
+        // Solo las líneas de las cuentas de dinero, no todo el diario (revisión del 9-dic).
+        let ledger = MoneyBalances(accounts: accounts, books: Bookkeeper(context: modelContext))
         let connections = allConnections.filter { $0.status != .disconnected }
         let banner = BankBanner.current(connections, disconnected: allConnections.filter { $0.status == .disconnected }, sync: sync)
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
@@ -114,7 +114,7 @@ struct BankingTablePage: View {
                 }
                 BankAccountCards(accounts: shown, balance: { ledger.cashBalance(of: $0) }, selection: account?.id,
                                  connection: { account in
-                                     feeds.first { $0.accountID == account.id }.flatMap { feed in
+                                     BankFeedRules.feed(for: account.id, feeds: feeds, connections: connections).flatMap { feed in
                                          connections.first { $0.id == feed.connectionID }.map { ($0, feed) }
                                      }
                                  }) { picked in
@@ -205,7 +205,7 @@ struct BankingTablePage: View {
             if QABankConnect.opensFlow { connecting = true }
             if let file = QABanking.importFile { importing = BankImportRequest(file: file) }
             guard UserDefaults.standard.bool(forKey: "qa.abrir"), let id = selection,
-                  let line = journalLines.first(where: { $0.id == id }) else { return }
+                  let line = journalLine(id: id) else { return }
             openedEntry = line.entry
         }
         #endif
@@ -214,7 +214,7 @@ struct BankingTablePage: View {
     /// Conciliación del movimiento: conciliado en una conciliación terminada o abierta, emparejado con un movimiento
     /// del banco o registrado a mano.
     private func bankStatus(of movement: BankMovement) -> (text: String, color: Color) {
-        let line = journalLines.first { $0.id == movement.id }
+        let line = journalLine(id: movement.id)
         if let id = line?.reconciliationID {
             let done = reconciliations.first { $0.id == id }?.isCompleted ?? false
             return done ? (String(localized: "Conciliado"), Palette.green) : (String(localized: "Marcado en la conciliación abierta"), Palette.orange)
@@ -245,11 +245,18 @@ struct BankingTablePage: View {
                 String(localized: "Saldo al \(end.dayMonth) \(statement.closing.money)")].joined(separator: " · ")
     }
 
+    /// Libros sin ninguna línea en el diario: una sola fila pedida a SQLite (antes, todas las líneas de la empresa).
+    private var hasNoJournalLines: Bool {
+        var descriptor = FetchDescriptor<JournalLine>(predicate: CompanySession.predicate(nil))
+        descriptor.fetchLimit = 1
+        return (try? modelContext.fetch(descriptor).isEmpty) ?? false
+    }
+
     private func empty(shown: [Account], rows: [BankMovement], month: DateInterval) -> MacTableEmpty {
         if shown.isEmpty {
             return MacTableEmpty(guide: .banking, action: nil)
         }
-        if journalLines.isEmpty {
+        if hasNoJournalLines {
             // Libros nuevos: qué se verá aquí y, para empezar, el dinero que pone el dueño (plantilla de asiento).
             return MacTableEmpty(systemImage: "building.columns", title: String(localized: "Aún no hay movimientos"),
                                  message: String(localized: "Aquí verás cada cobro, gasto y pago de esta cuenta, con su saldo. Si pusiste dinero de tu bolsillo para empezar, regístralo aquí."),
@@ -275,9 +282,16 @@ struct BankingTablePage: View {
         #endif
     }
 
+    /// Una línea del diario por su id (índice del esquema 9), sin leer todas las de la empresa.
+    private func journalLine(id: UUID) -> JournalLine? {
+        var descriptor = FetchDescriptor<JournalLine>(predicate: CompanySession.predicate(#Predicate<JournalLine> { $0.id == id }))
+        descriptor.fetchLimit = 1
+        return (try? modelContext.fetch(descriptor))?.first
+    }
+
     /// La cuenta de las tarjetas que se ve (la misma regla que `body`).
     private var visibleAccount: Account? {
-        let ledger = Ledger(accounts: accounts, lines: journalLines)
+        let ledger = MoneyBalances(accounts: accounts, books: Bookkeeper(context: modelContext))
         let shown = ledger.moneyAccounts.filter { $0.subtype == .bank || $0.subtype == .creditCard || ledger.balance(of: $0) != 0 }
         return shown.first { $0.id == accountID } ?? shown[safe: Self.initialAccountIndex] ?? shown.first
     }

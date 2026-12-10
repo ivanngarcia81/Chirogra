@@ -25,7 +25,9 @@ final class BankFeedSync {
     private(set) var problems: [String: BankServerError] = [:]
     /// Lo que dejó la última sincronización de cada banco.
     private(set) var lastSummary: [String: PlaidSyncSummary] = [:]
-    @ObservationIgnored private var lastAutomatic: Date?
+    /// La última sincronización automática de cada empresa (revisión 3: era una para todas, y al cambiar de empresa la
+    /// otra no se ponía al día hasta 15 minutos después).
+    @ObservationIgnored private var lastAutomatic: [UUID: Date] = [:]
     /// Bancos recién conectados (`serverID`) cuyo primer historial se está esperando, y cuántos movimientos van llegando.
     private(set) var firstFetch: [String: FirstFetch] = [:]
 
@@ -113,19 +115,23 @@ final class BankFeedSync {
     }
 
     private func syncAllNow(context: ModelContext, automatic: Bool) async {
-        if automatic, let lastAutomatic, Date().timeIntervalSince(lastAutomatic) < Self.automaticInterval { return }
-        let books = Bookkeeper(context: context)
+        let books = Self.pinned(Bookkeeper(context: context))
+        let company = books.companyID ?? UUID()
+        if automatic, let last = lastAutomatic[company], Date().timeIntervalSince(last) < Self.automaticInterval { return }
         guard let connections = try? books.bankConnections().filter(isMine), !connections.isEmpty else { return }
-        lastAutomatic = Date()
+        lastAutomatic[company] = Date()
         await refreshStatuses(books: books)
-        for connection in connections where connection.status == .active {
+        let active = connections.filter { $0.status == .active }
+        for connection in active {
             if needsMerchantFill(connection, books: books) {
                 if await restart(connection, books: books) { merchantFilled.insert(connection.serverID) }
             } else {
                 await sync(connection, books: books)
             }
         }
-        _ = try? books.removeDuplicatePlaidTransactions()
+        // Solo en las cuentas de los libros de los bancos que se acaban de traer (antes leía todo lo de Plaid).
+        let touched = Set(active.flatMap { (try? books.bankFeeds(of: $0)) ?? [] }.compactMap(\.accountID))
+        _ = try? books.removeDuplicatePlaidTransactions(accounts: touched)
     }
 
     // MARK: Logos de lo que llegó antes (build 81)
@@ -158,7 +164,7 @@ final class BankFeedSync {
             let background = UIApplication.shared.beginBackgroundTask(withName: "Historial del banco")
             defer { UIApplication.shared.endBackgroundTask(background) }
             #endif
-            let books = Bookkeeper(context: context)
+            let books = Self.pinned(Bookkeeper(context: context), to: connection)
             for attempt in 0..<18 {
                 if attempt > 0 { try? await Task.sleep(for: .seconds(10)) }
                 if let summary = await sync(connection, books: books) { firstFetch[id]?.added += summary.added }
@@ -224,6 +230,7 @@ final class BankFeedSync {
     private func syncNow(_ connection: BankConnection, books: Bookkeeper) async -> PlaidSyncSummary? {
         let id = connection.serverID
         guard isMine(connection), !syncing.contains(id) else { return nil }
+        let books = Self.pinned(books, to: connection)
         syncing.insert(id)
         defer { syncing.remove(id) }
         do {
@@ -257,7 +264,8 @@ final class BankFeedSync {
     }
 
     /// Lo que dice el servidor de cada banco de esta cuenta: estado y cómo va el historial. Los que el servidor ya no
-    /// tiene se desconectaron desde otro aparato.
+    /// tiene se desconectaron desde otro aparato. De todas las empresas: el servidor las da todas (revisión 3: los de
+    /// las demás no se ponían al día hasta abrirlas).
     func refreshStatuses(books: Bookkeeper) async {
         #if DEBUG
         // Con `-qa.bancoDesconectados 1`, lo que dice el servidor no devuelve los bancos a activos.
@@ -269,7 +277,9 @@ final class BankFeedSync {
         hiddenNewAccounts.formIntersection(snapshot.newAccounts)
         planExpires = snapshot.planExpires
         for (id, date) in snapshot.planDisconnected { planDisconnectedAt[id] = date }
-        for connection in (try? books.bankConnections()) ?? [] where isMine(connection) {
+        let all = (try? books.context.fetch(FetchDescriptor<BankConnection>())) ?? []
+        for connection in all where connection.status != .disconnected && isMine(connection) {
+            let books = Self.pinned(books, to: connection)
             if let info = byID[connection.serverID] {
                 try? books.updateBankConnection(connection, from: info)
             } else {
@@ -280,6 +290,27 @@ final class BankFeedSync {
                 }
             }
         }
+    }
+
+    /// Los libros de la empresa de este banco, fijos para toda la operación. `Bookkeeper(context:)` sigue a la empresa
+    /// abierta en cada llamada: si se cambiaba de empresa a mitad de una sincronización (el primer historial tarda hasta
+    /// 3 minutos), lo traído se buscaba en la otra empresa, se saltaba, y el servidor lo daba por entregado: se perdía
+    /// (revisión del 9-dic). Todo banco tiene empresa (llegaron con el esquema 7); si no, se fija la abierta ahora.
+    static func pinned(_ books: Bookkeeper, to connection: BankConnection) -> Bookkeeper {
+        if let id = connection.companyID { return books.forCompany(id) }
+        return pinned(books)
+    }
+
+    /// Los libros de la empresa de una cuenta de los libros (sin empresa, huérfana: la abierta ahora), fijos.
+    static func pinned(_ books: Bookkeeper, to account: Account) -> Bookkeeper {
+        if let id = account.companyID { return books.forCompany(id) }
+        return pinned(books)
+    }
+
+    /// La empresa abierta ahora, fija.
+    static func pinned(_ books: Bookkeeper) -> Bookkeeper {
+        guard books.companyID == nil, let id = try? books.resolvedCompanyID() else { return books }
+        return books.forCompany(id)
     }
 
     /// `lastErrorCode` de un banco desconectado por pasar 30 días sin plan con banco.
@@ -303,6 +334,7 @@ final class BankFeedSync {
     @discardableResult
     func restart(_ connection: BankConnection, accountsSeen: Bool = false, books: Bookkeeper) async -> Bool {
         guard isMine(connection) else { return false }
+        let books = Self.pinned(books, to: connection)
         do {
             try await BankServer.restart(serverID: connection.serverID, accountsSeen: accountsSeen)
             if accountsSeen { newAccounts.remove(connection.serverID) }
@@ -348,6 +380,7 @@ final class BankFeedSync {
     /// cobrando.
     func disconnect(_ connection: BankConnection, books: Bookkeeper) async throws {
         guard isMine(connection) else { throw BankServerError.notSignedIn }
+        let books = Self.pinned(books, to: connection)
         do {
             try await BankServer.disconnect(serverID: connection.serverID)
         } catch BankServerError.notFound {

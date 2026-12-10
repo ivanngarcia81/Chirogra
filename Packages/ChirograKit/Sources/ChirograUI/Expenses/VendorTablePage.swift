@@ -28,13 +28,14 @@ struct VendorTablePage: View {
         return vendors.filter { !$0.isArchived }.map { vendor in
             let bills = (vendor.bills ?? []).filter { $0.status != .void }
             let expenses = vendor.expenses ?? []
-            let spent = bills.filter { calendar.component(.year, from: $0.billDate) == year }.reduce(0) { $0 + $1.total }
-                + expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0 + $1.total }
+            // Sin desbordar con importes imposibles ya guardados (revisión del 9-dic).
+            let billed = bills.filter { calendar.component(.year, from: $0.billDate) == year }.reduce(Int64(0)) { $0.saturatingAdding($1.total) }
+            let spent = expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(billed) { $0.saturatingAdding($1.total) }
             // Lo pagado en el año (pagos de facturas y gastos), que es lo que cuenta para el 1099.
             let payments: [BillPayment] = bills.flatMap { $0.payments ?? [] }
-            let paidBills: Int64 = payments.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0 + $1.amount }
-            let paidExpenses: Int64 = expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0 + $1.total }
-            let paid = paidBills + paidExpenses
+            let paidBills: Int64 = payments.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0.saturatingAdding($1.amount) }
+            let paidExpenses: Int64 = expenses.filter { calendar.component(.year, from: $0.date) == year }.reduce(0) { $0.saturatingAdding($1.total) }
+            let paid = paidBills.saturatingAdding(paidExpenses)
             let last = (bills.map(\.billDate) + expenses.map(\.date)).max()
             let preferred = [vendor.preferredPaymentMethod?.title, accounts.account(vendor.preferredPaymentAccountID)?.paymentLabel]
                 .compactMap { $0 }.joined(separator: " · ")
@@ -68,7 +69,7 @@ struct VendorTablePage: View {
     var body: some View {
         let rows = active
         let shown = filtered(rows)
-        let owed = rows.reduce(0) { $0 + $1.openBalance }
+        let owed = rows.reduce(Int64(0)) { $0.saturatingAdding($1.openBalance) }
         // Solo los que ya llegan al mínimo del año (`Form1099`): marcados pero por debajo, todavía no requieren el formulario.
         let with1099 = rows.filter { $0.is1099 && Form1099.reachesThreshold(paid: $0.paidThisYear, taxYear: year) }.count
         MacTablePage(

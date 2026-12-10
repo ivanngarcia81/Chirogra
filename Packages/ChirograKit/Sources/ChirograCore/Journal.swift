@@ -69,9 +69,9 @@ public struct JournalEntryDraft: Hashable, Sendable {
         self.lines = lines
     }
 
-    public var totalDebits: Int64 { lines.reduce(0) { $0 + $1.debit } }
-    public var totalCredits: Int64 { lines.reduce(0) { $0 + $1.credit } }
-    public var difference: Int64 { totalDebits - totalCredits }
+    public var totalDebits: Int64 { lines.reduce(0) { $0.saturatingAdding($1.debit) } }
+    public var totalCredits: Int64 { lines.reduce(0) { $0.saturatingAdding($1.credit) } }
+    public var difference: Int64 { totalDebits.saturatingSubtracting(totalCredits) }
     public var isBalanced: Bool { difference == 0 }
 
     /// Asiento espejo que anula a este (§4.2): mismas cuentas, lados intercambiados.
@@ -103,6 +103,8 @@ public enum JournalValidationError: Error, Hashable, Sendable {
     case tooFewLines(count: Int)
     case emptyLine(index: Int)
     case negativeAmount(index: Int)
+    /// Más de `Money.maximumMinorUnits` ($100 mil millones) en una línea.
+    case amountTooLarge(index: Int)
     case bothSides(index: Int)
     case singleAccount
     case unbalanced(debits: Int64, credits: Int64)
@@ -118,6 +120,10 @@ public struct JournalValidator: Sendable {
     public var calendar: Calendar
     /// Si es `nil` no se comprueban las cuentas (útil para validar solo la estructura).
     public var accountLookup: (@Sendable (UUID) -> AccountInfo?)?
+    /// Deja pasar líneas de más de `Money.maximumMinorUnits`. Solo para revertir o anular un asiento que ya estaba en
+    /// los libros por encima del tope (de la 1.4, de iCloud o de una copia vieja): sin esto no había forma de quitarlo.
+    /// Nunca para asientos nuevos (revisión del 9-dic).
+    public var allowsAmountsAboveLimit = false
 
     public init(
         lockDate: Date? = nil,
@@ -140,6 +146,8 @@ public struct JournalValidator: Sendable {
         for (index, line) in entry.lines.enumerated() {
             if line.debit < 0 || line.credit < 0 {
                 errors.append(.negativeAmount(index: index))
+            } else if !allowsAmountsAboveLimit, line.debit > Money.maximumMinorUnits || line.credit > Money.maximumMinorUnits {
+                errors.append(.amountTooLarge(index: index))
             } else if line.debit > 0 && line.credit > 0 {
                 errors.append(.bothSides(index: index))
             } else if line.debit == 0 && line.credit == 0 {
@@ -159,7 +167,7 @@ public struct JournalValidator: Sendable {
             errors.append(.singleAccount)
         }
 
-        if !entry.isBalanced {
+        if !entry.isBalanced, !errors.contains(where: { if case .amountTooLarge = $0 { true } else { false } }) {
             errors.append(.unbalanced(debits: entry.totalDebits, credits: entry.totalCredits))
         }
 

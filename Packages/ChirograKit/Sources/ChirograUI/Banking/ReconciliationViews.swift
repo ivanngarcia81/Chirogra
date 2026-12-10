@@ -1,5 +1,6 @@
 import ChirograCore
 import ChirograData
+import CoreData
 import SwiftData
 import SwiftUI
 
@@ -17,7 +18,7 @@ nonisolated struct ReconciliationItem: Identifiable {
     let title: String
     /// Efecto en la cuenta como debe − haber (en un banco, + depósito; en una tarjeta, + pago).
     let amount: Int64
-    let isCleared: Bool
+    var isCleared: Bool
     let order: Int
     var withdrawal: Int64 { amount < 0 ? -amount : 0 }
     var deposit: Int64 { amount > 0 ? amount : 0 }
@@ -25,17 +26,27 @@ nonisolated struct ReconciliationItem: Identifiable {
     var clearedRank: Int { isCleared ? 1 : 0 }
 }
 
-/// Todo lo que pinta una sesión abierta (se calcula en cada dibujo con `Bookkeeper`).
+/// Todo lo que pinta una sesión abierta. Se lee una vez (`ReconciliationSnapshotCache`) y al marcar se actualiza solo
+/// lo marcado (`setCleared`): antes se volvía a leer toda la cuenta en cada dibujo (con 10.000 asientos, 7 s por casilla).
 struct ReconciliationSnapshot {
     let reconciliation: Reconciliation
-    let items: [ReconciliationItem]
+    private(set) var items: [ReconciliationItem]
     let lines: [UUID: JournalLine]
-    let summary: ReconciliationSummary
+    private(set) var summary: ReconciliationSummary
     /// Las emparejadas con el banco que aún no están marcadas.
-    let suggested: [JournalLine]
+    private(set) var suggested: [JournalLine]
+    /// Saldo en libros de la cuenta (la sección «Hoy»): marcar no lo cambia.
+    let booksBalance: Int64
+    /// Las emparejadas con el banco, marcadas o no (para rehacer `suggested` al marcar).
+    private let matched: Set<UUID>
+    /// Lo que cada partida suma al saldo en el lado normal de la cuenta (para el resumen al marcar).
+    private let effects: [UUID: Int64]
+    /// Dónde está cada partida en `items`.
+    private let positions: [UUID: Int]
 
     init?(_ reconciliation: Reconciliation, books: Bookkeeper) {
-        guard let lines = try? books.reconciliationLines(reconciliation),
+        guard let account = try? books.account(id: reconciliation.accountID),
+              let lines = try? books.reconciliationLines(reconciliation),
               let summary = try? books.summary(of: reconciliation) else { return nil }
         self.reconciliation = reconciliation
         self.summary = summary
@@ -44,10 +55,111 @@ struct ReconciliationSnapshot {
             ReconciliationItem(id: line.id, date: line.entry?.date ?? .now, title: line.entry?.bankTitle ?? "",
                                amount: line.debit - line.credit, isCleared: line.reconciliationID == reconciliation.id, order: index)
         }
-        suggested = (try? books.suggestedClearedLines(reconciliation)) ?? []
+        effects = Dictionary(lines.map { ($0.id, account.type.naturalBalance(debit: $0.ledgerDebit, credit: $0.ledgerCredit)) },
+                             uniquingKeysWith: { first, _ in first })
+        positions = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Lo mismo que `suggestedClearedLines`, con las líneas ya leídas.
+        let matched = (try? books.bankMatchedLineIDs(reconciliation)) ?? []
+        self.matched = matched
+        suggested = lines.filter { $0.reconciliationID == nil && matched.contains($0.id) }
+        booksBalance = LedgerView.ledger(for: account, from: nil, to: nil).closingBalance
     }
 
     var clearedText: String { String(localized: "\(summary.clearedCount) de \(items.count)") }
+
+    /// Lo que daría volver a leerla después de `Bookkeeper.setCleared(ids, cleared, in: reconciliation)`: cambian las
+    /// partidas que no estaban así, el resumen y las emparejadas por marcar.
+    mutating func setCleared(_ ids: [UUID], _ cleared: Bool) {
+        let changing = Set(ids)
+        for index in items.indices where changing.contains(items[index].id) && items[index].isCleared != cleared {
+            let effect = effects[items[index].id] ?? 0
+            // Como `Bookkeeper.summary(of:)`: importes recortados al tope y sumas que no desbordan.
+            if effect >= 0 {
+                summary.clearedIncreases = cleared ? summary.clearedIncreases.saturatingAdding(effect)
+                    : summary.clearedIncreases.saturatingSubtracting(effect)
+            } else {
+                summary.clearedDecreases = cleared ? summary.clearedDecreases.saturatingSubtracting(effect)
+                    : summary.clearedDecreases.saturatingAdding(effect)
+            }
+            summary.clearedCount += cleared ? 1 : -1
+            items[index].isCleared = cleared
+        }
+        suggested = items.filter { !$0.isCleared && matched.contains($0.id) }.compactMap { lines[$0.id] }
+    }
+
+    /// La línea recién guardada cambia lo que enseña la sesión: es de la cuenta y no está, o está y ya no es de la
+    /// cuenta, no está marcada (o sin marcar) como aquí o cambió su importe.
+    func changes(with line: JournalLine) -> Bool {
+        let inAccount = line.account?.id == reconciliation.accountID
+        guard let position = positions[line.id] else { return inAccount }
+        let item = items[position]
+        return !inAccount || line.reconciliationID != (item.isCleared ? reconciliation.id : nil) || item.amount != line.debit - line.credit
+    }
+}
+
+/// La sesión abierta ya leída, para no rehacerla en cada dibujo. Se vuelve a leer cuando cambia la conciliación (otra,
+/// o su fecha o saldos) o cuando un guardado cambia algo que la sesión enseña y no está ya en ella (`isStale(after:)`):
+/// otra pantalla, otro aparato o una sincronización. No es observable: quien la usa redibuja con su propio estado.
+@MainActor
+final class ReconciliationSnapshotCache {
+    private struct Key: Equatable {
+        let id: UUID
+        let statementDate: Date
+        let endingBalance: Int64
+        let beginningBalance: Int64
+    }
+
+    private var key: Key?
+    private(set) var snapshot: ReconciliationSnapshot?
+
+    func snapshot(for reconciliation: Reconciliation, books: Bookkeeper) -> ReconciliationSnapshot? {
+        let key = Key(id: reconciliation.id, statementDate: reconciliation.statementDate,
+                      endingBalance: reconciliation.statementEndingBalance, beginningBalance: reconciliation.beginningBalance)
+        if key != self.key || snapshot == nil {
+            snapshot = ReconciliationSnapshot(reconciliation, books: books)
+            self.key = key
+        }
+        return snapshot
+    }
+
+    /// Tras marcar aquí (ya guardado).
+    func setCleared(_ ids: [UUID], _ cleared: Bool) { snapshot?.setCleared(ids, cleared) }
+
+    /// La próxima vez se vuelve a leer.
+    func invalidate() { snapshot = nil }
+
+    /// Entidades cuyos cambios pueden cambiar la sesión.
+    static let watched: Set<String> = [Schema.entityName(for: JournalLine.self), Schema.entityName(for: JournalEntry.self),
+                                       Schema.entityName(for: BankTransaction.self)]
+
+    /// Un guardado (`ModelContext.didSave`) cambió asientos, líneas o movimientos del banco que la sesión no tiene así.
+    /// Lo que se acaba de marcar en la pantalla ya está en la sesión: no hace falta volver a leerla. Lo guardado en otro
+    /// contexto (las automatizaciones) se da por cambiado.
+    func isStale(after note: Notification, context: ModelContext) -> Bool {
+        guard let snapshot else { return false }
+        func identifiers(_ key: ModelContext.NotificationKey) -> [PersistentIdentifier] {
+            (note.userInfo?[key.rawValue] ?? note.userInfo?[key]) as? [PersistentIdentifier] ?? []
+        }
+        let updated = identifiers(.updatedIdentifiers).filter { Self.watched.contains($0.entityName) }
+        let others = (identifiers(.insertedIdentifiers) + identifiers(.deletedIdentifiers)).filter { Self.watched.contains($0.entityName) }
+        guard !updated.isEmpty || !others.isEmpty else { return false }
+        guard others.isEmpty, (note.object as? ModelContext) === context else { return true }
+        let lineEntity = Schema.entityName(for: JournalLine.self)
+        return updated.contains { id in
+            guard id.entityName == lineEntity, let line: JournalLine = context.registeredModel(for: id) else { return true }
+            return snapshot.changes(with: line)
+        }
+    }
+
+    /// Cambios de iCloud o de otro contexto que el del hilo principal acaba de incorporar
+    /// (`NSManagedObjectContext.didMergeChangesObjectIDsNotification`).
+    func isStale(afterMerge note: Notification) -> Bool {
+        guard snapshot != nil else { return false }
+        let keys = [NSInsertedObjectIDsKey, NSUpdatedObjectIDsKey, NSDeletedObjectIDsKey, NSRefreshedObjectIDsKey, NSInvalidatedObjectIDsKey]
+        return keys.contains { key in
+            (note.userInfo?[key] as? Set<NSManagedObjectID>)?.contains { Self.watched.contains($0.entity.name ?? "") } ?? false
+        }
+    }
 }
 
 extension Account {
@@ -210,8 +322,11 @@ struct ReconciliationView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @CompanyQuery(sort: \Reconciliation.statementDate, order: .reverse) private var allReconciliations: [Reconciliation]
-    /// Para redibujar al marcar (las líneas cambian `reconciliationID`).
-    @CompanyQuery private var journalLines: [JournalLine]
+    /// La sesión abierta ya leída: antes se leía en cada dibujo, y una `@Query` de todas las líneas del diario redibujaba
+    /// en cada guardado (con 10.000 asientos, 7 s por casilla).
+    @State private var snapshots = ReconciliationSnapshotCache()
+    /// Sube al marcar y cuando hay que volver a leer la sesión (`snapshots` no es observable).
+    @State private var revision = 0
     @State private var statementDate = Date.now
     @State private var endingBalance: Int64 = 0
     @State private var beginningBalance: Int64 = 0
@@ -227,13 +342,22 @@ struct ReconciliationView: View {
     private var lastCompleted: Reconciliation? { reconciliations.first(where: \.isCompleted) }
 
     var body: some View {
-        _ = journalLines.count
+        _ = revision
         return Group {
-            if let open, let snapshot = ReconciliationSnapshot(open, books: books) {
+            if let open, let snapshot = snapshots.snapshot(for: open, books: books) {
                 session(snapshot)
             } else {
-                startForm
+                // Terminada o cancelada: si se reabre, se vuelve a leer.
+                startForm.onAppear { snapshots.invalidate() }
             }
+        }
+        // Lo que cambie las partidas desde otro sitio (otra pantalla, las automatizaciones, iCloud) vuelve a leerla.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { note in
+            if snapshots.isStale(after: note, context: context) { reloadSnapshot() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSManagedObjectContext.didMergeChangesObjectIDsNotification)
+            .filter { _ in Thread.isMainThread }.receive(on: RunLoop.main)) { note in
+            if snapshots.isStale(afterMerge: note) { reloadSnapshot() }
         }
         .navigationTitle(account.maskedName)
         #if os(macOS)
@@ -275,7 +399,7 @@ struct ReconciliationView: View {
         try? await Task.sleep(for: .seconds(1))
         if open == nil, defaults.bool(forKey: "qa.conciliarEmpezar") { start() }
         try? await Task.sleep(for: .seconds(0.6))
-        if let open, defaults.string(forKey: "qa.conciliarMarcar") == "todas", let snapshot = ReconciliationSnapshot(open, books: books) {
+        if let open, defaults.string(forKey: "qa.conciliarMarcar") == "todas", let snapshot = snapshots.snapshot(for: open, books: books) {
             toggle(snapshot.items.filter { !$0.isCleared }.map(\.id), true, snapshot)
             // `-qa.conciliarCuadrar 1`: el saldo del extracto pasa a ser el conciliado (diferencia 0).
             if defaults.bool(forKey: "qa.conciliarCuadrar"), let summary = try? books.summary(of: open) {
@@ -388,8 +512,7 @@ struct ReconciliationView: View {
                 SectionLabel(text: String(localized: "\(account.maskedName) · extracto al \(snapshot.reconciliation.statementDate.dayMonth)"))
             }
             // 1.5 (canvas `Conciliar`): el saldo de hoy según el banco y el PDF del extracto del mes.
-            BankBalanceSections(account: account, booksBalance: LedgerView.ledger(for: account, from: nil, to: nil).closingBalance,
-                                todayOnly: true)
+            BankBalanceSections(account: account, booksBalance: snapshot.booksBalance, todayOnly: true)
             ReconciliationStatementSection(account: account, closing: snapshot.reconciliation.statementDate)
                 .id("extracto")
             Section {
@@ -479,8 +602,21 @@ struct ReconciliationView: View {
     private func toggle(_ ids: [UUID], _ cleared: Bool, _ snapshot: ReconciliationSnapshot) {
         let lines = ids.compactMap { snapshot.lines[$0] }
         SubscriptionStore.shared.whenWritable {
-            act { try books.setCleared(lines, cleared, in: snapshot.reconciliation) }
+            do {
+                try books.setCleared(lines, cleared, in: snapshot.reconciliation)
+                // Solo lo marcado: no se vuelve a leer la cuenta.
+                snapshots.setCleared(ids, cleared)
+                revision += 1
+            } catch {
+                errorMessage = error.localizedDescription
+                reloadSnapshot()
+            }
         }
+    }
+
+    private func reloadSnapshot() {
+        snapshots.invalidate()
+        revision += 1
     }
 
     private func update(_ date: Date?, _ balance: Int64?) {
@@ -725,8 +861,7 @@ private struct ReconciliationMacSession: View {
                         MacInspectorRow(String(localized: "Saldo conciliado"), value: summary.clearedBalance.money, bold: true)
                     }
                     // 1.5 (canvas `Conciliar`): el saldo de hoy según el banco y el PDF del extracto del mes.
-                    BankTodayInspectorSection(account: account,
-                                              booksBalance: LedgerView.ledger(for: account, from: nil, to: nil).closingBalance)
+                    BankTodayInspectorSection(account: account, booksBalance: snapshot.booksBalance)
                     ReconciliationStatementSection(account: account, closing: snapshot.reconciliation.statementDate)
                 }
                 .padding(.horizontal, 16)
@@ -755,20 +890,44 @@ private struct ReconciliationMacSession: View {
 
 extension View {
     /// En el Mac, un campo de formulario con su etiqueta a la izquierda (el `TextField` de `MoneyField` no la pone en
-    /// un `Form` agrupado); en iOS, tal cual.
-    /// En iOS con el estilo del sistema, como `SettingsField`: el de la app (`InkValueLabeledContentStyle`) deja el
-    /// valor en `fixedSize`, y el campo medía lo que su texto de ayuda; tocar el resto de la fila no le daba el foco
-    /// (QA del iPad, 11-nov).
+    /// un `Form` agrupado). En iOS, la etiqueta y el campo, que ocupa el resto de la fila: así tocar ahí le da el foco
+    /// (con `InkValueLabeledContentStyle` el campo medía lo que su texto de ayuda, QA del iPad del 11-nov).
     @ViewBuilder
     func labeledField(_ title: String) -> some View {
         #if os(macOS)
         LabeledContent(title) { self.labelsHidden().multilineTextAlignment(.trailing) }
         #else
-        LabeledContent(title) { self.multilineTextAlignment(.trailing) }
-            .labeledContentStyle(.automatic)
+        modifier(LabeledFieldRow(title: title))
         #endif
     }
 }
+
+#if os(iOS)
+/// La etiqueta primero y el campo con el resto de la fila: con `LabeledContent` el campo se quedaba con media fila vacía
+/// y «Saldo final del extracto» salía cortado («Saldo final del extra…», QA del 8-dic); la prioridad no le llega a su
+/// etiqueta. Con letra grande la etiqueta baja de línea, y en los tamaños de accesibilidad va encima, como en las filas
+/// del sistema. VoiceOver la lee del campo, que lleva el mismo título.
+private struct LabeledFieldRow: ViewModifier {
+    let title: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).accessibilityHidden(true)
+                content.multilineTextAlignment(.leading)
+            }
+        } else {
+            HStack(spacing: 12) {
+                Text(title)
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+                content.multilineTextAlignment(.trailing).frame(minWidth: 88)
+            }
+        }
+    }
+}
+#endif
 
 /// En la columna de detalle del iPad, el formulario en su columna de lectura (`readableDetailWidth`).
 private struct ReadableIfDetail: ViewModifier {

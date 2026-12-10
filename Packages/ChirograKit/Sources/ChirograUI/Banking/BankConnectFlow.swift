@@ -28,7 +28,37 @@ enum BankConnectProblem: Equatable {
     case limit
     /// Falló el servidor de Chirogra: no es el internet ni el banco (canvas `ErrorServidor`).
     case server
+    /// Revisión 3: conectó muchos bancos nuevos en 30 días. Volver a intentarlo ahora no sirve: hay que esperar.
+    case connectionsLimit
+    /// Durante la prueba gratis ya conectó los bancos que admite: como `connectionsLimit`, con su texto.
+    case trialLimit
+    /// Revisión 3: ese banco ya está conectado (o pide volver a entrar): mejor «Volver a entrar» que conectarlo otra vez,
+    /// que repetiría el historial y Plaid cobraría los dos.
+    case alreadyConnected(BankConnection)
     case other(String)
+}
+
+/// Qué hacer cuando Plaid termina bien una ventana: en el iPhone y el iPad, LinkKit; en el Mac, el navegador, con el
+/// servidor que no canjea (`BankServer.BrowserState.linked`). Lo mismo en los dos.
+enum BankLinkNext: Equatable {
+    /// Era una ventana para volver a entrar a este banco (o elegir otras cuentas, o dar permiso para extractos).
+    case reconnected(BankConnection)
+    /// Revisión 3: ese banco ya está conectado. Sin canjear el `public_token` no se crea otra conexión (Plaid recomienda
+    /// mirarlo antes de canjearlo).
+    case alreadyConnected(BankConnection)
+    /// Un banco nuevo: el servidor canjea el `public_token` (`BankServer.connect`).
+    case connect(linkToken: String, publicToken: String)
+
+    /// `connections`: los bancos vivos que esta cuenta de Chirogra puede tocar; `feeds`, sus cuentas.
+    static func after(_ success: PlaidLinkSuccess, linkToken: String, updating: BankConnection?,
+                      connections: [BankConnection], feeds: [BankFeed]) -> BankLinkNext {
+        if let updating { return .reconnected(updating) }
+        if let existing = BankFeedRules.existingConnection(institution: success.institution, masks: success.masks,
+                                                          connections: connections, feeds: feeds) {
+            return .alreadyConnected(existing)
+        }
+        return .connect(linkToken: linkToken, publicToken: success.publicToken)
+    }
 }
 
 struct BankConnectFlow: View {
@@ -62,6 +92,11 @@ struct BankConnectFlow: View {
     /// Plaid (hace falta la sesión de Apple): desde entonces esa cuenta conecta bancos de prueba.
     @State private var reviewCode: String?
     @State private var reviewCodeError: String?
+    /// Revisión 3: el banco que ya estaba conectado y en el que se vuelve a entrar en vez de conectarlo otra vez.
+    @State private var relogin: BankConnection?
+
+    /// El banco ya conectado en el que se entra con Plaid (volver a entrar, otras cuentas, extractos), si alguno.
+    private var updating: BankConnection? { reconnect ?? relogin }
 
     init(reconnect: BankConnection? = nil, signInOnly: Bool = false, newAccountsFor: BankConnection? = nil,
          statementsFor: BankConnection? = nil, onManageBanks: (() -> Void)? = nil) {
@@ -156,11 +191,9 @@ struct BankConnectFlow: View {
                idealHeight: step.isCompact ? 380 : step == .explain ? 490 : step == .plans ? 380 : step.isWide ? 480 : 680)
         #endif
         .interactiveDismissDisabled(working)
-        .plaidLink($plaidRequest) { publicToken in
+        .plaidLink($plaidRequest) { success in
             guard let link = lastLinkToken else { return }
-            Task {
-                if let reconnect { await reconnected(reconnect) } else { await connect(linkToken: link, publicToken: publicToken) }
-            }
+            Task { await linked(success, linkToken: link) }
         } onExit: { message, institution in
             step = message == nil ? .problem(.cancelled) : .problem(.bankDown(institution))
         }
@@ -186,7 +219,14 @@ struct BankConnectFlow: View {
                 Task { await signIn(token: token, nonce: nonce) }
             }, onFailure: { appleFailed = true }, onLater: close)
         case .browser(let link, let url):
-            BankBrowserStep(link: link, url: url) { state in Task { await browserFinished(state) } }
+            BankBrowserStep(link: link, url: url) { state in Task { await browserFinished(state) } } onFailed: { error in
+                // La ventana ya no existe en el servidor (caducó o ya terminó): como si se hubiera cerrado.
+                if case .notFound = error as? BankServerError {
+                    withAnimation { step = .problem(.cancelled) }
+                } else {
+                    fail(error)
+                }
+            }
         case .accounts(let connection):
             BankAccountsChoiceView(connection: connection) {
                 BankFeedSync.shared.fetchFirstHistory(connection, context: modelContext)
@@ -255,7 +295,7 @@ struct BankConnectFlow: View {
             feedsBefore = Set(((try? Bookkeeper(context: modelContext).bankFeeds(of: newAccountsFor)) ?? []).map(\.id))
         }
         do {
-            if let code = reviewCode, reconnect == nil {
+            if let code = reviewCode, updating == nil {
                 do {
                     try await BankServer.useReviewCode(code)
                     reviewCode = nil
@@ -269,20 +309,20 @@ struct BankConnectFlow: View {
             }
             #if DEBUG
             // `-qa.bancoSinVentana 1`: el banco de prueba de Plaid sin su ventana (en el simulador no se puede escribir en ella).
-            if reconnect == nil, BankServer.testSecret != nil, UserDefaults.standard.bool(forKey: "qa.bancoSinVentana") {
+            if updating == nil, BankServer.testSecret != nil, UserDefaults.standard.bool(forKey: "qa.bancoSinVentana") {
                 await finishedConnecting(try await BankServer.connectTest(company: companyID))
                 return
             }
             #endif
             #if os(macOS)
-            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
+            let token = try await BankServer.linkToken(company: companyID, reconnect: updating?.serverID,
                                                        newAccounts: newAccountsFor != nil, statements: statementsFor != nil,
                                                        browser: true, language: language)
             guard let url = token.url else { throw BankServerError.server }
             NSWorkspace.shared.open(url)
             withAnimation { step = .browser(link: token.link_token, url: url) }
             #else
-            let token = try await BankServer.linkToken(company: companyID, reconnect: reconnect?.serverID,
+            let token = try await BankServer.linkToken(company: companyID, reconnect: updating?.serverID,
                                                        newAccounts: newAccountsFor != nil, statements: statementsFor != nil,
                                                        browser: false, language: language)
             lastLinkToken = token.link_token
@@ -305,6 +345,8 @@ struct BankConnectFlow: View {
             return
         case .offline: problem = .offline
         case .limit: problem = .limit
+        case .connectionsLimit: problem = .connectionsLimit
+        case .trialLimit: problem = .trialLimit
         case .plaid: problem = .bankDown(nil)
         // Al servidor le faltan las llaves de Plaid: no es el banco (build 75, el usuario vio «El banco no responde»).
         case .disabled: problem = .server
@@ -337,6 +379,19 @@ struct BankConnectFlow: View {
             }
         } catch {
             withAnimation { step = .problem(.other(error.localizedDescription)) }
+        }
+    }
+
+    /// Plaid terminó bien (iPhone: LinkKit; Mac: el navegador, con el servidor que no canjea): volver a entrar, avisar
+    /// de que ese banco ya está conectado (con los bancos que esta cuenta de Chirogra puede tocar) o conectarlo.
+    private func linked(_ success: PlaidLinkSuccess, linkToken: String) async {
+        let books = Bookkeeper(context: modelContext)
+        let live = ((try? books.bankConnections()) ?? []).filter { BankFeedSync.shared.isMine($0) }
+        switch BankLinkNext.after(success, linkToken: linkToken, updating: updating, connections: live,
+                                  feeds: (try? books.bankFeeds()) ?? []) {
+        case .reconnected(let connection): await reconnected(connection)
+        case .alreadyConnected(let existing): withAnimation { step = .problem(.alreadyConnected(existing)) }
+        case .connect(let link, let publicToken): await connect(linkToken: link, publicToken: publicToken)
         }
     }
 
@@ -384,7 +439,13 @@ struct BankConnectFlow: View {
         switch state {
         case .waiting: return
         case .cancelled: withAnimation { step = .problem(.cancelled) }
-        case .reconnected: if let reconnect { await reconnected(reconnect) }
+        case .reconnected: if let updating { await reconnected(updating) }
+        case .linked(let success):
+            // El `link_token` de esta ventana, para «conectar»; mientras, sin «Cancelar» (el servidor está canjeando).
+            guard case .browser(let link, _) = step else { return }
+            withAnimation { step = .opening }
+            await linked(success, linkToken: link)
+        // El servidor de antes ya lo canjeó.
         case .connected(let result): await finishedConnecting(result)
         }
     }
@@ -398,13 +459,19 @@ struct BankConnectFlow: View {
         case .limit:
             close()
             onManageBanks?()
+        case .connectionsLimit, .trialLimit:
+            close()
+        case .alreadyConnected(let existing):
+            relogin = existing
+            withAnimation { step = .opening }
+            Task { await openPlaid() }
         }
     }
 
     private func secondary(for problem: BankConnectProblem) {
         switch problem {
         case .limit: withAnimation { step = .plans }
-        case .bankDown, .server: withAnimation { step = .importFile }
+        case .bankDown, .server, .connectionsLimit, .trialLimit: withAnimation { step = .importFile }
         default: close()
         }
     }
@@ -412,7 +479,7 @@ struct BankConnectFlow: View {
 }
 
 #if DEBUG
-/// QA del camino de conectar: `-qa.bancoPaso explica|planes|apple|appleError|cancelado|sinInternet|banco|sinCuentas|tope`
+/// QA del camino de conectar: `-qa.bancoPaso explica|planes|apple|appleError|cancelado|sinInternet|banco|sinCuentas|tope|topePrueba`
 /// abre la hoja en ese paso (Banca la abre sola con `-qa.bancoFlujo 1`).
 enum QABankConnect {
     static var opensFlow: Bool { UserDefaults.standard.bool(forKey: "qa.bancoFlujo") }
@@ -429,6 +496,7 @@ enum QABankConnect {
         case "banco": .problem(.bankDown("Ribera Bank"))
         case "sinCuentas": .problem(.noAccounts("Ribera Bank"))
         case "tope": .problem(.limit)
+        case "topePrueba": .problem(.trialLimit)
         case "servidor": .problem(.server)
         default: nil
         }
@@ -640,15 +708,27 @@ private struct BankExplainStep: View {
                         .font(.footnote).tint(Palette.brand)
                         .padding(.horizontal, 32).padding(.top, 10)
                 }
+                #if os(macOS)
                 reviewCodeLink
+                    .padding(.horizontal, 32).padding(.top, 8)
+                #endif
             }
             .padding(.bottom, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Palette.background)
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            #if os(macOS)
             BankSheetFooter(note: String(localized: "Al continuar se abre la ventana de Plaid para elegir tu banco."),
                             title: String(localized: "Continuar"), working: working, action: onContinue)
+            #else
+            // En el iPhone y el iPad, debajo de «Continuar»: al final de lo de arriba quedaba medio tapado por el pie
+            // hasta bajar (en inglés, QA del 8-dic), y es lo que tiene que encontrar el revisor de Apple.
+            BankSheetFooter(note: String(localized: "Al continuar se abre la ventana de Plaid para elegir tu banco."),
+                            title: String(localized: "Continuar"), working: working, action: onContinue) {
+                reviewCodeLink
+            }
+            #endif
         }
         .alert("Código de prueba", isPresented: $askingCode) {
             TextField("Código", text: $typedCode)
@@ -669,8 +749,14 @@ private struct BankExplainStep: View {
 
     /// Revisión de Apple (decisión del usuario, 6-dic): el revisor escribe aquí el código de las notas para Apple y
     /// conecta un banco de prueba de Plaid. Para todos los demás es solo un enlace discreto.
+    /// En el Mac, a la izquierda bajo el enlace de privacidad; en el iPhone y el iPad, centrado en el pie.
     private var reviewCodeLink: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        #if os(macOS)
+        let alignment = HorizontalAlignment.leading
+        #else
+        let alignment = HorizontalAlignment.center
+        #endif
+        return VStack(alignment: alignment, spacing: 4) {
             Button {
                 typedCode = reviewCode ?? ""
                 askingCode = true
@@ -684,12 +770,23 @@ private struct BankExplainStep: View {
             .buttonStyle(.plain)
             .font(.footnote)
             .foregroundStyle(Palette.brand)
+            #if os(iOS)
+            // El mínimo de Apple para tocar (revisión 3: tenía 32).
+            .frame(minHeight: Metrics.target)
+            .contentShape(Rectangle())
+            #endif
             if let reviewCodeError {
                 Text(reviewCodeError).font(.footnote).foregroundStyle(Palette.negative)
                     .fixedSize(horizontal: false, vertical: true)
+                    #if os(iOS)
+                    .multilineTextAlignment(.center)
+                    #endif
             }
         }
-        .padding(.horizontal, 32).padding(.top, 8)
+        // El aviso aparece al volver de Plaid, sin que la persona toque nada: VoiceOver lo lee (revisión 3).
+        .onChange(of: reviewCodeError, initial: true) { _, message in
+            if let message { AccessibilityNotification.Announcement(message).post() }
+        }
     }
 
     private func point(_ systemImage: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey, first: Bool = false) -> some View {
@@ -793,6 +890,8 @@ private struct BankBrowserStep: View {
     let link: String
     let url: URL?
     let onFinished: (BankServer.BrowserState) -> Void
+    /// Un fallo que no se arregla esperando (el tope de bancos, la ventana ya no existe, Plaid): termina la espera.
+    let onFailed: (Error) -> Void
     @State private var problem: String?
     @Environment(\.bankSheetCancel) private var cancel
 
@@ -831,9 +930,16 @@ private struct BankBrowserStep: View {
                     if case .waiting = state { problem = nil; continue }
                     onFinished(state)
                     return
+                } catch is CancellationError {
+                    return
+                } catch BankServerError.offline {
+                    // Sin internet un momento: no corta la espera.
+                    problem = BankText.message(for: BankServerError.offline)
                 } catch {
-                    // Un fallo suelto no corta la espera.
-                    problem = BankText.message(for: error)
+                    // Lo demás (el tope de bancos, 403; la ventana que ya no existe, 404; un fallo de Plaid) no se
+                    // arregla esperando: antes la hoja se quedaba en «Esperando…» para siempre (revisión 3).
+                    onFailed(error)
+                    return
                 }
             }
         }
@@ -855,16 +961,18 @@ private struct BankFetchingStep: View {
     @State private var sync = BankFeedSync.shared
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.sourceRaw == "plaid" }) private var plaid: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.sourceRaw == "plaid" })) private var plaid: [BankTransaction]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
     @ScaledMetric(relativeTo: .largeTitle) private var bigNumber: CGFloat = 56
 
     private var mine: [BankFeed] { feeds.filter { $0.connectionID == connection.id && $0.accountID != nil } }
     private var done: Bool { sync.firstFetch[connection.serverID]?.done ?? true }
+    /// Lo que llegó de este banco y sigue por revisar: desde que se conectó (tras reconectar, la cuenta tiene también lo
+    /// del banco de antes).
     private var arrived: [BankTransaction] {
         let ids = Set(mine.compactMap(\.accountID))
-        return plaid.filter { ids.contains($0.accountID ?? UUID()) && $0.isPending }
+        return plaid.filter { ids.contains($0.accountID ?? UUID()) && $0.isPending && $0.importedAt >= connection.connectedAt }
     }
 
     var body: some View {
@@ -1039,6 +1147,20 @@ private struct BankProblemStep: View {
             ("icloud", String(localized: "No se pudo conectar el banco"),
              String(localized: "Falló algo en el servidor de Chirogra; no es tu internet ni tu banco. No se guardó nada. Prueba otra vez en unos minutos."),
              String(localized: "Intentar otra vez"), String(localized: "Importar CSV u OFX"))
+        case .connectionsLimit:
+            ("clock", String(localized: "Espera unos días para conectar otro banco"),
+             BankText.message(for: BankServerError.connectionsLimit),
+             String(localized: "Entendido"), String(localized: "Importar CSV u OFX"))
+        case .trialLimit:
+            ("clock", String(localized: "Tope de la prueba gratis"),
+             BankText.message(for: BankServerError.trialLimit),
+             String(localized: "Entendido"), String(localized: "Importar CSV u OFX"))
+        case .alreadyConnected(let connection):
+            ("link", String(localized: "\(connection.institutionName) ya está conectado"),
+             connection.status == .needsLogin
+                ? String(localized: "Ese banco pide que vuelvas a entrar. Entra otra vez en el que ya tienes: se pone al día solo, sin repetir movimientos ni pagar dos conexiones.")
+                : String(localized: "Ya trae sus movimientos a tus libros. Conectarlo otra vez los repetiría. Si quieres, vuelve a entrar en el que ya tienes."),
+             String(localized: "Volver a entrar"), String(localized: "Ahora no"))
         case .other(let message):
             ("exclamationmark.triangle", String(localized: "No se pudo conectar"), message,
              String(localized: "Intentar otra vez"), String(localized: "Ahora no"))
@@ -1084,7 +1206,7 @@ struct BankPlansView: View {
     }
 
     private var options: [Option] {
-        [Option(plan: .standard, name: "Chirogra", fallbackPrice: "$24.99",
+        [Option(plan: .standard, name: "Chirogra", fallbackPrice: "$29.99",
                 line: String(localized: "Tus libros completos. El banco entra importando un archivo.")),
          Option(plan: .bank, name: "Chirogra + Bank", fallbackPrice: "$34.99",
                 line: String(localized: "Todo lo de Chirogra, y los movimientos de tu banco llegan solos.")),

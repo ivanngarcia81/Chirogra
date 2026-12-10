@@ -201,7 +201,7 @@ contabilidad,facturas,factura,gastos,recibos,sales tax,impuestos,negocio,libros,
 | Reference name | Chirogra mensual |
 | Product ID | com.chirogra.app.mensual |
 | Duración | 1 mes |
-| Precio | $24.99 (lanzamiento, 3 meses) → $29.99 para nuevos suscriptores, conservando el precio a los actuales |
+| Precio | **$29.99** al mes (decisión del 9-dic; antes, $24.99 de lanzamiento los 3 primeros meses), conservando el precio a los ya suscritos |
 | Oferta de introducción | Gratis, 2 semanas, para nuevos suscriptores |
 | Display name (en / es) | Chirogra Monthly / Chirogra mensual |
 | Description (en / es) | Full access to your books on all your devices. / Acceso completo a tus libros en todos tus aparatos. |
@@ -289,13 +289,17 @@ el usuario en App Store Connect › App Privacy › Edit, antes de enviar la 1.5
 | Identifiers › **User ID** | La cuenta de Chirogra (Supabase Auth, con el identificador de Apple); LinkKit de Plaid también lo declara en su manifiesto | App Functionality | Sí | No |
 | Financial Info › **Other Financial Info** | Movimientos, saldos y extractos del banco (Plaid → servidor → app, sin guardarse en el servidor) y las cifras del asistente | App Functionality | **Sí** (en la 1.4 era «No») | No |
 | Purchases › **Purchase History** | La compra del plan con banco (número de transacción original y vencimiento), guardada con la cuenta | App Functionality | Sí | No |
-| User Content › Other User Content | Lo que se escribe al asistente (como en la 1.4) | App Functionality | No | No |
-| Usage Data › Product Interaction | Las preguntas al mes del asistente (como en la 1.4) | App Functionality | No | No |
+| User Content › Other User Content | Lo que se escribe al asistente y lo que pide de los libros: nombres de clientes y proveedores, números de factura, notas y citas (sale hacia Anthropic, el servidor no lo guarda) | App Functionality | No | No |
+| Usage Data › Product Interaction | El uso del asistente de cada mes (preguntas, llamadas al modelo y tokens, con el número de compra) y cuántas veces se conecta un banco o se pide un extracto cada día (con la cuenta y con el número de compra del plan) | App Functionality | **Sí** (en la 1.4 era «No») | No |
 
+- Product Interaction pasa a **vinculado** (revisión del 9-dic; lo confirma el usuario al marcarlo): los recuentos del
+  banco (`banco.uso`) van con la cuenta, y el número de compra con el que se cuenta el asistente es el mismo que se guarda
+  con la cuenta en `banco.planes` cuando se usa el banco. Si prefiere dejarlo en «No», que quede escrito aquí como
+  decisión suya.
 - El token de notificaciones de cada aparato (APNs) también se guarda; Apple no lo nombra entre los tipos. Si se quiere ir
   a lo seguro: Identifiers › **Device ID**, vinculado, App Functionality.
-- En la ficha saldrá «Data Linked to You» (correo, identificadores, información financiera, compras) además de «Data Not
-  Linked to You».
+- En la ficha saldrá «Data Linked to You» (correo, identificadores, información financiera, compras y uso) además de
+  «Data Not Linked to You» (lo que se escribe al asistente).
 
 ## Clasificación por edad
 
@@ -533,8 +537,9 @@ el plan de contadores «and connected banks» / «y sus bancos conectados»; en 
 account needed. Only connecting your bank asks you to sign in with Apple» / «Sin cuenta. Solo para conectar tu banco se te
 pide iniciar sesión con Apple»; SUBSCRIPTION / SUSCRIPCIÓN con los tres planes. Para que quepa en 4000 se quitaron «Switch
 businesses from the sidebar…», «Posted entries are never edited…», «Credit notes and customer balances», «Recurring
-expenses and bills» y «Budgets vs. actual» (y sus iguales en español). Completa, para pegar (3983 caracteres en
-inglés y 3984 en español):
+expenses and bills» y «Budgets vs. actual» (y sus iguales en español). En ASSISTANT / ASISTENTE ya no dice que solo se
+envían los totales (revisión del 9-dic: también salen nombres, números de factura, notas y citas). Completa, para pegar
+(3988 caracteres en inglés y 3988 en español):
 
 ```text
 Chirogra (pronounced “KY-roh-grah”) is complete bookkeeping for your small business, built for iPhone, iPad and Mac. Send invoices, record expenses, track sales tax and get the reports your accountant needs, without spreadsheets.
@@ -548,7 +553,7 @@ INVOICES AND ESTIMATES
 ASSISTANT
 • Ask about your business: “How much did I make this month?”, “Who owes me?”, “How much sales tax do I owe?”
 • Record with one sentence: “I spent $85 on Adobe with the credit card” becomes an expense you review and save
-• Your device calculates the figures; only your question and the totals it needs are sent, with your permission
+• Your device calculates the figures; your question and what it needs from your books are sent, with your permission
 
 SCHEDULE
 • Appointments with customers by day, week or list, including repeating ones
@@ -622,7 +627,7 @@ FACTURAS Y ESTIMADOS
 ASISTENTE
 • Pregunta por tu negocio: «¿Cuánto gané este mes?», «¿Quién me debe?», «¿Cuánto sales tax debo?»
 • Registra con una frase: «Gasté $85 en Adobe con la tarjeta» se convierte en un gasto que revisas y guardas
-• Las cifras las calcula tu aparato; solo se envían tu pregunta y los totales necesarios, con tu permiso
+• Las cifras las calcula tu aparato; se envían tu pregunta y lo que haga falta de tus libros, con tu permiso
 
 AGENDA
 • Citas con clientes por día, semana o lista, también las repetidas

@@ -86,7 +86,16 @@ export type PlanDelBanco = {
   vence: number;
   /// La tienda de la compra: `sandbox` (Xcode y TestFlight) o `production`.
   tienda: "sandbox" | "production";
+  /// La transacción es un periodo gratis (la prueba gratis del plan): aún no hay ingreso.
+  prueba: boolean;
 };
+
+/// La transacción firmada es un periodo gratis: `offerDiscountType` «FREE_TRIAL» (App Store Server API 1.10). La prueba
+/// gratis del plan es la oferta introductoria (`offerType` 1); un código de oferta o una oferta promocional con meses
+/// gratis tampoco trae ingreso, y cuenta igual.
+function esPeriodoGratis(t: Record<string, unknown>): boolean {
+  return t.offerDiscountType === "FREE_TRIAL";
+}
 
 /// El plan con banco vigente de esta compra firmada, o `null`.
 export async function planDelBanco(compra: unknown): Promise<PlanDelBanco | null> {
@@ -99,7 +108,7 @@ export async function planDelBanco(compra: unknown): Promise<PlanDelBanco | null
     if (t.bundleId === BUNDLE_ID && tope && !t.revocationDate && vence > Date.now()) {
       return {
         producto, tope, clave: `sub:${t.originalTransactionId}`, original: String(t.originalTransactionId), vence,
-        tienda: t.environment === "Production" ? "production" : "sandbox",
+        tienda: t.environment === "Production" ? "production" : "sandbox", prueba: esPeriodoGratis(t),
       };
     }
   } catch (_) {

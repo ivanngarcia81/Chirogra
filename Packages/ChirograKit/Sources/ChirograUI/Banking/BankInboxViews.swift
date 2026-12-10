@@ -65,6 +65,15 @@ enum BankInboxFilter: String, CaseIterable, Identifiable {
         case .ignored: transaction.status == .ignored
         }
     }
+
+    /// Los estados de `matches(_:)`, para pedirlos en la consulta.
+    var statuses: [BankTransactionStatus] {
+        switch self {
+        case .pending: [.toReview]
+        case .reviewed: [.categorized, .matched]
+        case .ignored: [.ignored]
+        }
+    }
 }
 
 // MARK: - Fila
@@ -210,20 +219,38 @@ struct BankInboxSection: View {
 /// iPhone se abre desde Banca; en el iPad, cuando no cabe la columna maestro (letra de accesibilidad).
 struct BankInboxScreen: View {
     var initialFilter: BankInboxFilter = .pending
+    @State private var filter: BankInboxFilter?
+
+    var body: some View {
+        BankInboxScreenList(current: filter ?? initialFilter, filter: $filter)
+    }
+}
+
+/// La lista de `BankInboxScreen` con los movimientos de un solo filtro: la consulta pide a SQLite solo los de sus estados
+/// (índice empresa + estado + fecha del esquema 9). Antes leía todos los movimientos, en cualquier estado, y filtraba en
+/// memoria (revisión del 9-dic). Al cambiar el filtro, la vista se crea con la consulta nueva y conserva lo demás.
+private struct BankInboxScreenList: View {
+    let current: BankInboxFilter
+    @Binding var filter: BankInboxFilter?
     @Environment(\.modelContext) private var modelContext
-    @CompanyQuery(sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
-    private var transactions: [BankTransaction]
+    @CompanyQuery private var transactions: [BankTransaction]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
-    @State private var filter: BankInboxFilter?
     @State private var query = ""
     @State private var reviewing: BankTransaction?
     @State private var excluding: BankTransaction?
     @State private var errorMessage: String?
 
+    init(current: BankInboxFilter, filter: Binding<BankInboxFilter?>) {
+        self.current = current
+        _filter = filter
+        let statuses = current.statuses.map(\.rawValue)
+        _transactions = CompanyQuery(filter: BankTransaction.visible(#Predicate { statuses.contains($0.statusRaw) }),
+                                     sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
+    }
+
     var body: some View {
-        let current = filter ?? initialFilter
         let context = BankInboxContext(books: Bookkeeper(context: modelContext), accounts: accounts, invoices: invoices, bills: bills)
         let names = Dictionary(accounts.map { ($0.id, $0.maskedName) }, uniquingKeysWith: { first, _ in first })
         let shown = transactions.filter { current.matches($0) && BankInboxSearch.matches($0, query) }
@@ -304,7 +331,7 @@ enum BankInboxSearch {
 struct BankReviewSheet: View {
     let start: BankTransaction
     @Environment(\.dismiss) private var dismiss
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" },
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" }),
                   sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
     private var pending: [BankTransaction]
     @State private var current: BankTransaction?
@@ -333,7 +360,7 @@ struct BankReviewSheet: View {
 /// Detalle del movimiento elegido en la columna maestro del iPad.
 struct BankReviewDetail: View {
     let transaction: BankTransaction
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" },
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" }),
                   sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
     private var pending: [BankTransaction]
 
@@ -430,7 +457,8 @@ struct BankReviewHeader: View {
     }
 
     private var bankName: String? {
-        guard transaction.source == .plaid, let feed = feeds.first(where: { $0.accountID == transaction.accountID }) else { return nil }
+        guard transaction.source == .plaid,
+              let feed = BankFeedRules.feed(for: transaction.accountID, feeds: feeds, connections: connections) else { return nil }
         return connections.first { $0.id == feed.connectionID }?.institutionName
     }
 }
@@ -482,7 +510,7 @@ struct BankReviewForm: View {
     @CompanyQuery(sort: \Vendor.name) private var vendors: [Vendor]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "categorized" }) private var history: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "categorized" })) private var history: [BankTransaction]
     @State private var mode: Mode = .categorize
     @State private var categoryID: UUID?
     @State private var payee = ""
@@ -940,7 +968,8 @@ struct BankCategoryPicker: View {
 struct BankInboxMasterList: View {
     @Binding var selection: UUID?
     @Environment(\.modelContext) private var modelContext
-    @CompanyQuery(sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
+    @CompanyQuery(filter: BankTransaction.visible(),
+                  sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
     private var transactions: [BankTransaction]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var invoices: [Invoice]
@@ -1075,7 +1104,7 @@ struct BankInboxMasterList: View {
 
 /// Detalle sin nada elegido: «Todo revisado» o «Elige un movimiento».
 struct BankInboxPlaceholder: View {
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
     @State private var importing = false
 
     var body: some View {
@@ -1098,7 +1127,7 @@ struct BankInboxPlaceholder: View {
 /// «Bandeja» de la columna de cuentas del iPad (canvas `iPadBancaCuentas`): Por revisar N, Conciliar, Reglas e
 /// Importar. Cambian la barra lateral (`SectionLink`).
 struct BankingShortcutsSection: View {
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
     @CompanyQuery(filter: #Predicate<BankRule> { $0.isActive }) private var rules: [BankRule]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
     @State private var sync = BankFeedSync.shared
@@ -1164,7 +1193,7 @@ struct BankingShortcutsSection: View {
 /// Enlace de «Cuentas» en Inicio (canvas `MacInicio`: «Revisar 12»): con movimientos por revisar lleva a la bandeja;
 /// si no, a Banca, como antes.
 struct BankingHomeLink: View {
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
 
     var body: some View {
         Group {

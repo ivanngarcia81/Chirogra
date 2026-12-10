@@ -56,7 +56,9 @@ public enum ReceiptRules {
     // MARK: Importes
 
     /// Importes con centavos de un renglón («$1,234.56», «12.00», «12,00» con coma decimal, «-3.50»), sin los
-    /// porcentajes («8.25%») ni lo que parece una hora o un teléfono.
+    /// porcentajes («8.25%») ni lo que parece una hora o un teléfono. Lo que pasa del tope (`Money.maximumMinorUnits`)
+    /// no es un importe: antes un número de 20 cifras salía convertido en otro y «-92233720368547758.08» cerraba la app
+    /// al cambiarle el signo (revisión del 9-dic).
     public static func amounts(in line: String) -> [Int64] {
         let pattern = #"(?<![\d.,/:])(-?)\$?\s?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}|\d+,\d{2})(?![\d%/:])(?!\s?%)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
@@ -66,13 +68,10 @@ public enum ReceiptRules {
             var number = String(line[numberRange])
             if number.contains(".") { number = number.replacingOccurrences(of: ",", with: "") }
             else { number = number.replacingOccurrences(of: ",", with: ".") }
-            guard let value = Decimal(string: number, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
-            var cents = value * 100
-            var rounded = Decimal()
-            NSDecimalRound(&rounded, &cents, 0, .plain)
-            let amount = NSDecimalNumber(decimal: rounded).int64Value
+            guard let value = Decimal(string: number, locale: Locale(identifier: "en_US_POSIX")), value.isFinite else { return nil }
             let negative = Range(match.range(at: 1), in: line).map { !line[$0].isEmpty } ?? false
-            return negative ? -amount : amount
+            let amount = Money(decimal: negative ? -value : value).minorUnits
+            return Money.isWithinLimit(amount) ? amount : nil
         }
     }
 

@@ -25,6 +25,11 @@ struct ConnectedBanksView: View {
     private var shown: [BankConnection] { connections.filter { $0.status != .disconnected } }
     /// Tope de bancos del plan (10; 25 con el de contadores).
     private var limit: Int { subscription.plan == .accountant ? 25 : 10 }
+    /// «2 de 10 bancos» solo con un plan que trae el banco, como en Cuenta de Chirogra (sin él, «0 de 10» confundía;
+    /// revisión 3).
+    private var subtitle: String? {
+        BankPlanCount.shows(subscription) ? String(localized: "\(shown.count) de \(limit) bancos") : nil
+    }
     private var atLimit: Bool { shown.count >= limit }
     /// Este aparato no tiene sesión (canvas `BancosSinSesion`): se ven, no se tocan.
     private var noSession: Bool { shown.contains { sync.access(to: $0) == .noSession } }
@@ -94,7 +99,7 @@ struct ConnectedBanksView: View {
         .padReadingList(PadReading.detail)
         .screenBackground()
         .navigationTitle("Bancos conectados")
-        .navigationSubtitle(String(localized: "\(shown.count) de \(limit) bancos"))
+        .modifier(OptionalNavigationSubtitle(text: subtitle))
         .headerTitle()
         .toolbar {
             if canAdd, !shown.isEmpty {
@@ -198,8 +203,9 @@ struct BankDetailView: View {
     @State private var choosingAccounts = false
     @State private var asksDisconnect = false
     @State private var errorMessage: String?
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.sourceRaw == "plaid" }) private var plaid: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.sourceRaw == "plaid" })) private var plaid: [BankTransaction]
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
+    @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
 
     init(connection: BankConnection) {
         self.connection = connection
@@ -217,10 +223,9 @@ struct BankDetailView: View {
                         : String(localized: "actualizado \(when)"))
     }
 
-    /// Movimientos que llegaron de este banco.
+    /// Movimientos que llegaron de este banco (tras reconectar, sin los del banco de antes en la misma cuenta).
     private var broughtCount: Int {
-        let ids = Set(feeds.filter { $0.connectionID == connection.id }.compactMap(\.accountID))
-        return plaid.filter { ids.contains($0.accountID ?? UUID()) }.count
+        BankFeedRules.broughtCount(of: connection, feeds: feeds, connections: connections, transactions: plaid)
     }
 
     var body: some View {
@@ -404,6 +409,15 @@ extension BankDetailView {
     }
 }
 
+/// `navigationSubtitle` solo si hay texto (uno vacío dejaba el hueco).
+private struct OptionalNavigationSubtitle: ViewModifier {
+    let text: String?
+
+    func body(content: Content) -> some View {
+        if let text { content.navigationSubtitle(text) } else { content }
+    }
+}
+
 /// El logo del banco (de Plaid) o un círculo con su inicial.
 struct BankLogo: View {
     let connection: BankConnection
@@ -464,6 +478,10 @@ enum BankText {
         case .plaid: String(localized: "El banco no respondió. Inténtalo más tarde.")
         case .reviewCode: String(localized: "Ese código de prueba no vale. Revísalo o sigue sin él.")
         case .reviewHasBanks: String(localized: "El código de prueba es para una cuenta sin bancos conectados.")
+        case .statementsLimit: String(localized: "Ya pediste varios extractos a este banco en el último mes. Podrás pedir otro en unos días.")
+        case .monthlyLimit: String(localized: "Pediste muchos extractos en el último mes. Podrás pedir otro en unos días.")
+        case .trialLimit: String(localized: "Durante la prueba gratis puedes conectar 2 bancos y pedir 2 extractos. Cuando empiece tu suscripción tendrás el tope de tu plan.")
+        case .connectionsLimit: String(localized: "Conectaste muchos bancos en el último mes. Podrás conectar otro en unos días.")
         case .turnExpired, .server, nil: String(localized: "No se pudo hablar con el servidor de Chirogra.")
         }
     }

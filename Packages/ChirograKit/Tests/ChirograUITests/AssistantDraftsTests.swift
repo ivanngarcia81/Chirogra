@@ -22,8 +22,8 @@ struct AssistantDraftsTests {
     }
 
     func prepare(_ name: String, _ input: [String: JSONValue]) throws -> (AssistantDraft, [String: Any]) {
-        let (draft, json) = try #require(AssistantDrafts.prepare(name, input: .object(input), context: context, now: now))
-        return (draft, try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]))
+        let (prepared, json) = try #require(AssistantDrafts.prepare(name, input: .object(input), context: context, now: now))
+        return (try #require(prepared), try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]))
     }
 
     func value(_ draft: AssistantDraft, _ label: String) -> String? { draft.rows.first { $0.label == label }?.value }

@@ -86,21 +86,38 @@ extension Bookkeeper {
     public func reconciliationLines(_ reconciliation: Reconciliation, calendar: Calendar = .current) throws -> [JournalLine] {
         guard let account = try account(id: reconciliation.accountID) else { return [] }
         let limit = Self.endOfDay(reconciliation.statementDate, calendar)
-        return (account.lines ?? []).filter { line in
-            guard let entry = line.entry, entry.status == .posted else { return false }
-            return line.reconciliationID == reconciliation.id || (line.reconciliationID == nil && entry.date <= limit)
+        let id = reconciliation.id
+        // Las líneas de la cuenta (las de `account.lines`) con sus asientos en una sola lectura: leer cada asiento por
+        // separado era más de la mitad del tiempo. La fecha y el número del asiento se leen una vez por línea, no en cada
+        // comparación al ordenar: con 10.000 líneas en la cuenta, eso tardaba segundos.
+        let accountID = account.id
+        var descriptor = FetchDescriptor<JournalLine>(predicate: #Predicate { $0.account?.id == accountID })
+        descriptor.relationshipKeyPathsForPrefetching = [\.entry]
+        return try context.fetch(descriptor).compactMap { line -> (line: JournalLine, date: Date, number: Int)? in
+            guard let entry = line.entry, entry.status == .posted else { return nil }
+            let cleared = line.reconciliationID
+            guard cleared == id || (cleared == nil && entry.date <= limit) else { return nil }
+            return (line, entry.date, entry.number)
         }
-        .sorted { ($0.entry?.date ?? .distantPast, $0.entry?.number ?? 0) < ($1.entry?.date ?? .distantPast, $1.entry?.number ?? 0) }
+        .sorted { ($0.date, $0.number) < ($1.date, $1.number) }
+        .map(\.line)
     }
 
     /// Las que conviene marcar de entrada: las emparejadas con un movimiento del banco de hasta la fecha del extracto.
     public func suggestedClearedLines(_ reconciliation: Reconciliation, calendar: Calendar = .current) throws -> [JournalLine] {
-        guard let account = try account(id: reconciliation.accountID) else { return [] }
-        let limit = Self.endOfDay(reconciliation.statementDate, calendar)
-        let accountID: UUID? = account.id
-        let fromBank = Set(try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && $0.matchedLineID != nil })
-            .filter { $0.date <= limit }.compactMap(\.matchedLineID))
+        guard try account(id: reconciliation.accountID) != nil else { return [] }
+        let fromBank = try bankMatchedLineIDs(reconciliation, calendar: calendar)
         return try reconciliationLines(reconciliation, calendar: calendar).filter { $0.reconciliationID == nil && fromBank.contains($0.id) }
+    }
+
+    /// Líneas de la cuenta emparejadas con un movimiento del banco de hasta la fecha del extracto: las que
+    /// `suggestedClearedLines` propone mientras no estén marcadas. La pantalla las guarda para no volver a recorrer la
+    /// cuenta al marcar.
+    public func bankMatchedLineIDs(_ reconciliation: Reconciliation, calendar: Calendar = .current) throws -> Set<UUID> {
+        let limit = Self.endOfDay(reconciliation.statementDate, calendar)
+        let accountID: UUID? = reconciliation.accountID
+        return Set(try fetch(BankTransaction.self, #Predicate { $0.accountID == accountID && $0.matchedLineID != nil })
+            .filter { $0.date <= limit }.compactMap(\.matchedLineID))
     }
 
     /// Marca (o desmarca) líneas en una conciliación abierta.
@@ -150,8 +167,8 @@ extension Bookkeeper {
             var pending: [ReconciliationReport.Uncleared] = []
             for line in account.lines ?? [] {
                 guard let entry = line.entry, entry.status == .posted, entry.date <= limit else { continue }
-                let effect = account.type.naturalBalance(debit: line.debit, credit: line.credit)
-                book += effect
+                let effect = account.type.naturalBalance(debit: line.ledgerDebit, credit: line.ledgerCredit)
+                book = book.saturatingAdding(effect)
                 if line.reconciliationID.map({ !doneIDs.contains($0) }) ?? true {
                     pending.append(.init(code: account.code, name: account.name, date: entry.date, entryNumber: entry.number,
                                          memo: entry.memo, amount: effect))
@@ -160,7 +177,7 @@ extension Bookkeeper {
             pending.sort { ($0.date, $0.entryNumber) < ($1.date, $1.entryNumber) }
             rows.append(.init(code: account.code, name: account.name, lastStatementDate: last?.statementDate,
                               lastStatementBalance: last?.statementEndingBalance, bookBalance: book, unclearedCount: pending.count,
-                              unclearedTotal: pending.reduce(0) { $0 + $1.amount }, inProgress: mine.contains { !$0.isCompleted }))
+                              unclearedTotal: pending.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }, inProgress: mine.contains { !$0.isCompleted }))
             uncleared += pending
             for item in done.filter({ $0.statementDate >= start }).sorted(by: { $0.statementDate < $1.statementDate }) {
                 let count = (account.lines ?? []).filter { $0.reconciliationID == item.id }.count
@@ -180,8 +197,9 @@ extension Bookkeeper {
                                             statementEndingBalance: reconciliation.statementEndingBalance,
                                             clearedIncreases: 0, clearedDecreases: 0, clearedCount: cleared.count)
         for line in cleared {
-            let effect = account.type.naturalBalance(debit: line.debit, credit: line.credit)
-            if effect >= 0 { summary.clearedIncreases += effect } else { summary.clearedDecreases -= effect }
+            let effect = account.type.naturalBalance(debit: line.ledgerDebit, credit: line.ledgerCredit)
+            if effect >= 0 { summary.clearedIncreases = summary.clearedIncreases.saturatingAdding(effect) }
+            else { summary.clearedDecreases = summary.clearedDecreases.saturatingSubtracting(effect) }
         }
         return summary
     }

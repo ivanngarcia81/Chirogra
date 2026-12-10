@@ -115,7 +115,7 @@ extension Bookkeeper {
         // Solo texto: como en los gastos, se guarda aunque la factura esté en un periodo cerrado.
         if accountingChanged {
             try validate(posting.entry)
-            try validate(original.draft.reversal(on: original.date))
+            try validate(original.draft.reversal(on: original.date), allowingAmountsAboveLimit: true)
         }
         try ensureWritable()
         // Guardar sin haber cambiado nada no deja rastro.

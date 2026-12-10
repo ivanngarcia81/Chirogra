@@ -10,7 +10,7 @@ entran importando un CSV u OFX en **Banca** y quedan en «Por revisar», donde s
 traspaso, con reglas y conciliación. La 1.5 **conecta el banco**: los movimientos llegan solos (solo lectura, con
 Plaid). Todo lo de «Por revisar», reglas y conciliación ya existe y no cambia.
 
-Va con un plan nuevo, **«Chirogra + Bank»** ($34.99 al mes; el normal sigue a $24.99; el de contadores, $99.99, también
+Va con un plan nuevo, **«Chirogra + Bank»** ($34.99 al mes; el normal, $29.99 desde el 9-dic; el de contadores, $99.99, también
 lo incluye). Para conectar hace falta **Iniciar sesión con Apple** (una vez por aparato); quien no use el banco sigue
 sin cuenta, como hoy.
 
@@ -63,7 +63,7 @@ En la conciliación de un mes de una cuenta conectada: «Bajar el extracto de [m
 entra en el paquete del contador. Dibujar el botón, el PDF ya bajado y el caso de un banco que no da extractos.
 
 ## 4. Plan y cuenta
-- **Hoja de planes** con tres planes: Chirogra ($24.99), **Chirogra + Bank** ($34.99: todo lo de Chirogra y el banco
+- **Hoja de planes** con tres planes: Chirogra ($29.99), **Chirogra + Bank** ($34.99: todo lo de Chirogra y el banco
   conectado) y Chirogra para contadores ($99.99, ya incluye el banco). Que se entienda la diferencia en una línea.
 - **Ajustes › Cuenta de Chirogra** (solo si se inició sesión): el correo (o «correo oculto de Apple»), los bancos
   conectados, «Cerrar sesión en este aparato» y **«Borrar la cuenta»** (lo exigen Apple y Plaid: desconecta todos los
@@ -96,7 +96,7 @@ y, donde cambie, iPad y Mac.
    conectó **otro Apple ID** (por ejemplo, el socio con su propio iPhone): se ve, pero no se toca.
 2. **La primera suscripción con tres planes.** La hoja de planes de la página 4 supone que ya se tiene Chirogra. Falta
    la de quien aún no tiene plan: al terminar los 7 días de uso libre (sigue con 14 días gratis; hoy no se cobra nada) y
-   con la suscripción vencida (los libros quedan en solo lectura). Con los tres planes (Chirogra $24.99, Chirogra + Bank
+   con la suscripción vencida (los libros quedan en solo lectura). Con los tres planes (Chirogra $29.99, Chirogra + Bank
    $34.99, Chirogra para contadores $99.99), la prueba gratis donde aplique, «Restaurar compras», «Canjear código»,
    Términos y Privacidad (lo pide Apple). iPhone, iPad y Mac.
 3. **Cuentas nuevas del mismo banco.** El banco avisa de que hay una cuenta nueva (abrió una tarjeta, por ejemplo) o la

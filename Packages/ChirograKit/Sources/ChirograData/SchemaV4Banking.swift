@@ -163,10 +163,10 @@ extension SchemaV4 {
 
         /// Importe presupuestado de una cuenta en un mes (1–12, mes natural).
         public func amount(accountID: UUID, month: Int) -> Int64 {
-            (lines ?? []).filter { $0.accountID == accountID && $0.month == month }.reduce(0) { $0 + $1.amount }
+            (lines ?? []).filter { $0.accountID == accountID && $0.month == month }.reduce(0) { $0.saturatingAdding($1.amount) }
         }
 
-        public var total: Int64 { (lines ?? []).reduce(0) { $0 + $1.amount } }
+        public var total: Int64 { (lines ?? []).reduce(0) { $0.saturatingAdding($1.amount) } }
     }
 
     /// Importe presupuestado de una cuenta en un mes. `amount` va en el lado normal de la cuenta: lo que se espera

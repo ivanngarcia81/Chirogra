@@ -153,7 +153,7 @@ struct BudgetEditorView: View {
     }
 
     private func annual(_ account: Account) -> Int64 {
-        lines.filter { $0.budget?.id == budget.id && $0.accountID == account.id }.reduce(0) { $0 + $1.amount }
+        lines.filter { $0.budget?.id == budget.id && $0.accountID == account.id }.reduce(Int64(0)) { $0.saturatingAdding($1.amount) }
     }
 
     var body: some View {
@@ -163,8 +163,8 @@ struct BudgetEditorView: View {
                 TextField("Nombre", text: $name)
                     .onSubmit(rename)
                 LabeledContent("Año fiscal", value: String(budget.fiscalYear))
-                LabeledContent("Total ingresos", value: groups[0].1.reduce(0) { $0 + annual($1) }.money)
-                LabeledContent("Total gastos", value: groups[1].1.reduce(0) { $0 + annual($1) }.money)
+                LabeledContent("Total ingresos", value: groups[0].1.reduce(Int64(0)) { $0.saturatingAdding(annual($1)) }.money)
+                LabeledContent("Total gastos", value: groups[1].1.reduce(Int64(0)) { $0.saturatingAdding(annual($1)) }.money)
             } header: {
                 SectionLabel(text: String(localized: "Presupuesto"))
             }
@@ -232,7 +232,7 @@ struct BudgetAccountEditor: View {
     @State private var loaded = false
     @State private var errorMessage: String?
 
-    private var total: Int64 { amounts.reduce(0, +) }
+    private var total: Int64 { amounts.reduce(0) { $0.saturatingAdding($1) } }
 
     var body: some View {
         Form {
@@ -282,7 +282,7 @@ struct BudgetAccountEditor: View {
         months = (try? Bookkeeper(context: context).months(ofFiscalYear: budget.fiscalYear)) ?? []
         amounts = months.map { budget.amount(accountID: account.id, month: $0.month) }
         if amounts.count != 12 { amounts = Array(repeating: 0, count: 12) }
-        annual = amounts.reduce(0, +)
+        annual = amounts.reduce(0) { $0.saturatingAdding($1) }
     }
 
     private func save() {

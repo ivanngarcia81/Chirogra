@@ -281,7 +281,7 @@ extension ReportDocument {
         list.append(Row(label: String(localized: "Resultado del ejercicio"), values: [report.currentYearEarnings.money], indent: 1))
         list.append(Row(label: String(localized: "Total patrimonio"), values: [report.totalEquity.money], style: .total))
         list.append(Row(label: "", style: .spacer))
-        list.append(Row(label: String(localized: "Pasivo + patrimonio"), values: [(report.totalLiabilities + report.totalEquity).money], style: .grand))
+        list.append(Row(label: String(localized: "Pasivo + patrimonio"), values: [report.totalLiabilities.saturatingAdding(report.totalEquity).money], style: .grand))
         return ReportDocument(title: String(localized: "Balance general"), subtitle: subtitle, columns: [report.asOf.shortDate], rows: list)
     }
 

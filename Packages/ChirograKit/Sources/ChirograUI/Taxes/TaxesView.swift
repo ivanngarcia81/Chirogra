@@ -65,7 +65,7 @@ struct TaxesView: View {
 
     private var payable: Int64 {
         let ledger = Ledger(accounts: accounts, lines: journalLines)
-        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(0) { $0 + ledger.balance(of: $1) }
+        return accounts.filter { $0.subtype == .salesTaxPayable }.reduce(Int64(0)) { $0.saturatingAdding(ledger.balance(of: $1)) }
     }
 
     private var company: Company? { companies.first }
@@ -208,7 +208,7 @@ struct TaxesView: View {
 
     private func paid(in interval: DateInterval) -> Int64 {
         entries.filter { $0.source == .salesTaxPayment && $0.reversesEntryID == nil && interval.contains($0.date) }
-            .reduce(0) { $0 + $1.totalDebits }
+            .reduce(Int64(0)) { $0.saturatingAdding($1.totalDebits) }
     }
 
     private func summary(_ interval: DateInterval) -> SalesTaxSummary? {
@@ -526,7 +526,7 @@ struct TaxesView: View {
 
     /// Grupos («Combinada») y tasas de cada agencia con lo cobrado en el periodo; «+» para añadir.
     private func ratesTable(_ summary: SalesTaxSummary?, period: SalesTaxShownPeriod) -> some View {
-        let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: +)
+        let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: { $0.saturatingAdding($1) })
         let activeGroups = groups.filter { !$0.isArchived }
         let rates = agencies.flatMap { agency in agency.sortedRates.filter { !$0.isArchived }.map { (agency, $0) } }
         #if os(macOS)
@@ -550,7 +550,7 @@ struct TaxesView: View {
             } rows: {
                 ForEach(Array(activeGroups.enumerated()), id: \.element.id) { index, group in
                     rateTableRow(group.name, kind: String(localized: "Combinada"), percent: group.percent,
-                                 collected: group.sortedRates.reduce(0) { $0 + (collected[$1.id] ?? 0) }, bold: true,
+                                 collected: group.sortedRates.reduce(0) { $0.saturatingAdding(collected[$1.id] ?? 0) }, bold: true,
                                  key: "group:\(group.id)", index: index, picked: picked, id: group.id, rate: nil)
                 }
                 ForEach(Array(rates.enumerated()), id: \.element.1.id) { index, item in
@@ -646,10 +646,10 @@ struct TaxesView: View {
     /// En el orden de la tabla: los grupos y después las tasas de cada agencia.
     private var macRateItems: [MacRateItem] {
         let summary = summary(shownPeriod.interval)
-        let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: +)
+        let collected = Dictionary((summary?.rows ?? []).compactMap { row in row.rateID.map { ($0, row.tax) } }, uniquingKeysWith: { $0.saturatingAdding($1) })
         let groupItems = groups.filter { !$0.isArchived }.map { group in
             MacRateItem(key: "group:\(group.id)", name: group.name, percent: group.percent, agency: nil, components: group.sortedRates,
-                        collected: group.sortedRates.reduce(0) { $0 + (collected[$1.id] ?? 0) }, id: group.id, rate: nil)
+                        collected: group.sortedRates.reduce(0) { $0.saturatingAdding(collected[$1.id] ?? 0) }, id: group.id, rate: nil)
         }
         let rateItems = agencies.flatMap { agency in
             agency.sortedRates.filter { !$0.isArchived }.map { rate in

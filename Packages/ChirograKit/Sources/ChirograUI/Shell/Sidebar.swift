@@ -614,7 +614,7 @@ struct SearchResultsView: View {
 /// que la consulta no haga redibujar toda la barra; sin pendientes no enseña nada.
 private struct BankPendingBadge: View {
     let isActive: Bool
-    @CompanyQuery(filter: #Predicate<BankTransaction> { $0.statusRaw == "toReview" }) private var pending: [BankTransaction]
+    @CompanyQuery(filter: BankTransaction.visible(#Predicate { $0.statusRaw == "toReview" })) private var pending: [BankTransaction]
 
     var body: some View {
         if !pending.isEmpty {

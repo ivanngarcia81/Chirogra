@@ -13,7 +13,8 @@ struct BankInboxTablePage: View {
     static let isReady = true
     @Binding var selection: UUID?
     @Environment(\.modelContext) private var modelContext
-    @CompanyQuery(sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
+    @CompanyQuery(filter: BankTransaction.visible(),
+                  sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
     private var transactions: [BankTransaction]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var invoices: [Invoice]
