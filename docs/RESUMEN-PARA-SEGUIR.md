@@ -1,10 +1,16 @@
-# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 4)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 5)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
 ## Siguiente chat (10-dic): enviar la 1.5 con el build 86
+
+**10-dic, después (5): de esa revisión, la 2 medida (es de SwiftData: esquema 10, recomendado para la 2.0) y las tres
+«Media» HECHAS y EMPUJADAS (`12fa363`):** la bandeja del banco del iPad y del Mac pide solo su filtro y su cuenta; la campana de
+Inicio ya no lee el diario casi nunca y el diario se lee de una vez; el asistente recorta las conversaciones largas en
+vez de pedir otra. Solo app, sin build; el 86 sigue siendo el que se envía. Detalle en PLAN-1.5, «Dónde va (10-dic,
+después 5)».
 
 **10-dic, después (4): las dos de prioridad «Alta» de esa revisión, HECHAS y EMPUJADAS (`e1befe9`).** Solo pruebas (ni la
 app ni el servidor desplegado cambian; el 86 sigue siendo el que se envía): 39 pruebas nuevas del servidor (sesión,
@@ -34,7 +40,7 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
 (build 84); detalle en PLAN-1.5, «Dónde va (10-dic)». **En App Store Connect hay que elegir el 84, no el 83.**
 
 **Dónde está todo (comprobado el 10-dic):**
-- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 4), encima de `e1befe9`. `main` está
+- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 5), encima de `12fa363`. `main` está
   protegida: se sube como siempre (`git push origin version-1.5:main` o desde `main`), pero GitHub la rechaza si ese
   commit no tiene `cambios`, `verificar` y `servidor` en verde: primero empujar `version-1.5` y esperar al verde. Para
   saltársela, Settings › Branches en GitHub. Los commits del 9-dic por la noche son `5e27fb7` (código), `a6f8f28`
@@ -74,13 +80,12 @@ Si quiere testers con el 86: las tareas de Beta Family siguen valiendo (`~/Deskt
   `"assistant.consent"` en esa línea.
 - **Ofrecido el 8-dic, sin respuesta:** al adelantar «Traer desde», quitar los «Por revisar» anteriores a la fecha.
 - **Lentitud de registrar:** la causa está encontrada (`Account.lines` se relee tras cada `save()`), pero el arreglo
-  es una migración del esquema con iCloud; queda para cuando él diga (PLAN-1.5, «Dónde va (8-dic)»).
+  es una migración del esquema con iCloud; queda para cuando él diga (PLAN-1.5, «Dónde va (8-dic)»). Medido otra vez el
+  10-dic: es de SwiftData; recomendado para la 2.0 (PLAN-1.5, punto 2 de «Quedan de esa revisión»).
 
-**Queda abierto, para después de la 1.5** (PLAN-1.5, «Dónde va (9-dic, noche)», «Queda abierto»):
-- la campana de Inicio tarda unos 1,7 s por dibujo con un diario grande (`ledgerLines()` lee asiento a asiento);
-- `BankInboxMasterList` (iPad y Mac) sigue leyendo todos los movimientos;
+**Queda abierto, para después de la 1.5** (PLAN-1.5, «Dónde va (9-dic, noche)», «Queda abierto»; la campana, la bandeja
+del iPad y del Mac y el tope de mensajes del asistente, hechos el 10-dic, después 5):
 - las listas de documentos suman con `+`;
-- `MAX_MENSAJES = 60` corta las conversaciones largas del asistente;
 - el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra (raro).
 - bajar de plan no mira la prueba gratis (2 bancos): `banco.planes` no sabe si la compra es de prueba;
 - con `PRUEBAS_DB_URL` en el Mac, cada archivo de pruebas deja una base `pruebas_…` en ese servidor;

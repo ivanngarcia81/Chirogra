@@ -3,6 +3,33 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (10-dic, después 5): revisión externa, 3.ª captura: la 2 medida y las tres «Media» (5, 6, 7) HECHAS (commit `12fa363`, EMPUJADAS)
+
+Con su «Si», la 2 (la lentitud al registrar) y después las tres de prioridad media de «Lo que todavía corregiría»
+(abajo). Solo app (nada del servidor ni de iCloud): **sin build**; el 86 sigue siendo el que se envía. Con su «Si»:
+commit `12fa363`, `version-1.5` y `main` empujadas.
+- **2. Lentitud al registrar:** medida, sin arreglar: es de SwiftData y pide un esquema 10 (detalle abajo, en el
+  punto). Recomendado dejarla para la 2.0; espera su decisión.
+- **5. La bandeja del banco del iPad y del Mac** (`BankInboxMasterList`, `BankInboxTablePage`): ya no leen todos los
+  movimientos. Como el iPhone desde el 9-dic, la vista de dentro se crea con la consulta del filtro y la cuenta
+  elegidos (`BankInboxChoice`, `BankInboxFilter.predicate`); los por revisar de la cuenta van en su propia consulta
+  (son pocos) y los demás recuentos con `fetchCount`. Pruebas: `BankInboxQueryTests` (cada filtro y cuenta da los
+  mismos movimientos en el mismo orden y los mismos recuentos que filtrar en memoria; la columna y la tabla se dibujan).
+- **6. La campana de Inicio:** el diario se lee con sus líneas en una sola consulta (`postedEntries(withLines:)`,
+  `relationshipKeyPathsForPrefetching`; antes, una por asiento): con 5.000 asientos en Debug, 0,85 → 0,39 s, y lo usan
+  también los reportes, la base caja y el apartado. El aviso del pago al IRS mira primero si vence en 15 días y si no,
+  no lee el diario (casi todo el año). La campana ya no lee todas las líneas para enterarse de los cambios: Inicio le
+  pasa cuántas hay. Dibujar la campana: 390–510 → 32–94 ms; los avisos, 884 → 9 ms. Pruebas: `NoticeBellReadsTests`
+  (cada día de 2026 el mismo aviso que el resumen de impuestos estimados; 0 lecturas del diario lejos del pago, 1 cerca).
+- **7. Conversaciones largas del asistente:** la app quita las preguntas más antiguas con sus respuestas al pasar de
+  59 mensajes o 150.000 bytes, hasta la mitad (`AssistantState.window`), siempre antes de una pregunta, y la primera que
+  queda lleva una nota para Claude. El servidor no cambia (`MAX_MENSAJES` sigue en 60). Pruebas: `AssistantWindowTests`
+  (20 preguntas con herramienta seguidas: ninguna petición pasa de 59 y todas se contestan).
+- `RendimientoPantallasTests` («Resumen diario: una lectura del diario para la semana») comparaba tiempos (la semana
+  contra una fecha) y, con la campana sin leer el diario lejos del pago al IRS, dejó de tener sentido: ahora cuenta
+  lecturas (`DiaryReads`) en una semana 10 días antes del pago (1, antes 14) y lejos de él (0).
+- Cada prueba nueva falla rompiendo a propósito lo que prueba. Queda la **8** (las bases `pruebas_…`, baja).
+
 ## Dónde va (10-dic, después 4): revisión externa, 3.ª captura: las dos de prioridad «Alta» (HECHAS, commit `e1befe9`, EMPUJADAS)
 
 El usuario pidió empezar por las dos de prioridad alta de «Lo que todavía corregiría» (abajo, **3** y **4**). Solo son
@@ -55,8 +82,16 @@ arreglar solo la **1** («Alta») antes de enviar; las otras 7 quedan para la 1.
     en español e inglés.
   - En el Mac, el pie de sección de una `List` sale en una línea y cortado: la explicación va como fila.
 
-**Quedan de esa revisión, para la 1.5.1** (el usuario no ha decidido; la 3 y la 4, hechas: arriba):
+**Quedan de esa revisión, para la 1.5.1** (la 3 y la 4, hechas y empujadas; la 5, la 6 y la 7, hechas: arriba):
 - **2.** Lentitud al registrar (`Account.lines` se relee tras cada `save()`): pide cambiar el esquema con iCloud.
+  Medido otra vez el 10-dic (después 4), sin cambiar nada: es de SwiftData, no de Chirogra. Con una lista inversa,
+  la primera línea que se ata a una cuenta tras cada `save()` carga todas las de esa cuenta (en un paquete aparte, solo
+  con dos modelos: 15 ms con 1.600 líneas y 62 ms con 6.400; el guardado, 4 y 15 ms) y las siguientes antes del
+  próximo guardado cuestan 0,1 ms. Da igual en qué lado se declare la inversa o si la línea se inserta antes de atarla.
+  Sin la lista, 0 ms. Lo masivo ya guarda por tandas (`inSaveBatches`: reglas y «Aceptar sugeridas»). Lo que queda:
+  ~0,1 s por asiento suelto con cuentas de miles de líneas. Quitarlo pide un esquema 10 con `JournalLine.accountID`
+  sin la relación (CloudKit no admite relaciones sin inversa), y mientras haya aparatos con la 1.5.0 hay que seguir
+  escribiendo la relación (que es lo que cuesta). Recomendado: dejarlo para la 2.0, con un aviso de «actualiza la app».
 - **3.** Migración con bases reales en GitHub: hoy se prueba con bases de cada esquema creadas por las pruebas; las
   reales (la de la 1.0 y la copia de su Mac) se probaron a mano y no pueden ir al repo, que es público.
 - **4.** Pruebas del servidor de inicio de sesión, webhooks y fallos de Plaid y de Apple (hoy: arranque, tope y bajar
