@@ -158,7 +158,12 @@ extension Bookkeeper {
     }
 
     /// Ata una cuenta del banco a una cuenta de los libros (o la deja fuera con `nil`) y elige desde qué día se trae.
-    public func setBankFeed(_ feed: BankFeed, account: Account?, importFrom: Date, calendar: Calendar = .current) throws {
+    /// Si la cuenta es la misma y «Traer desde» se adelanta, se quita lo que este banco dejó por revisar antes de la fecha
+    /// nueva (`droppingBankLines`). Devuelve cuántos movimientos por revisar se quitaron.
+    @discardableResult
+    public func setBankFeed(_ feed: BankFeed, account: Account?, importFrom: Date, calendar: Calendar = .current) throws -> Int {
+        let start = calendar.startOfDay(for: importFrom)
+        let advanced = account != nil && feed.accountID == account?.id && start > feed.importFrom
         if let account {
             guard account.subtype.isMoneyAccount, !account.isArchived else {
                 throw BookkeepingError.invalidState(String(localized: "Elige una cuenta de banco o tarjeta."))
@@ -177,11 +182,40 @@ extension Bookkeeper {
             }
         }
         feed.accountID = account?.id
-        feed.importFrom = calendar.startOfDay(for: importFrom)
+        feed.importFrom = start
         audit("BankFeed", feed.id, "map",
               account.map { String(localized: "\(feed.displayName) → \($0.maskedName)") }
                 ?? String(localized: "\(feed.displayName): no se trae"))
+        var dropped = 0
+        if advanced, let account { dropped = try droppingBankLines(before: start, of: feed, in: account) }
         try saveOrRollback()
+        return dropped
+    }
+
+    /// «Traer desde» adelantado (decisión del usuario, 11-dic): lo que este banco dejó por revisar en la cuenta antes de
+    /// la fecha nueva se quita, y también sus «Saltados por repetidos» de esos días (traerlos a «Por revisar» metería
+    /// otra vez algo anterior a la fecha). Lo revisado y lo excluido se quedan, igual que lo que vino de un archivo o de
+    /// otro banco. Son de este banco los de Plaid llegados desde que existe `feed`, como en `droppingOverlap`. Si después
+    /// la fecha vuelve atrás, `BankFeedChoices` pide otra vez el historial y lo quitado vuelve a entrar. Sin guardar: lo
+    /// guarda `setBankFeed` junto con la fecha.
+    private func droppingBankLines(before start: Date, of feed: BankFeed, in account: Account) throws -> Int {
+        let accountID: UUID? = account.id
+        let plaid = BankSourceKind.plaid.rawValue
+        let toReview = BankTransactionStatus.toReview.rawValue
+        let ownSince = feed.createdAt
+        let pending = try fetch(BankTransaction.self, #Predicate {
+            $0.accountID == accountID && $0.date < start && $0.statusRaw == toReview && $0.sourceRaw == plaid
+                && $0.importedAt >= ownSince
+        })
+        let marks = try fetch(BankTransaction.self, #Predicate {
+            $0.accountID == nil && $0.categoryAccountID == accountID && $0.date < start && $0.importedAt >= ownSince
+        })
+        for bank in pending + marks { context.delete(bank) }
+        if !pending.isEmpty {
+            audit("BankFeed", feed.id, "dropBefore",
+                  String(localized: "\(feed.displayName): \(pending.count) por revisar anteriores al \(AuditFormat.day(start)) quitados al adelantar «Traer desde»"))
+        }
+        return pending.count
     }
 
     /// Crea en el plan de cuentas una cuenta para esta del banco («Chase Checking ••4321»): de banco o de tarjeta.

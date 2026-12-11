@@ -1336,6 +1336,16 @@
         }
       }
     },
+    "%@: %lld por revisar anteriores al %@ quitados al adelantar «Traer desde»" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld to review before %@ removed by moving “Import from” later"
+          }
+        }
+      }
+    },
     "%@: al confirmar pasarás al siguiente." : {
       "localizations" : {
         "en" : {
