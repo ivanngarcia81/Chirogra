@@ -1,10 +1,123 @@
-# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 5)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **87** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 11-dic-2026; **`version-1.5` = `main` = GitHub en `e0c4c50`**, `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **87** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: falta que él pruebe el 87, haga sus tareas de App Store Connect y la envíe**, ver «Siguiente chat (11-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat (10-dic): enviar la 1.5 con el build 87
+## Siguiente chat (11-dic): enviar la 1.5 con el build 87
+
+**En una línea:** la 1.5.0 está lista en el **build 87** (TestFlight, iOS y Mac). Él tiene que probarlo, hacer sus
+tareas de App Store Connect y enviarlo a revisión; **lo envía él**, a mí me toca darle la lista. Nada por desplegar.
+**Nuevo el 11-dic (commit `3cd7760`, empujado en `version-1.5`, sin build):** «Traer desde» adelantado quita los «Por
+revisar» de antes (PLAN-1.5, «Dónde va (11-dic)»). Va en la 1.5.1, o en un build 88 si al probar el 87 sale algo que lo
+pida. `main` sigue en `e0c4c50` (lo enviado); unirla solo con su permiso.
+
+**Lo primero, preguntarle:**
+1. ¿Probó el 87 en TestFlight, en el iPad o en el Mac? En la bandeja del banco, ¿la lista cambia bien entre
+   «Por revisar», «Revisados» y «Excluidos» y de una cuenta a otra? Es lo único del 87 que no se probó a mano (las
+   pruebas automáticas sí cubren cada filtro y cada cuenta). Si algo falla: arreglarlo en `version-1.5`, pasar
+   `scripts/verificar.sh` y, con su permiso, subir el build 88.
+2. ¿Ya hizo las tareas de App Store Connect (lista abajo) y envió la 1.5.0 con el **87**?
+3. ¿Qué decide de «Esperan su decisión» (abajo)? Sobre todo la lentitud al registrar: recomiendo dejarla para la 2.0.
+
+**Lo del 10-dic, en corto:** el 10-dic, en un solo día, una revisión externa (otra herramienta) leyó la 1.5 tres veces.
+Todo lo que pidió está hecho y empujado, salvo dos cosas: la 2, que está medida y espera su decisión, y la 8, de
+prioridad baja. Detalle en «Antes: el 10-dic» (abajo) y en PLAN-1.5, «Dónde va (10-dic, …)».
+- 1.ª lectura → build 84: el traslape al reconectar y el tope de bancos (servidor `banco` v20).
+- 2.ª lectura → build 85: 7 arreglos. Entre ellos, los bancos de más al bajar de plan (`banco` v21 y la migración
+  `20261210120000`), las pruebas del servidor en GitHub y la protección de `main`.
+- 3.ª lectura («Lo que todavía corregiría», 8 puntos):
+  - 1 → build 86: «Saltados por repetidos».
+  - 3 y 4: solo pruebas (`e1befe9`): pruebas del servidor de 9 a 48 y `PublishedStoresTests` con las bases de la 1.0,
+    la 1.3 y la 1.4.
+  - 5, 6 y 7 → **build 87** (`12fa363` y `d7b9e2c`): la bandeja del iPad y del Mac por filtro, la campana de Inicio
+    sin leer el diario y el asistente, que recorta las conversaciones largas.
+  - 2: medida (abajo).
+  - 8: abierta (las bases `pruebas_…`, baja).
+
+**Dónde está todo (comprobado el 11-dic):**
+- **Git:** `version-1.5`, `main` y GitHub están en `e0c4c50` y el árbol está limpio, salvo estas notas del 11-dic si
+  aún no se han commiteado (mirar `git status`). Las pruebas de GitHub están en verde en `e0c4c50` (en las dos ramas) y
+  en `d7b9e2c` (el código del 87).
+  - `main` está protegida: GitHub la rechaza si ese commit no tiene `cambios`, `verificar` y `servidor` en verde.
+    Primero se empuja `version-1.5`, se espera al verde y después `git push origin version-1.5:main`.
+  - Un empuje nuevo cancela las pruebas que estén corriendo en la misma rama: hay que esperar a las del último commit.
+- **Build 87** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic, de madrugada, desde un clon limpio de `d7b9e2c` y
+  con `scripts/verificar.sh` en verde. Solo salió el aviso de siempre del dSYM de LinkKit. La receta está en CONTEXTO,
+  «Subir un build». Del 83 al 86 siguen en TestFlight, pero **va el 87**.
+- **Supabase** (proyecto `nybetiuxfzkbfoijssfo`): `banco` v21 y `asistente` v17 desplegados el 10-dic, tal como están
+  en el repo. Migraciones `20261209120000_banco_compras_de_prueba` y `20261210120000_banco_bancos_de_mas` aplicadas.
+  El 87 no cambió nada del servidor.
+- **Web:** chirogra.com tiene la guía y la privacidad de la 1.5 (publicadas el 9-dic al unir con `main`).
+- **Disco del Mac:** 67 GB libres el 11-dic (el 10-dic se llenó a mitad de un build). Antes de borrar algo para hacer
+  sitio, avisarle.
+- **Qué lleva la 1.5 desde el 82:**
+  - La revisión de su lista: tres pasadas el 9-dic. Los informes están en su escritorio, **fuera del repo a
+    propósito**, porque el repo es público.
+  - Topes de Plaid en ventana de 31 días, tope de gasto del asistente, apuntes de traslape ocultos y esquema 9 (solo
+    índices).
+  - Las tres lecturas de la revisión externa del 10-dic (arriba).
+
+**Le toca a él en App Store Connect (al 11-dic no ha dicho que esté hecho):**
+1. Precio de **$29.99** del plan normal.
+2. La captura de revisión de «Chirogra + Bank»: `~/Desktop/Chirogra + Bank – captura de revision.png`.
+3. App Privacy de la 1.5: Product Interaction vinculado a la cuenta. El texto está en APP-STORE.md.
+4. La descripción de la 1.5: APP-STORE.md, 3.988 caracteres.
+5. Las notas de la revisión con el código, en iOS y en Mac (ver «Notas de App Store Connect» más abajo). **Falta que
+   confirme que las pegó.**
+6. Capturas `05-banco` (`~/Desktop/Chirogra 1.5 – capturas para subir/`). En el iPad y en el Mac ya hay 10, así que
+   hay que quitar una; la propuesta es `05-impuestos`.
+7. Elegir el **87** y enviar la 1.5.0 en iOS y en Mac. **Lo envía él** (eligió «Lo envío yo» el 10-dic).
+
+Si quiere testers con el 87, las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
+(build 82).md`), pero hay que asignar el **87** al grupo externo.
+
+**Esperan su decisión:**
+- **La lentitud al registrar** (punto 2 de la revisión): medida el 10-dic.
+  - Qué pasa: después de cada `save()`, la primera `line.account = x` carga todas las líneas de esa cuenta. Es la
+    relación inversa `Account.lines` de SwiftData.
+  - Para quitarlo hace falta un esquema 10 con iCloud, porque CloudKit exige las inversas.
+  - **Recomendado: la 2.0.** Detalle en PLAN-1.5, punto 2 de «Quedan de esa revisión».
+- **Decidido el 11-dic:** el permiso del asistente **se queda como está** (`assistant.consent.2`: se vuelve a pedir a
+  todos con el texto nuevo). Y **«Traer desde» adelantado quita los «Por revisar» de antes**: HECHO en `3cd7760`,
+  sin build (PLAN-1.5, «Dónde va (11-dic)»).
+
+**Queda abierto, para después de la 1.5** (PLAN-1.5, «Dónde va (9-dic, noche)», «Queda abierto», y el 8 de la
+revisión):
+- las listas de documentos suman con `+`;
+- el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra (raro);
+- bajar de plan no mira la prueba gratis (2 bancos): `banco.planes` no sabe si la compra es de prueba;
+- con `PRUEBAS_DB_URL` en el Mac, cada archivo de pruebas deja una base `pruebas_…` en ese servidor (el 8, baja).
+
+**Ver en un aparato:** quien venga del 82 o de antes rehace una vez los índices del esquema 9 al abrir el 87, y esa
+primera apertura puede tardar un poco más. Su cuenta sigue con su banco real (FAIRWINDS) en TestFlight porque está en
+`banco.produccion_con_compra_de_prueba`.
+
+**Si Apple rechaza la 1.5:** se arregla en `version-1.5`, se pasa `scripts/verificar.sh` y se hace el build siguiente
+(el 88). Con su permiso, se empuja y se une a `main`. La 1.4 ya está aprobada y `version-1.4` no hace falta tocarla.
+**Cuando Apple la apruebe:** apuntarlo aquí y en la memoria. Lo siguiente es la 1.5.1 con lo que quede abierto, o la
+2.0 (`docs/PLAN-2.0.md`), según diga él.
+
+**Reglas que siguen en pie:**
+- hablarle siempre en español;
+- no commitear, empujar ni subir builds si él no lo dice;
+- desplegar funciones de Supabase, aplicar migraciones, unir a `main` y publicar la web, solo con su permiso;
+- el envío a revisión lo hace él: se le da la lista;
+- los secretos los pone él en el panel de Supabase y nunca se piden por el chat;
+- `REVISION_CODIGO` y `BANCO_PRUEBA` no se imprimen ni se guardan en el repo ni en la memoria;
+- no abrir el archivo del código del escritorio salvo dentro de un comando que lo pegue sin mostrarlo;
+- el repo es **público**: nada de detalles de seguridad en él (los informes van a su escritorio) y nunca su id de
+  usuario escrito en el código;
+- no tocar el simulador `BEB1EA39` (es de Tamio);
+- nunca commitear una carpeta `.claude/`;
+- no mover el ratón del Mac;
+- instalar el Mac con el pbxproj del repo y firmar con la identidad de desarrollo, nunca ad hoc;
+- avisarle antes de borrar nada para hacer sitio en el disco;
+- si el clasificador de permisos bloquea algo, no rodearlo: decírselo.
+
+## Antes: el 10-dic, la revisión externa (builds 84 a 87)
+
+Lo de «elegir el 84, el 85 o el 86» ya no vale: **va el 87**.
 
 **10-dic, después (5): de esa revisión, la 2 medida (es de SwiftData: esquema 10, recomendado para la 2.0) y las tres
 «Media» HECHAS y EMPUJADAS (`12fa363`), BUILD 87 SUBIDO iOS y Mac (`d7b9e2c`): en ASC se envía el 87.** la bandeja del banco del iPad y del Mac pide solo su filtro y su cuenta; la campana de
@@ -39,80 +152,6 @@ herramienta; se comprobó punto por punto y, con su «Sí», se arreglaron el tr
 el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). Commits `276630b` (código) y `781dc0e`
 (build 84); detalle en PLAN-1.5, «Dónde va (10-dic)». **En App Store Connect hay que elegir el 84, no el 83.**
 
-**Dónde está todo (comprobado el 10-dic):**
-- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 5), encima de `d7b9e2c`. `main` está
-  protegida: se sube como siempre (`git push origin version-1.5:main` o desde `main`), pero GitHub la rechaza si ese
-  commit no tiene `cambios`, `verificar` y `servidor` en verde: primero empujar `version-1.5` y esperar al verde. Para
-  saltársela, Settings › Branches en GitHub. Los commits del 9-dic por la noche son `5e27fb7` (código), `a6f8f28`
-  (build 83) y `e5a12a7` (notas).
-- **Web:** `sitio.yml` publicó la privacidad es/en del 9-dic y la guía con los topes y «hasta 100 preguntas»;
-  comprobado en chirogra.com.
-- **Supabase** (proyecto `nybetiuxfzkbfoijssfo`): migraciones `20261209120000_banco_compras_de_prueba`
-  (`banco.uso` y `banco.produccion_con_compra_de_prueba`, sin acceso para `anon` ni `authenticated`) y
-  `20261210120000_banco_bancos_de_mas` (`banco.conexiones.de_mas_desde`) aplicadas; `banco` v21 (10-dic) y `asistente`
-  v17 desplegados tal como están en el repo. Al desplegar la v21 solo había una compra con banco (1 banco, tope 10):
-  nada marcado.
-- **Build 87** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic desde un clon limpio de `d7b9e2c` con
-  `scripts/verificar.sh` en verde (receta en CONTEXTO, «Subir un build»). El 84, el 85 y el 86 siguen ahí, pero es el
-  87 el que va.
-- **Qué lleva la 1.5 desde el 82:** la revisión de su lista (tres pasadas el 9-dic; los informes están en su
-  escritorio, **fuera del repo a propósito**: el repo es público): topes de Plaid en ventana de 31 días, tope de gasto
-  del asistente, apuntes de traslape ocultos, esquema 9 (solo índices) y los arreglos de rendimiento. Detalle en
-  PLAN-1.5, «Dónde va (9-dic, noche 2)» y las dos de debajo.
-
-**Le toca a él en App Store Connect (aún no ha dicho que esté hecho):**
-1. Precio de **$29.99** del plan normal.
-2. La captura de revisión de «Chirogra + Bank» (`~/Desktop/Chirogra + Bank – captura de revision.png`).
-3. App Privacy de la 1.5: Product Interaction vinculado a la cuenta (el texto está en APP-STORE.md).
-4. La descripción de la 1.5 (APP-STORE.md, 3.988 caracteres).
-5. Las notas de la revisión con el código, en iOS y Mac (ver «Notas de App Store Connect» más abajo). **Falta que
-   confirme que las pegó.**
-6. Capturas `05-banco` (`~/Desktop/Chirogra 1.5 – capturas para subir/`): en el iPad y el Mac ya hay 10, hay que
-   quitar una (la propuesta es `05-impuestos`).
-7. Elegir el **86** y enviar la 1.5.0 iOS y Mac. **Lo envía él** (eligió «Lo envío yo» el 10-dic): se le da la lista.
-
-Si quiere testers con el 87: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
-(build 82).md`), pero hay que asignar el **86** al grupo externo.
-
-**Esperan su decisión:**
-- **Permiso del asistente:** se vuelve a pedir a todos porque el texto cambió (`consentKey = "assistant.consent.2"` en
-  `Packages/ChirograKit/Sources/ChirograUI/Assistant/AssistantModel.swift:71`); si no lo quiere, volver a
-  `"assistant.consent"` en esa línea.
-- **Ofrecido el 8-dic, sin respuesta:** al adelantar «Traer desde», quitar los «Por revisar» anteriores a la fecha.
-- **Lentitud de registrar:** la causa está encontrada (`Account.lines` se relee tras cada `save()`), pero el arreglo
-  es una migración del esquema con iCloud; queda para cuando él diga (PLAN-1.5, «Dónde va (8-dic)»). Medido otra vez el
-  10-dic: es de SwiftData; recomendado para la 2.0 (PLAN-1.5, punto 2 de «Quedan de esa revisión»).
-
-**Queda abierto, para después de la 1.5** (PLAN-1.5, «Dónde va (9-dic, noche)», «Queda abierto»; la campana, la bandeja
-del iPad y del Mac y el tope de mensajes del asistente, hechos el 10-dic, después 5):
-- las listas de documentos suman con `+`;
-- el 403 `tope` cuenta los bancos de la misma compra conectados desde otra cuenta de Chirogra (raro).
-- bajar de plan no mira la prueba gratis (2 bancos): `banco.planes` no sabe si la compra es de prueba;
-- con `PRUEBAS_DB_URL` en el Mac, cada archivo de pruebas deja una base `pruebas_…` en ese servidor;
-- de la 3.ª captura de la revisión: probar en GitHub la migración con bases reales (no pueden ir al repo, que es
-  público) y pruebas del servidor de inicio de sesión, webhooks y fallos de Plaid y Apple (PLAN-1.5, «Dónde va
-  (10-dic, después 3)»).
-
-**Ver en un aparato:** la primera apertura del 83 o el 84 rehace una vez los índices del esquema 9 (puede tardar un poco más
-esa vez). Su cuenta sigue con su banco real (FAIRWINDS) con TestFlight porque está en
-`banco.produccion_con_compra_de_prueba`.
-
-**Si Apple rechaza la 1.5:** se arregla en `version-1.5`, `scripts/verificar.sh`, build siguiente y, con su permiso, se
-empuja y se une a `main`. La 1.4 ya está aprobada; `version-1.4` no hace falta tocarla.
-
-**Reglas que siguen en pie:**
-- hablarle siempre en español;
-- no commitear, empujar ni subir builds si él no lo dice;
-- desplegar funciones de Supabase, aplicar migraciones, unir a `main` y publicar la web, solo con su permiso;
-- los secretos los pone él en el panel de Supabase y nunca se piden por el chat;
-- `REVISION_CODIGO` y `BANCO_PRUEBA` no se imprimen ni se guardan en el repo ni en la memoria;
-- no abrir el archivo del código del escritorio salvo dentro de un comando que lo pegue sin mostrarlo;
-- el repo es **público**: nada de detalles de seguridad en él (los informes van a su escritorio) y nunca su id de
-  usuario escrito en el código;
-- no tocar el simulador `BEB1EA39` (es de Tamio);
-- nunca commitear una carpeta `.claude/`;
-- no mover el ratón del Mac.
-
 ## Antes: terminar la 1.5 y enviarla (9-dic, mañana)
 
 **Dónde está todo:**
@@ -138,10 +177,12 @@ empuja y se une a `main`. La 1.4 ya está aprobada; `version-1.4` no hace falta 
 - Cada cuenta tiene **«Traer desde»** al conectar («Elige las cuentas»). Sugiere el 1 de enero del año, o el día
   siguiente a la última importación CSV/OFX de esa cuenta. Lo anterior no entra en los libros.
 - En Bancos conectados › banco se puede cambiar. Moverla **atrás** vuelve a pedir el historial (`refetchRequests` →
-  `sync.restart`). Moverla **adelante** no borra lo ya traído (`setBankFeed` solo cambia la fecha).
+  `sync.restart`). Moverla **adelante** no borraba lo ya traído; desde el 11-dic (`3cd7760`) quita los «Por
+  revisar» de ese banco anteriores a la fecha nueva.
 - Preguntó porque pensaba que el historial causaba el cuelgue: **no**. Sus 1.349 movimientos de FAIRWINDS (1-ene a
   4-dic, todos en «Por revisar») abren en 1,6 s con el 82.
-- **Le ofrecí y no ha contestado:** que al adelantar «Traer desde» se quiten los «Por revisar» anteriores a la fecha.
+- **Le ofrecí** que al adelantar «Traer desde» se quiten los «Por revisar» anteriores a la fecha. Dijo que sí el 11-dic,
+  y está hecho (PLAN-1.5, «Dónde va (11-dic)»).
 - En enero, la sugerencia del 1 de enero trae muy poco: quien quiera el año anterior tiene que elegir una fecha antes.
 
 **Siguiente:**
@@ -152,7 +193,7 @@ empuja y se une a `main`. La 1.4 ya está aprobada; `version-1.4` no hace falta 
 4. Lo que traiga de probar el 82 o de Beta Family. Si algo se cuelga en el iPhone: `xcrun devicectl device info files`
    y `device copy from --device 00008150-0005793E3EC0401C --domain-type systemCrashLogs` (emparejado por red), y
    simbolizar con un archive del mismo commit (`atos -o <dSYM> -l 0x100000000`).
-5. Si dice que sí: borrar los «Por revisar» anteriores al adelantar «Traer desde».
+5. ~~Si dice que sí: borrar los «Por revisar» anteriores al adelantar «Traer desde».~~ Hecho el 11-dic.
 6. La lentitud de registrar: la causa está encontrada, pero el arreglo es una migración del esquema y queda sin hacer.
 7. **Enviar la 1.5.0, solo con su permiso.**
 

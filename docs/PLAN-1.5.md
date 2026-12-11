@@ -3,6 +3,23 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
+## Dónde va (11-dic): «Traer desde» adelantado quita los «Por revisar» de antes (commit `3cd7760`, EMPUJADO en `version-1.5`; sin build)
+
+Él sigue probando el 87 y hace las tareas de App Store Connect esta noche. Decidió dos cosas de «Esperan su decisión»:
+- **Permiso del asistente:** se queda como está (`assistant.consent.2`: se vuelve a pedir a todos con el texto nuevo).
+- **«Traer desde» adelantado (ofrecido el 8-dic):** «quítalo». Hecho en `setBankFeed`, así que vale en el iPhone, el
+  iPad y el Mac (`BankFeedChoices` y la tabla del Mac pasan por ahí). Si la cuenta es la misma y la fecha nueva es
+  posterior, `droppingBankLines` borra lo de este banco (Plaid, llegado desde que existe el `BankFeed`, como en
+  `droppingOverlap`) que sigue por revisar antes de la fecha nueva, y también sus «Saltados por repetidos» de esos
+  días. Lo revisado, lo excluido, lo de un archivo y lo de otro banco se quedan. Cambiar de cuenta o «No traer» no
+  borra nada. Si la fecha vuelve atrás, la pantalla ya pedía otra vez el historial (`refetchRequests`) y lo quitado
+  vuelve a entrar. Apunte en la bitácora (`dropBefore`, texto nuevo con su inglés en el catálogo). Sin aviso en la
+  pantalla, porque eso sería diseño suyo; se puede añadir si lo pide.
+- Pruebas: `TraerDesdeTests.swift` (4, en la suite «Banco con Plaid»). Las comprobé rompiendo el código: sin el
+  borrado fallan dos, y sin el filtro de «este banco» falla la de otro banco. `scripts/verificar.sh` en verde.
+- Recomendé dejarlo para la 1.5.1 y enviar esta noche el 87 que él está probando; dijo «Si, commitealo y empújalo».
+  Entra antes, en un build 88, solo si al probar el 87 sale algo que obligue a hacerlo. `main` sigue en `e0c4c50`.
+
 ## Dónde va (10-dic, después 5): revisión externa, 3.ª captura: la 2 medida y las tres «Media» (5, 6, 7) HECHAS (commit `12fa363`, EMPUJADAS) y BUILD 87 SUBIDO iOS y Mac
 
 Con su «Si», la 2 (la lentitud al registrar) y después las tres de prioridad media de «Lo que todavía corregiría»
