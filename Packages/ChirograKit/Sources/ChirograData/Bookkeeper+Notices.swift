@@ -263,7 +263,14 @@ extension Bookkeeper {
     /// con la tarjeta de impuestos estimados a la vista (por defecto, no en S-corp ni C-corp).
     private func estimatedTaxNotices(asOf date: Date, calendar: Calendar, reading: LedgerReading) throws -> [Notice] {
         let shown = try estimatedTaxSetting()?.showsCard ?? ![.sCorp, .cCorp].contains(company()?.entityType ?? .soleProprietorship)
-        guard shown, let summary = try estimatedTaxSummary(today: date, calendar: calendar, reading: reading),
+        guard shown else { return [] }
+        // Antes de leer el diario: el pago que toca (como `estimatedTaxSummary`) solo da aviso si vence en los próximos
+        // 15 días, y el resto del año la campana no tiene por qué leer el diario entero en cada dibujo de Inicio.
+        let paid = Set(try estimatedTaxPayments().map { [$0.taxYear, $0.period] })
+        guard let focus = EstimatedTaxCalendar.focus(today: date, isPaid: { paid.contains([$0.year, $0.number]) }, calendar: calendar),
+              (0...Self.estimatedTaxNoticeDays).contains(calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: focus.due).day ?? 0)
+        else { return [] }
+        guard let summary = try estimatedTaxSummary(today: date, calendar: calendar, reading: reading),
               (0...Self.estimatedTaxNoticeDays).contains(summary.daysLeft), !summary.focus.isPaid else { return [] }
         let owed = summary.focus.toSetAside - summary.focus.paid
         guard owed > 0 else { return [] }

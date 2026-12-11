@@ -8,6 +8,9 @@ import SwiftUI
 /// de `notices()`: marcar como leído, descartar e ir al documento. Los avisos se calculan de los datos (pagos
 /// programados, facturas vencidas, sales tax por declarar, por pagar esta semana y recurrentes recién generados).
 struct NoticesButton: View {
+    /// Cuántas líneas tiene el diario, de las que ya lee Inicio: al registrar algo cambia y los avisos se recalculan.
+    /// Antes la campana volvía a leer todas las líneas solo para enterarse (revisión externa (3), punto 6).
+    let ledgerSize: Int
     /// Abre el documento del aviso (la lista ya se cerró).
     let onOpen: (Notice) -> Void
     @Environment(\.modelContext) private var context
@@ -16,13 +19,12 @@ struct NoticesButton: View {
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
     @CompanyQuery private var expenses: [Expense]
-    @CompanyQuery private var lines: [JournalLine]
     @CompanyQuery private var appointments: [Appointment]
     @ReportBasisSetting private var basis
     @State private var showing = false
 
     var body: some View {
-        let _ = (states.count, invoices.count, bills.count, expenses.count, lines.count, appointments.count)
+        let _ = (states.count, invoices.count, bills.count, expenses.count, ledgerSize, appointments.count)
         let unread = ((try? Bookkeeper(context: context).notices(basis: basis)) ?? []).filter { !$0.isRead }.count
         Button { showing = true } label: {
             Label("Avisos", systemImage: "bell")

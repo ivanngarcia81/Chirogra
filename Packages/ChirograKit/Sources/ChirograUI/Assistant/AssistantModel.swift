@@ -226,6 +226,48 @@ final class AssistantState {
         return String(localized: "Es demasiado largo para el asistente: como mucho \(maxQuestionLength.formatted()) caracteres y tiene \(length.formatted()). Acórtalo o divídelo en varias preguntas.")
     }
 
+    /// Lo que acepta el servidor en cada petición (`MAX_MENSAJES` y `MAX_BYTES` en
+    /// `servidor/supabase/functions/asistente/index.ts`): 60 mensajes (la conversación empieza y acaba en el usuario, así
+    /// que como mucho 59) y 200.000 bytes, con margen para lo demás de la petición.
+    static let maxSentMessages = 59
+    static let maxSentBytes = 150_000
+
+    /// La nota que lleva la primera pregunta que queda tras recortar (`window`).
+    static let trimmedNote = "Para que la conversación quepa, la app quitó las preguntas más antiguas y sus respuestas. Si el usuario se refiere a algo de antes que ya no está aquí, pídele que lo repita."
+
+    /// La conversación que cabe en el servidor. Antes, al pasar de 60 mensajes (unas pocas preguntas con herramientas:
+    /// cada una suma dos), el servidor la rechazaba y había que empezar otra (revisión externa (3), punto 7). Ahora,
+    /// al pasarse, se quitan las preguntas más antiguas con sus respuestas hasta quedar en la mitad, para no recortar en
+    /// cada pregunta (cada recorte vuelve a escribir la caché de Anthropic). Se corta siempre antes de una pregunta
+    /// escrita (nunca entre una herramienta y su resultado, que la API no aceptaría), y la primera que queda lleva una
+    /// nota de la app para que Claude sepa que falta lo de antes. Si ni la pregunta en curso cabe, se deja como está (y
+    /// el servidor dirá que no, como antes).
+    static func window(_ conversation: [JSONValue]) -> [JSONValue] {
+        let sizes = conversation.map { (try? JSONEncoder().encode($0).count) ?? 0 }
+        func fits(from start: Int, messages: Int, bytes: Int) -> Bool {
+            conversation.count - start <= messages && sizes[start...].reduce(0, +) + conversation.count - start + 1 <= bytes
+        }
+        guard !fits(from: 0, messages: maxSentMessages, bytes: maxSentBytes) else { return conversation }
+        // Donde empieza cada pregunta escrita: un mensaje del usuario que no devuelve resultados de herramientas.
+        let questions = conversation.indices.filter { index in
+            guard conversation[index]["role"]?.string == "user", let content = conversation[index]["content"] else { return false }
+            guard case .array(let blocks) = content else { return true }
+            return !blocks.contains { $0["type"]?.string == "tool_result" }
+        }
+        guard let start = questions.first(where: { fits(from: $0, messages: maxSentMessages / 2, bytes: maxSentBytes / 2) })
+                ?? questions.first(where: { fits(from: $0, messages: maxSentMessages, bytes: maxSentBytes) })
+        else { return conversation }
+        var kept = Array(conversation[start...])
+        let note: JSONValue = .object(["type": .string("text"), "text": .string(noteText(trimmedNote))])
+        let blocks: [JSONValue] = switch kept[0]["content"] {
+        case .array(let blocks)?: blocks
+        case .string(let text)?: [.object(["type": .string("text"), "text": .string(text)])]
+        default: []
+        }
+        kept[0] = .object(["role": .string("user"), "content": .array([note] + blocks)])
+        return kept
+    }
+
     /// Una nota de la app tal como va delante de la pregunta, recortada: el servidor rechaza un bloque de más de
     /// `maxQuestionLength` y, como las notas vuelven a la cola si la pregunta falla, una muy larga atascaría las siguientes.
     static func noteText(_ note: String, limit: Int = 2_000) -> String {
@@ -292,6 +334,7 @@ final class AssistantState {
         let proofs = await transport.proofs()
         try stillAsked()
         for _ in 0..<Self.maxRounds {
+            conversation = Self.window(conversation)
             let reply = try await transport.send(.init(
                 idioma: AssistantServer.languageCode, hoy: AssistantTools.day(.now),
                 aparato: AssistantServer.deviceName, empresa: company, base: basis.rawValue,

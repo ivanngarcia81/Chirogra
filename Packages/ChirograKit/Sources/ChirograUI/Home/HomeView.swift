@@ -332,7 +332,7 @@ struct HomeView: View {
 
     /// Campana de avisos (canvas `Home`, `iPadInicio`), junto a «+» en el mismo grupo de vidrio.
     private var bell: some View {
-        NoticesButton { openedNotice = $0 }.headerButton()
+        NoticesButton(ledgerSize: journalLines.count) { openedNotice = $0 }.headerButton()
     }
 
     private var newMenu: some View {

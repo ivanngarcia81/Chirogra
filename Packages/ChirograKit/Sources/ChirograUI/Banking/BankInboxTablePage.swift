@@ -12,15 +12,26 @@ import SwiftUI
 struct BankInboxTablePage: View {
     static let isReady = true
     @Binding var selection: UUID?
+    @State private var choice = BankInboxChoice()
+
+    var body: some View {
+        BankInboxTableContent(selection: $selection, current: choice, choice: $choice)
+    }
+}
+
+/// La tabla de `BankInboxTablePage` con los movimientos del filtro y la cuenta elegidos (`BankInboxChoice`). Antes
+/// leía todos los movimientos, en cualquier estado, y filtraba en memoria (revisión del 10-dic).
+private struct BankInboxTableContent: View {
+    @Binding var selection: UUID?
+    let current: BankInboxChoice
+    @Binding var choice: BankInboxChoice
     @Environment(\.modelContext) private var modelContext
-    @CompanyQuery(filter: BankTransaction.visible(),
-                  sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
-    private var transactions: [BankTransaction]
+    @CompanyQuery private var transactions: [BankTransaction]
+    /// Los por revisar de la cuenta: «Aceptar sugeridas», el siguiente tras registrar uno y el recuento del filtro.
+    @CompanyQuery private var pending: [BankTransaction]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
-    @State private var filter: BankInboxFilter = .pending
-    @State private var accountID: UUID?
     @State private var query = ""
     @State private var reviewing: BankTransaction?
     @State private var importing: BankImportRequest?
@@ -32,22 +43,31 @@ struct BankInboxTablePage: View {
     @CompanyQuery(sort: \BankFeed.createdAt) private var feeds: [BankFeed]
     @CompanyQuery(sort: \BankConnection.connectedAt) private var connections: [BankConnection]
 
+    init(selection: Binding<UUID?>, current: BankInboxChoice, choice: Binding<BankInboxChoice>) {
+        _selection = selection
+        self.current = current
+        _choice = choice
+        _transactions = CompanyQuery(filter: current.filter.predicate(accountID: current.accountID), sort: BankInboxFilter.sort)
+        _pending = CompanyQuery(filter: BankInboxFilter.pending.predicate(accountID: current.accountID), sort: BankInboxFilter.sort)
+    }
+
+    private var filter: BankInboxFilter { current.filter }
+    private var accountID: UUID? { current.accountID }
+
     var body: some View {
         let context = BankInboxContext(books: Bookkeeper(context: modelContext), accounts: accounts, invoices: invoices, bills: bills)
         // La cuenta corta en la tabla («••4821»), como el segmentado del iPad: el nombre completo empujaba el importe.
         let names = Dictionary(accounts.map { ($0.id, $0.last4.isEmpty ? $0.name : "••\($0.last4)") }, uniquingKeysWith: { first, _ in first })
         let fullNames = Dictionary(accounts.map { ($0.id, $0.maskedName) }, uniquingKeysWith: { first, _ in first })
-        let inAccount = transactions.filter { accountID == nil || $0.accountID == accountID }
         let banks = Dictionary(feeds.compactMap { feed in
             feed.accountID.flatMap { id in connections.first { $0.id == feed.connectionID }.map { (id, $0) } }
         }, uniquingKeysWith: { first, _ in first })
-        let rows = inAccount.filter { filter.matches($0) && BankInboxSearch.matches($0, query) }.enumerated().map { index, transaction in
+        let rows = transactions.filter { BankInboxSearch.matches($0, query) }.enumerated().map { index, transaction in
             BankInboxRow(transaction: transaction, order: index, accountName: names[transaction.accountID ?? UUID()] ?? "—",
                          accountFullName: fullNames[transaction.accountID ?? UUID()] ?? "—",
                          suggestion: context.suggestion(for: transaction),
                          bank: transaction.source == .plaid ? banks[transaction.accountID ?? UUID()] : nil)
         }
-        let pending = inAccount.filter(\.isPending)
         MacTablePage(
             title: String(localized: "Por revisar"),
             subtitle: String(localized: "Banca · \(pending.count) por revisar"),
@@ -56,7 +76,7 @@ struct BankInboxTablePage: View {
             selection: $selection, sortOrder: [KeyPathComparator(\BankInboxRow.order)],
             addTitle: String(localized: "Importar extracto"), onAdd: { importing = BankImportRequest(file: nil) },
             onOpen: { if $0.transaction.isPending { reviewing = $0.transaction } },
-            empty: empty(filter: filter, total: transactions.count),
+            empty: empty(filter: filter, total: rows.isEmpty ? count(BankTransaction.visible(), in: context) : rows.count),
             inspectorTitle: { _ in String(localized: "Movimiento") },
             inspectorPlaceholder: String(localized: "Selecciona un movimiento para revisarlo.")
         ) {
@@ -95,9 +115,11 @@ struct BankInboxTablePage: View {
             .alignment(.trailing)
         } filter: {
             HStack(spacing: 12) {
-                MacTableFilter(title: String(localized: "Filtrar"), options: BankInboxFilter.allCases, selection: $filter,
-                               label: \.localizedTitle) { option in inAccount.filter { option.matches($0) }.count }
-                Picker("Cuenta", selection: $accountID) {
+                MacTableFilter(title: String(localized: "Filtrar"), options: BankInboxFilter.allCases, selection: $choice.filter,
+                               label: \.localizedTitle) { option in
+                    option == .pending ? pending.count : count(option.predicate(accountID: accountID), in: context)
+                }
+                Picker("Cuenta", selection: $choice.accountID) {
                     Text("Todas las cuentas").tag(UUID?.none)
                     ForEach(accounts.filter { ($0.subtype == .bank || $0.subtype == .creditCard) && !$0.isArchived }) {
                         Text($0.maskedName).tag(Optional($0.id))
@@ -183,8 +205,12 @@ struct BankInboxTablePage: View {
     }
 
     private func selectNext(after transaction: BankTransaction) {
-        let pending = transactions.filter { $0.isPending && (accountID == nil || $0.accountID == accountID) }
         selection = BankReview.next(after: transaction, in: pending.filter { $0.id != transaction.id })?.id
+    }
+
+    /// Cuántos hay sin traerlos (`fetchCount`).
+    private func count(_ predicate: Predicate<BankTransaction>, in context: BankInboxContext) -> Int {
+        (try? context.books.count(BankTransaction.self, predicate)) ?? 0
     }
 
     private func act(_ body: () throws -> Void, then: () -> Void) {

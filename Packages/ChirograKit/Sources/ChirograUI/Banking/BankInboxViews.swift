@@ -74,6 +74,32 @@ enum BankInboxFilter: String, CaseIterable, Identifiable {
         case .ignored: [.ignored]
         }
     }
+
+    /// Lo que pide la bandeja con este filtro y, si se elige, una cuenta: SQLite trae solo esos (índice empresa + estado
+    /// + fecha del esquema 9), no todos los movimientos para filtrarlos en memoria (revisiones del 9 y el 10-dic).
+    func predicate(accountID: UUID? = nil) -> Predicate<BankTransaction> {
+        let statuses = statuses.map(\.rawValue)
+        let filterAccount = accountID != nil
+        return BankTransaction.visible(#Predicate { statuses.contains($0.statusRaw) && (!filterAccount || $0.accountID == accountID) })
+    }
+
+    /// Todos los de la cuenta (o de todas), en cualquier estado: para contarlos sin traerlos.
+    static func anyStatus(accountID: UUID? = nil) -> Predicate<BankTransaction> {
+        let filterAccount = accountID != nil
+        return BankTransaction.visible(#Predicate { !filterAccount || $0.accountID == accountID })
+    }
+
+    /// El orden de la bandeja: lo más reciente arriba y, el mismo día, en el orden en que llegó.
+    static var sort: [SortDescriptor<BankTransaction>] {
+        [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)]
+    }
+}
+
+/// Filtro y cuenta elegidos en la bandeja del iPad y del Mac. La vista con la lista se crea con la consulta de los dos
+/// (`BankInboxFilter.predicate`); al cambiar uno, se vuelve a crear con la nueva y conserva lo demás.
+struct BankInboxChoice: Equatable {
+    var filter: BankInboxFilter = .pending
+    var accountID: UUID?
 }
 
 // MARK: - Fila
@@ -245,9 +271,7 @@ private struct BankInboxScreenList: View {
     init(current: BankInboxFilter, filter: Binding<BankInboxFilter?>) {
         self.current = current
         _filter = filter
-        let statuses = current.statuses.map(\.rawValue)
-        _transactions = CompanyQuery(filter: BankTransaction.visible(#Predicate { statuses.contains($0.statusRaw) }),
-                                     sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
+        _transactions = CompanyQuery(filter: current.predicate(), sort: BankInboxFilter.sort)
     }
 
     var body: some View {
@@ -967,27 +991,47 @@ struct BankCategoryPicker: View {
 /// las filas; lo elegido se revisa en el detalle.
 struct BankInboxMasterList: View {
     @Binding var selection: UUID?
+    @State private var choice = BankInboxChoice()
+
+    var body: some View {
+        BankInboxMasterContent(selection: $selection, current: choice, choice: $choice)
+    }
+}
+
+/// La columna de `BankInboxMasterList` con los movimientos del filtro y la cuenta elegidos (`BankInboxChoice`). Antes
+/// leía todos los movimientos, en cualquier estado, y filtraba en memoria (revisión del 10-dic).
+private struct BankInboxMasterContent: View {
+    @Binding var selection: UUID?
+    let current: BankInboxChoice
+    @Binding var choice: BankInboxChoice
     @Environment(\.modelContext) private var modelContext
-    @CompanyQuery(filter: BankTransaction.visible(),
-                  sort: [SortDescriptor(\BankTransaction.date, order: .reverse), SortDescriptor(\BankTransaction.importedAt)])
-    private var transactions: [BankTransaction]
+    @CompanyQuery private var transactions: [BankTransaction]
+    /// Los por revisar de la cuenta, para «N de M»: son pocos, y así el recuento sigue al día con otro filtro.
+    @CompanyQuery private var pending: [BankTransaction]
     @CompanyQuery(sort: \Account.code) private var accounts: [Account]
     @CompanyQuery private var invoices: [Invoice]
     @CompanyQuery private var bills: [Bill]
     @State private var focus = BankInboxFocus.shared
-    @State private var filter: BankInboxFilter = .pending
-    @State private var accountID: UUID?
     @State private var query = ""
     @State private var importing = false
     @State private var excluding: BankTransaction?
     @State private var errorMessage: String?
 
+    init(selection: Binding<UUID?>, current: BankInboxChoice, choice: Binding<BankInboxChoice>) {
+        _selection = selection
+        self.current = current
+        _choice = choice
+        _transactions = CompanyQuery(filter: current.filter.predicate(accountID: current.accountID), sort: BankInboxFilter.sort)
+        _pending = CompanyQuery(filter: BankInboxFilter.pending.predicate(accountID: current.accountID))
+    }
+
+    private var filter: BankInboxFilter { current.filter }
+    private var accountID: UUID? { current.accountID }
     private var bankAccounts: [Account] { accounts.filter { ($0.subtype == .bank || $0.subtype == .creditCard) && !$0.isArchived } }
 
     var body: some View {
         let context = BankInboxContext(books: Bookkeeper(context: modelContext), accounts: accounts, invoices: invoices, bills: bills)
-        let inAccount = transactions.filter { accountID == nil || $0.accountID == accountID }
-        let shown = inAccount.filter { filter.matches($0) && BankInboxSearch.matches($0, query) }
+        let shown = transactions.filter { BankInboxSearch.matches($0, query) }
         // La cuenta corta («••4821»), como el segmentado: el nombre completo cortaba la propuesta.
         let names = Dictionary(accounts.map { ($0.id, $0.last4.isEmpty ? $0.name : "••\($0.last4)") }, uniquingKeysWith: { first, _ in first })
         List(selection: $selection) {
@@ -1035,10 +1079,11 @@ struct BankInboxMasterList: View {
         .masterList(String(localized: "Por revisar"), query: $query, prompt: "Descripción o monto")
         .masterFilter {
             VStack(spacing: 6) {
-                Text(verbatim: subtitle(pending: inAccount.filter(\.isPending).count, total: inAccount.count))
+                let total = (try? context.books.count(BankTransaction.self, BankInboxFilter.anyStatus(accountID: accountID))) ?? 0
+                Text(verbatim: subtitle(pending: pending.count, total: total))
                     .font(.footnote).foregroundStyle(Palette.ink2).frame(maxWidth: .infinity, alignment: .leading)
                 if bankAccounts.count > 1 {
-                    let picker = Picker("Cuenta", selection: $accountID) {
+                    let picker = Picker("Cuenta", selection: $choice.accountID) {
                         Text("Todas").tag(UUID?.none)
                         ForEach(bankAccounts) { Text(verbatim: $0.last4.isEmpty ? $0.name : "••\($0.last4)").tag(Optional($0.id)) }
                     }
@@ -1049,7 +1094,7 @@ struct BankInboxMasterList: View {
                         picker.pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                FilterPicker(title: String(localized: "Filtrar"), options: BankInboxFilter.allCases, selection: $filter, label: \.localizedTitle)
+                FilterPicker(title: String(localized: "Filtrar"), options: BankInboxFilter.allCases, selection: $choice.filter, label: \.localizedTitle)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 8)

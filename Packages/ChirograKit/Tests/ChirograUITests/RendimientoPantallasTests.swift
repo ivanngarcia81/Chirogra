@@ -1,5 +1,5 @@
 import ChirograCore
-import ChirograData
+@testable import ChirograData
 import Foundation
 import SwiftData
 import Testing
@@ -201,11 +201,23 @@ struct RendimientoPantallasTests {
             }
         }
         try context.save()
-        let clock = ContinuousClock()
-        func best(_ work: () -> Void) -> Duration { (0..<3).map { _ in clock.measure(work) }.min()! }
-        let one = best { _ = try? books.notices(basis: .accrual) }
-        let week = best { _ = NoticeDigest.plan(books: books, now: .now, minutes: 8 * 60, basis: .accrual) }
-        // Antes, la semana costaba unas 14 veces lo de una fecha; margen amplio para no fallar por ruido.
-        #expect(week < one * 6, "una fecha \(one), la semana \(week)")
+        // Cuántas veces se lee el diario entero. Antes se comparaba el tiempo de la semana con el de una fecha, pero desde
+        // el 10-dic (revisión externa (3), punto 6) los avisos solo leen el diario cerca del pago al IRS: lejos de él,
+        // ninguna fecha lo lee y la semana cuesta lo que sus 14 fechas sin diario. Contar no depende de eso ni de la máquina.
+        func diaryReads(_ work: () -> Void) -> Int {
+            let reads = DiaryReads()
+            DiaryReads.$current.withValue(reads) { work() }
+            return reads.count
+        }
+        // Una semana que acaba unos días antes del pago al IRS que toca: cada fecha lee el diario.
+        let due = try #require(EstimatedTaxCalendar.focus(today: today, isPaid: { _ in false }, calendar: calendar)).due
+        let tenDaysBefore = try #require(calendar.date(byAdding: .day, value: -10, to: due))
+        let now = try #require(calendar.date(byAdding: .hour, value: 7, to: tenDaysBefore))
+        #expect(diaryReads { _ = try? books.notices(asOf: now, basis: .accrual) } == 1)
+        // Antes, 14 (una por fecha); ahora, una para toda la semana.
+        #expect(diaryReads { _ = NoticeDigest.plan(books: books, now: now, minutes: 8 * 60, basis: .accrual) } == 1)
+        // Lejos del pago, ninguna.
+        let far = try #require(calendar.date(byAdding: .day, value: -40, to: due))
+        #expect(diaryReads { _ = NoticeDigest.plan(books: books, now: far, minutes: 8 * 60, basis: .accrual) } == 0)
     }
 }

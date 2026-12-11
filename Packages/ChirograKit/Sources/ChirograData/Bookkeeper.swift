@@ -180,15 +180,24 @@ public struct Bookkeeper {
 
     /// Asientos contabilizados de la empresa.
     public func postedEntries() throws -> [JournalEntry] {
+        try postedEntries(withLines: false)
+    }
+
+    /// `withLines`: trae también sus líneas en la misma lectura (`relationshipKeyPathsForPrefetching`), para quien las
+    /// recorre todas. Sin eso, cada `entry.lines` era una consulta aparte a SQLite: con 5.000 asientos, leer el diario
+    /// tardaba 0,85 s en Debug, y 0,39 s así (revisión externa (3), punto 6: la campana de Inicio).
+    func postedEntries(withLines: Bool) throws -> [JournalEntry] {
         DiaryReads.current?.count += 1
         let posted = EntryStatus.posted.rawValue
-        return try fetch(JournalEntry.self, #Predicate { $0.statusRaw == posted })
+        var descriptor = FetchDescriptor<JournalEntry>(predicate: try scoped(#Predicate { $0.statusRaw == posted }))
+        if withLines { descriptor.relationshipKeyPathsForPrefetching = [\.lines] }
+        return try context.fetch(descriptor)
     }
 
     /// Líneas contabilizadas en el formato de los reportes de `ChirograCore` (con el asiento, para el flujo de efectivo).
     /// Con los importes recortados al tope (`JournalLine.ledgerDebit`).
     public func ledgerLines() throws -> [LedgerLine] {
-        try postedEntries().flatMap { entry in
+        try postedEntries(withLines: true).flatMap { entry in
             (entry.lines ?? []).compactMap { line in
                 guard let accountID = line.account?.id else { return nil }
                 return LedgerLine(accountID: accountID, date: entry.date, debit: line.ledgerDebit, credit: line.ledgerCredit, entryID: entry.id)

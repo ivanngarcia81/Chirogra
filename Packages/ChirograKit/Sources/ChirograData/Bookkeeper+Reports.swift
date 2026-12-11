@@ -43,7 +43,7 @@ extension Bookkeeper {
     /// (`CashBasisCreditTests`). Si los datos no cuadran (p. ej. una sincronización a medias), el asiento se queda como
     /// está, con su cuenta por cobrar o por pagar a la vista, en vez de inventar un reparto.
     public func cashBasisLedgerLines() throws -> [LedgerLine] {
-        let entries = try postedEntries()
+        let entries = try postedEntries(withLines: true)
         let entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let accounts = try accounts(includeArchived: true)
         let receivable = Set(accounts.filter { $0.subtype == .accountsReceivable }.map(\.id))
@@ -255,7 +255,7 @@ extension Bookkeeper {
 
     /// El libro diario del periodo para exportar, por fecha y número de asiento.
     public func journalExportRows(from: Date, to: Date) throws -> [JournalExportRow] {
-        try postedEntries().filter { $0.date >= from && $0.date <= to }
+        try postedEntries(withLines: true).filter { $0.date >= from && $0.date <= to }
             .sorted { ($0.date, $0.number) < ($1.date, $1.number) }
             .flatMap { entry in
                 entry.sortedLines.map { line in
