@@ -1,16 +1,16 @@
-# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 5)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **86** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
+# Chirogra: resumen para empezar el siguiente chat (escrito el 10-dic-2026; **`version-1.5` = `main` = GitHub en las notas del 10-dic (después 5)**, todo EMPUJADO y `main` PROTEGIDA; web de la 1.5 publicada en chirogra.com; último build **87** (1.5.0, TestFlight iOS y Mac); servidor `banco` v21 y `asistente` v17 con la migración del 10-dic; **1.4.0 APROBADA por Apple** (build 74); **1.5 con Plaid: faltan sus tareas de App Store Connect y el envío**, ver «Siguiente chat (10-dic)»)
 
 Lee esto primero y después [PLAN-1.5.md](PLAN-1.5.md) («Dónde va», la sección de arriba es la más nueva) y
 [CONTEXTO.md](CONTEXTO.md) («Dónde nos quedamos» y «Lo aprendido»).
 **Al usuario se le habla siempre en español.**
 
-## Siguiente chat (10-dic): enviar la 1.5 con el build 86
+## Siguiente chat (10-dic): enviar la 1.5 con el build 87
 
 **10-dic, después (5): de esa revisión, la 2 medida (es de SwiftData: esquema 10, recomendado para la 2.0) y las tres
-«Media» HECHAS y EMPUJADAS (`12fa363`):** la bandeja del banco del iPad y del Mac pide solo su filtro y su cuenta; la campana de
+«Media» HECHAS y EMPUJADAS (`12fa363`), BUILD 87 SUBIDO iOS y Mac (`d7b9e2c`): en ASC se envía el 87.** la bandeja del banco del iPad y del Mac pide solo su filtro y su cuenta; la campana de
 Inicio ya no lee el diario casi nunca y el diario se lee de una vez; el asistente recorta las conversaciones largas en
-vez de pedir otra. Solo app, sin build; el 86 sigue siendo el que se envía. Detalle en PLAN-1.5, «Dónde va (10-dic,
-después 5)».
+vez de pedir otra. Solo app. Antes de enviar el 87, que mire en TestFlight (iPad o Mac) que la bandeja cambia bien de
+filtro y de cuenta. Detalle en PLAN-1.5, «Dónde va (10-dic, después 5)».
 
 **10-dic, después (4): las dos de prioridad «Alta» de esa revisión, HECHAS y EMPUJADAS (`e1befe9`).** Solo pruebas (ni la
 app ni el servidor desplegado cambian; el 86 sigue siendo el que se envía): 39 pruebas nuevas del servidor (sesión,
@@ -23,7 +23,7 @@ cosas («Lo que todavía corregiría»); ninguna estaba hecha del todo. Con su �
 podía hacer perder un movimiento): lo que Plaid se salta al reconectar por coincidir en día e importe ahora se ve en
 **«Saltados por repetidos»** (detalle del banco; en el Mac, el inspector) y se puede traer a «Por revisar». Commits
 `ef42abd` (código) y `c23c804` (build 86); detalle y las 7 que quedan en PLAN-1.5, «Dónde va (10-dic, después 3)».
-**En App Store Connect hay que elegir el 86, no el 85.**
+**En App Store Connect hay que elegir el 87** (el 86 tampoco: el 87 lleva además las tres «Media» de arriba).
 
 **10-dic, después (2): 2.ª captura de la revisión externa arreglada y BUILD 85 SUBIDO.** La misma revisión, ya con el
 84, pidió 7 cosas («Lo que corregiría antes de publicar»); las 7 son ciertas y están hechas, con su «Sí»: traslape entre
@@ -40,7 +40,7 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
 (build 84); detalle en PLAN-1.5, «Dónde va (10-dic)». **En App Store Connect hay que elegir el 84, no el 83.**
 
 **Dónde está todo (comprobado el 10-dic):**
-- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 5), encima de `12fa363`. `main` está
+- **Git:** `version-1.5` = `main` = `origin` en las notas del 10-dic (después 5), encima de `d7b9e2c`. `main` está
   protegida: se sube como siempre (`git push origin version-1.5:main` o desde `main`), pero GitHub la rechaza si ese
   commit no tiene `cambios`, `verificar` y `servidor` en verde: primero empujar `version-1.5` y esperar al verde. Para
   saltársela, Settings › Branches en GitHub. Los commits del 9-dic por la noche son `5e27fb7` (código), `a6f8f28`
@@ -52,9 +52,9 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
   `20261210120000_banco_bancos_de_mas` (`banco.conexiones.de_mas_desde`) aplicadas; `banco` v21 (10-dic) y `asistente`
   v17 desplegados tal como están en el repo. Al desplegar la v21 solo había una compra con banco (1 banco, tope 10):
   nada marcado.
-- **Build 86** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic desde un clon limpio de `c23c804` con
-  `scripts/verificar.sh` en verde (receta en CONTEXTO, «Subir un build»). El 84 y el 85 siguen ahí, pero es el 86 el
-  que va.
+- **Build 87** (1.5.0) en TestFlight, iOS y Mac, subido el 10-dic desde un clon limpio de `d7b9e2c` con
+  `scripts/verificar.sh` en verde (receta en CONTEXTO, «Subir un build»). El 84, el 85 y el 86 siguen ahí, pero es el
+  87 el que va.
 - **Qué lleva la 1.5 desde el 82:** la revisión de su lista (tres pasadas el 9-dic; los informes están en su
   escritorio, **fuera del repo a propósito**: el repo es público): topes de Plaid en ventana de 31 días, tope de gasto
   del asistente, apuntes de traslape ocultos, esquema 9 (solo índices) y los arreglos de rendimiento. Detalle en
@@ -71,7 +71,7 @@ el tope de bancos al conectar dos a la vez (servidor `banco` v20, desplegado). C
    quitar una (la propuesta es `05-impuestos`).
 7. Elegir el **86** y enviar la 1.5.0 iOS y Mac. **Lo envía él** (eligió «Lo envío yo» el 10-dic): se le da la lista.
 
-Si quiere testers con el 86: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
+Si quiere testers con el 87: las tareas de Beta Family siguen valiendo (`~/Desktop/Chirogra 1.5 – tareas Beta Family
 (build 82).md`), pero hay que asignar el **86** al grupo externo.
 
 **Esperan su decisión:**

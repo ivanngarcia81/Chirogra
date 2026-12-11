@@ -3,11 +3,13 @@
 Rama `version-1.5` (desde `version-1.4` en `a84976c`). Sustituye, para el banco, a [PLAN-2.0.md](PLAN-2.0.md) §1, §5 y
 §6: lo que aquí cambia respecto a ese plan está marcado. Stripe, nómina y el contador dentro siguen en la 2.0.
 
-## Dónde va (10-dic, después 5): revisión externa, 3.ª captura: la 2 medida y las tres «Media» (5, 6, 7) HECHAS (commit `12fa363`, EMPUJADAS)
+## Dónde va (10-dic, después 5): revisión externa, 3.ª captura: la 2 medida y las tres «Media» (5, 6, 7) HECHAS (commit `12fa363`, EMPUJADAS) y BUILD 87 SUBIDO iOS y Mac
 
 Con su «Si», la 2 (la lentitud al registrar) y después las tres de prioridad media de «Lo que todavía corregiría»
-(abajo). Solo app (nada del servidor ni de iCloud): **sin build**; el 86 sigue siendo el que se envía. Con su «Si»:
-commit `12fa363`, `version-1.5` y `main` empujadas.
+(abajo). Solo app (nada del servidor ni de iCloud). Con su «Si»: commit `12fa363`, `version-1.5` y `main` empujadas.
+Preguntó si hacía falta un build y pidió el 87: **BUILD 87 (1.5.0) SUBIDO a TestFlight, iOS y Mac** (`d7b9e2c`, desde
+un clon limpio, solo el aviso de siempre del dSYM de LinkKit). **Es el 87 el que se envía**, no el 86; antes, que él
+mire en TestFlight (iPad o Mac) que la bandeja cambia bien de filtro y de cuenta, lo único no probado a mano.
 - **2. Lentitud al registrar:** medida, sin arreglar: es de SwiftData y pide un esquema 10 (detalle abajo, en el
   punto). Recomendado dejarla para la 2.0; espera su decisión.
 - **5. La bandeja del banco del iPad y del Mac** (`BankInboxMasterList`, `BankInboxTablePage`): ya no leen todos los
